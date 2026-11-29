@@ -98,7 +98,7 @@ function ResumeDialog({
       <div className="w-full max-w-lg rounded-xl bg-white shadow-xl">
         <div className="flex items-start justify-between border-b border-line p-5">
           <div>
-            <h2 className="text-lg font-bold">Resume outreach</h2>
+            <h2 className="font-display text-base font-semibold">Resume outreach</h2>
             <p className="mt-1 text-sm text-muted">
               A fresh, non-red health check is required. Your note is saved to
               the audit log.
@@ -119,7 +119,7 @@ function ResumeDialog({
           <label className="grid gap-1.5 text-sm font-semibold">
             Paused campaign
             <select
-              className="h-10 rounded-lg border border-line px-3 font-normal"
+              className="h-9 rounded-md border border-line-strong bg-white px-3 text-[13.5px] outline-none focus:border-brand-600 focus:ring-[3px] focus:ring-brand-600/15 font-normal"
               value={campaignId}
               onChange={(e) => setCampaignId(e.target.value)}
             >
@@ -222,13 +222,13 @@ export function WhatsappShell({ children }: { children: React.ReactNode }) {
     <WorkspaceRoleProvider membership={membership}>
       <WhatsappContext.Provider value={value}>
         <div className="grid gap-5">
-          <div className="flex flex-col gap-3 rounded-xl border border-line bg-white p-4 shadow-sm lg:flex-row lg:items-center lg:justify-between">
-            <nav className="flex flex-wrap gap-1" aria-label="WhatsApp section">
+          <div className="flex flex-col gap-3 rounded-xl border border-line bg-white p-3 lg:flex-row lg:items-center lg:justify-between">
+            <nav className="inline-flex h-8 max-w-full items-center gap-0.5 overflow-x-auto rounded-md border border-line bg-frame p-0.5" aria-label="WhatsApp section">
               {nav.map(([href, label]) => (
                 <Link
                   key={href}
                   href={href}
-                  className={`rounded-lg px-3 py-2 text-sm font-semibold ${pathname.startsWith(href) ? "bg-emerald-50 text-emerald-800" : "text-muted hover:bg-slate-50 hover:text-ink"}`}
+                  className={`inline-flex h-full shrink-0 items-center whitespace-nowrap rounded-[4px] px-2.5 text-[13px] font-medium transition-colors duration-100 ${pathname.startsWith(href) ? "bg-white text-ink ring-1 ring-line" : "text-muted hover:text-ink"}`}
                 >
                   {label}
                 </Link>
@@ -237,7 +237,7 @@ export function WhatsappShell({ children }: { children: React.ReactNode }) {
             <label className="flex items-center gap-2 text-sm font-semibold">
               Number
               <select
-                className="h-10 min-w-52 rounded-lg border border-line bg-white px-3 font-normal"
+                className="h-9 min-w-52 rounded-md border border-line-strong bg-white px-3 text-[13.5px] font-normal outline-none focus:border-brand-600 focus:ring-[3px] focus:ring-brand-600/15"
                 value={accountId}
                 onChange={(e) => setAccountId(e.target.value)}
               >

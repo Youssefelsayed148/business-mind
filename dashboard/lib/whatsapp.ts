@@ -94,6 +94,7 @@ export type OutreachHealth = {
   transactional_utility_attested: boolean;
   opt_in_keywords: string[] | null;
   opt_out_keywords: string[] | null;
+  opt_in_welcome_message: string | null;
   outreach_daily_cap: number;
 };
 
@@ -102,6 +103,7 @@ export type OutreachSettings = {
   transactional_utility_attested: boolean;
   opt_out_keywords: string[] | null;
   opt_in_keywords: string[] | null;
+  opt_in_welcome_message: string | null;
   outreach_daily_cap: number;
 };
 

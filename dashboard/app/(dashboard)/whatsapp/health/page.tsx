@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { Copy, Link as LinkIcon, RefreshCw } from "lucide-react";
 import { useWhatsapp } from "@/components/whatsapp/WhatsappShell";
+import { QrCodesPanel } from "@/components/whatsapp/QrCodesPanel";
 import { useToast } from "@/components/ToastProvider";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
@@ -20,6 +21,7 @@ export default function HealthPage() {
   const [utility, setUtility] = useState(false);
   const [optIn, setOptIn] = useState("");
   const [optOut, setOptOut] = useState("");
+  const [welcome, setWelcome] = useState("");
   const [cap, setCap] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -37,6 +39,7 @@ export default function HealthPage() {
     setUtility(health.transactional_utility_attested);
     setOptIn((health.opt_in_keywords || []).join(", "));
     setOptOut((health.opt_out_keywords || []).join(", "));
+    setWelcome(health.opt_in_welcome_message || "");
     setCap(String(health.outreach_daily_cap));
   }, [health]);
 
@@ -55,6 +58,7 @@ export default function HealthPage() {
           .split(",")
           .map((value) => value.trim())
           .filter(Boolean),
+        opt_in_welcome_message: welcome.trim() || null,
         outreach_daily_cap: Number(cap),
       });
       toast.success("Outreach settings saved.");
@@ -163,7 +167,7 @@ export default function HealthPage() {
         />
       </div>
       <Panel>
-        <h2 className="text-lg font-bold">Safety state</h2>
+        <h2 className="font-display text-base font-semibold">Safety state</h2>
         <div className="mt-4 flex flex-wrap gap-3">
           <Badge value={health.outreach_enabled ? "active" : "disabled"} />
           <Badge value={health.outreach_paused ? "paused" : "active"} />
@@ -188,7 +192,7 @@ export default function HealthPage() {
       {isAdmin ? (
         <>
           <Panel>
-            <h2 className="text-lg font-bold">Outreach settings</h2>
+            <h2 className="font-display text-base font-semibold">Outreach settings</h2>
             <p className="mt-1 text-sm text-muted">
               These values are the account&apos;s current stored settings.
             </p>
@@ -226,7 +230,7 @@ export default function HealthPage() {
               <label className="grid gap-1 text-sm font-semibold">
                 Opt-in keywords
                 <input
-                  className="h-10 rounded-lg border border-line px-3 font-normal"
+                  className="h-9 rounded-md border border-line-strong bg-white px-3 text-[13.5px] outline-none focus:border-brand-600 focus:ring-[3px] focus:ring-brand-600/15 font-normal"
                   value={optIn}
                   onChange={(event) => setOptIn(event.target.value)}
                   placeholder="START, YES"
@@ -237,9 +241,24 @@ export default function HealthPage() {
                 </span>
               </label>
               <label className="grid gap-1 text-sm font-semibold">
+                Welcome message after opt-in
+                <textarea
+                  className="min-h-24 rounded-lg border border-line px-3 py-2 font-normal"
+                  value={welcome}
+                  maxLength={1000}
+                  onChange={(event) => setWelcome(event.target.value)}
+                  placeholder="Thanks for joining! Reply here any time."
+                />
+                <span className="text-xs font-normal text-muted">
+                  Sent once per customer per 24 hours when they send an opt-in
+                  keyword (for example after scanning a QR code). Leave empty to
+                  send nothing.
+                </span>
+              </label>
+              <label className="grid gap-1 text-sm font-semibold">
                 Opt-out keywords
                 <input
-                  className="h-10 rounded-lg border border-line px-3 font-normal"
+                  className="h-9 rounded-md border border-line-strong bg-white px-3 text-[13.5px] outline-none focus:border-brand-600 focus:ring-[3px] focus:ring-brand-600/15 font-normal"
                   value={optOut}
                   onChange={(event) => setOptOut(event.target.value)}
                   placeholder="STOP, UNSUBSCRIBE"
@@ -251,7 +270,7 @@ export default function HealthPage() {
                   type="number"
                   min="1"
                   max="100000"
-                  className="h-10 rounded-lg border border-line px-3 font-normal"
+                  className="h-9 rounded-md border border-line-strong bg-white px-3 text-[13.5px] outline-none focus:border-brand-600 focus:ring-[3px] focus:ring-brand-600/15 font-normal"
                   value={cap}
                   onChange={(event) => setCap(event.target.value)}
                 />
@@ -266,7 +285,7 @@ export default function HealthPage() {
             </Button>
           </Panel>
           <Panel>
-            <h2 className="text-lg font-bold">Public opt-in link</h2>
+            <h2 className="font-display text-base font-semibold">Public opt-in link</h2>
             <p className="mt-1 text-sm text-muted">
               The link records an unverified request. The contact becomes opted
               in only after sending a configured keyword inbound.
@@ -310,6 +329,10 @@ export default function HealthPage() {
               </div>
             ) : null}
           </Panel>
+          <QrCodesPanel
+            accountId={account!.id}
+            hasOptInKeywords={(health?.opt_in_keywords?.length ?? 0) > 0}
+          />
         </>
       ) : (
         <Panel>
@@ -335,8 +358,8 @@ function Metric({
 }) {
   return (
     <Panel className="p-4">
-      <p className="text-xs font-bold uppercase text-muted">{label}</p>
-      <p className="mt-2 text-xl font-bold" dir="auto">
+      <p className="eyebrow text-subtle">{label}</p>
+      <p className="mt-2 font-display text-xl font-semibold" dir="auto">
         {value}
       </p>
       {detail ? <p className="mt-1 text-xs text-muted">{detail}</p> : null}
