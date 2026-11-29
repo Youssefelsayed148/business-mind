@@ -53,7 +53,7 @@ Rollback: flags off, then empty `SSO_PUBLIC_KEYS`, then the migration downgrades
 
 ## Hardening list before production
 
-- **Redis authentication:** set `requirepass` or ACL users on Redis (Celery broker, rate limits and caches for both apps) before production; the dev and e2e stacks run it unauthenticated on a private network only. Update both apps' Redis URLs and the compose healthchecks together.
+- **Redis authentication:** done in the production overlay (Phase 7, G-12): `REDIS_PASSWORD`, the Many Redis URL and the healthcheck change together. Only Many uses Redis. The dev and e2e stacks still run it unauthenticated on a private network only.
 - **Case-insensitive edge denies:** the signed-route denies include `~*` regex locations (PR #4 review); keep them when adding any new route to the edge, and re-run `e2e/phase2/check_nginx.py` after every `unified.conf` change.
 
 ## Out of scope here

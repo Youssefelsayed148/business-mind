@@ -18,6 +18,11 @@ x-trust: &trust
   REQUESTS_CA_BUNDLE: /pki/ca-bundle.pem
   CURL_CA_BUNDLE: /pki/ca-bundle.pem
 x-pki-mount: &pki-mount ${PKI_DIR:?set PKI_DIR to the internal PKI directory}:/pki:ro
+# Phase 7 hardening (G-12), also NOT yet run as containers:
+#  3. Redis has a password (REDIS_PASSWORD, hex only so it is safe inside the URL). Only Many uses Redis.
+#  4. Secrets are split by product. `.env.unified` is used for compose interpolation only and is NOT
+#     injected into any container. Many services read `.env.many`; SaaS services read `.env.saas`.
+#     So a Many container never holds a SaaS key and the reverse. Postgres and nginx read no env file.
 name: unified
 
 services:
@@ -27,10 +32,18 @@ services:
     restart: unless-stopped
   redis:
     restart: unless-stopped
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?set REDIS_PASSWORD, letters and digits only, from openssl rand -hex 24}
+    command: ["sh", "-c", "exec redis-server --requirepass \"$$REDIS_PASSWORD\""]
+    healthcheck:
+      test: ["CMD-SHELL", "REDISCLI_AUTH=\"$$REDIS_PASSWORD\" redis-cli ping | grep -q PONG"]
 
   many-api:
+    env_file: !override
+      - {path: .env.many, required: true}
     restart: unless-stopped
     environment:
+      REDIS_URL: redis://:${REDIS_PASSWORD:?set REDIS_PASSWORD}@redis:6379/0
       APP_ENV: production
       <<: *trust
     volumes: [*pki-mount]
@@ -38,19 +51,28 @@ services:
     healthcheck:
       test: ["CMD", "python", "-c", "import ssl, urllib.request; c = ssl.create_default_context(cafile='/pki/ca.pem'); c.check_hostname = False; urllib.request.urlopen('https://127.0.0.1:8000/health', timeout=5, context=c)"]
   many-worker:
+    env_file: !override
+      - {path: .env.many, required: true}
     restart: unless-stopped
     environment:
+      REDIS_URL: redis://:${REDIS_PASSWORD:?set REDIS_PASSWORD}@redis:6379/0
       APP_ENV: production
       <<: *trust
     volumes: [*pki-mount]
   many-beat:
+    env_file: !override
+      - {path: .env.many, required: true}
     restart: unless-stopped
     environment:
+      REDIS_URL: redis://:${REDIS_PASSWORD:?set REDIS_PASSWORD}@redis:6379/0
       APP_ENV: production
       <<: *trust
     volumes: [*pki-mount]
   many-migrate:
+    env_file: !override
+      - {path: .env.many, required: true}
     environment:
+      REDIS_URL: redis://:${REDIS_PASSWORD:?set REDIS_PASSWORD}@redis:6379/0
       APP_ENV: production
 
   many-dashboard:
@@ -61,6 +83,8 @@ services:
         NEXT_PUBLIC_APP_ENV: production
 
   saas-api:
+    env_file: !override
+      - {path: .env.saas, required: true}
     restart: unless-stopped
     environment:
       ENVIRONMENT: production
@@ -72,6 +96,8 @@ services:
     healthcheck:
       test: ["CMD", "python", "-c", "import ssl, urllib.request; c = ssl.create_default_context(cafile='/pki/ca.pem'); c.check_hostname = False; urllib.request.urlopen('https://127.0.0.1:8000/ready', timeout=5, context=c)"]
   saas-worker:
+    env_file: !override
+      - {path: .env.saas, required: true}
     restart: unless-stopped
     environment:
       ENVIRONMENT: production
@@ -80,6 +106,8 @@ services:
       <<: *trust
     volumes: [*pki-mount]
   saas-migrate:
+    env_file: !override
+      - {path: .env.saas, required: true}
     environment:
       ENVIRONMENT: production
   saas-web:
