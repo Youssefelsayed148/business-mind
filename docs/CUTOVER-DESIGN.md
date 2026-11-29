@@ -32,13 +32,13 @@ Status: **DRAFT for the owner's sign-off. Nothing here is built or run.** Writte
 
 | # | Fact | Status | Changes in the design if different |
 |---|---|---|---|
-| F1 | Hosting today (provider, one VPS or two, OS, Docker) | OPEN | Server shape for Q2; whether old and new can share a network |
+| F1 | Hosting today (provider, one VPS or two, OS, Docker) | PARTLY ANSWERED 2026-11-29: the new platform runs on the company server, a healthy VM, as Docker containers; specs, OS, ports 80 and 443 reachability, disk encryption and access still OPEN; where old Many and SaaS run today OPEN | Server shape for Q2; whether old and new can share a network |
 | F2 | Live Alembic heads | OPEN | Number of migrations to run; a head not in this repository stops the plan |
 | F3 | Database sizes, top row counts | OPEN | Migration time, whether option A's migrations lock tables long enough to matter |
 | F4 | SaaS storage volume path and size | OPEN | Whether files are copied (option B) or shared (option A) |
 | F5 | Meta objects and their callback URLs | OPEN | Whether S1 can be done per channel |
 | F6 | Delegated channels, organizations | OPEN | Which accounts get delegation toggled; pilot organization choice |
-| F7 | Where keys live, who moves them | OPEN | Key transport step; a blocker if nobody can move them |
+| F7 | Where keys live, who moves them | PARTLY ANSWERED 2026-11-29: the owner can read the keys for now; carrying them to the new host and the offline copy are still to confirm | Key transport step; a blocker if nobody can move them |
 | F8 | Acceptable downtime per channel, quiet hours | OPEN | Window length; whether option A's "no downtime" claim is needed |
 
 ## 4. Data inventory (what must exist on the new side)
@@ -121,4 +121,5 @@ All with fakes and synthetic data in the cloud container; real runs are 7B on st
 
 ## 12. Change log
 
+- 2026-11-29 (later), Claude Code: recorded the owner's answers on F1 and F7; runbooks drafted in `docs/cutover/` (7C). F2 and F5 still not provided.
 - 2026-11-29, Claude Code: draft written from code and docs. No code, no tests, no live access. F1 to F8 not yet provided.
