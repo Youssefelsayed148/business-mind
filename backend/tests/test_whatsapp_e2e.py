@@ -33,6 +33,7 @@ from app.models.whatsapp_campaign import WhatsappCampaign
 from app.models.whatsapp_campaign_recipient import WhatsappCampaignRecipient
 from app.models.whatsapp_consent_event import WhatsappConsentEvent
 from app.models.whatsapp_contact import WhatsappContact
+from app.models.whatsapp_qr_code import WhatsappQrCode
 from app.models.whatsapp_template import WhatsappTemplate
 from app.models.message import Message
 from app.services import whatsapp_consent_service as consent
@@ -107,6 +108,15 @@ def system(monkeypatch, request):
                 "components": template.components}]})
         if request.url.path.endswith("/phone_numbers"):
             return httpx.Response(200, json={"data": [{"id": account.phone_number_id, "quality_rating": "GREEN"}]})
+        if "/message_qrdls" in request.url.path:
+            if request.method == "POST":
+                code = uuid4().hex[:14].upper()
+                return httpx.Response(200, json={"code": code, "deep_link_url": f"https://wa.me/message/{code}",
+                    "prefilled_message": json.loads(request.content)["prefilled_message"]})
+            if request.method == "DELETE":
+                return httpx.Response(200, json={"success": True})
+            return httpx.Response(200, json={"data": [{"code": "MATRIXQR", "prefilled_message": "JOIN",
+                "deep_link_url": "https://wa.me/message/MATRIXQR", "qr_image_url": "https://example.test/qr.svg"}]})
         raise AssertionError(f"Unexpected Meta request: {request.method} {request.url.path}")
 
     for cls in (WhatsappClient, WhatsappManagementClient):
@@ -463,11 +473,16 @@ AUTH_ROUTES = [(method, route.path) for route in routes.router.routes for method
 def test_route_authorization_matrix(system, method, path):
     s = system
     contact = s.contact()
-    actual = path.format(account_id=s.account.id, contact_id=contact.id,
+    qr = WhatsappQrCode(workspace_id=s.workspace.id, whatsapp_account_id=s.account.id,
+        code=uuid4().hex[:14].upper(), label="Matrix", prefilled_message="JOIN",
+        deep_link_url="https://wa.me/message/MATRIX")
+    s.db.add(qr); s.db.commit()
+    actual = path.format(account_id=s.account.id, contact_id=contact.id, qr_id=qr.id,
                          template_id=s.template.id, campaign_id=s.campaign.id)
 
     def prepare():
         s.db.expire_all()
+        s.db.query(WhatsappQrCode).filter_by(id=qr.id).update({"deleted_at": None})  # DELETE soft-deletes it
         s.template.status = "draft" if (method == "PATCH" and "/templates/" in path) or path.endswith("/submit") or method == "DELETE" else "approved"
         s.template.meta_template_id = None
         s.campaign.status = "running" if path.endswith("/pause") else "paused" if path.endswith("/resume") else "completed" if method == "DELETE" else "draft"
@@ -484,6 +499,7 @@ def test_route_authorization_matrix(system, method, path):
         if path.endswith("/test-send"): payload = {"variables": ["Internal"], "contact_id": str(contact.id)}
         if path.endswith("/resume"): payload = {"note": "Fresh health reviewed"}
         if path.endswith("/outreach-settings"): payload = {"outreach_daily_cap": 10}
+        if path.endswith("/qr-codes") and method == "POST": payload = {"label": "Matrix"}
         if path == "/whatsapp/templates" and method == "POST":
             payload = {"account_id": str(s.account.id), "name": f"created_{uuid4().hex}",
                        "language": "en_US", "category": "marketing", "components": []}
@@ -502,7 +518,7 @@ def test_route_authorization_matrix(system, method, path):
             consent.grant(s.db, contact=contact, actor=s.user, evidence={"proof": "Internal"})
         membership.role = role; s.db.commit()
         response = request(s.headers)
-        assert response.status_code == (403 if role in {"member", "operator", "viewer"} else (201 if method == "POST" and path in {"/whatsapp/templates", "/whatsapp/campaigns", "/whatsapp/contacts/import"} else 202 if path.endswith(("/start", "/health-refresh", "/templates/sync")) else 200)), (role, method, path, response.text)
+        assert response.status_code == (403 if role in {"member", "operator", "viewer"} else (201 if method == "POST" and path in {"/whatsapp/templates", "/whatsapp/campaigns", "/whatsapp/contacts/import", "/whatsapp/accounts/{account_id}/qr-codes"} else 202 if path.endswith(("/start", "/health-refresh", "/templates/sync")) else 200)), (role, method, path, response.text)
     if "{" in path:
         prepare()
         foreign = {**s.headers, "X-Workspace-Id": str(s.other.id)}
@@ -519,7 +535,7 @@ def test_route_authorization_matrix(system, method, path):
 
 
 def test_authorization_matrix_covers_all_authenticated_routes():
-    assert len(AUTH_ROUTES) == 28
+    assert len(AUTH_ROUTES) == 32  # 28 + 4 QR-code routes (all manage_contacts)
 
 
 def test_meta_echo_cannot_persist_access_token(system, caplog):

@@ -351,3 +351,45 @@ def test_psid_already_held_by_another_lead_is_left_alone(db_session: Session):
     db_session.refresh(existing)
     assert campaign_lead.facebook_psid is None, "must not claim a PSID another lead holds"
     assert existing.facebook_psid == COMMENTER_PSID
+
+
+@skip_if_no_db
+def test_comment_reply_option_does_not_send_a_second_private_reply(db_session: Session):
+    """Meta allows one private reply per comment, and the old "public comment
+    reply" option re-used the private-reply call. It is now ignored, so a
+    campaign with comment_reply_enabled still makes exactly one Meta call."""
+    page_id = _fresh_page_id()
+    ws, page, campaign = _seed(db_session, page_id)
+    campaign.comment_reply_enabled = True
+    campaign.comment_reply_text = "Check your inbox!"
+    db_session.add(
+        FacebookToken(id=uuid4(), facebook_page_id=page.id, access_token="enc", status="active")
+    )
+    db_session.commit()
+
+    _run_webhook(
+        db_session,
+        _comment_payload(page_id, COMMENTER_ASID, "c_reply_1"),
+        mock_name="send_facebook_private_reply",
+    )
+    message = db_session.query(Message).filter(Message.facebook_campaign_id == campaign.id).first()
+    assert message is not None
+
+    from app.workers import tasks
+
+    orig_close = db_session.close
+    db_session.close = lambda: None
+    try:
+        with patch.object(tasks, "_get_db", return_value=db_session), patch.object(
+            tasks.facebook_token_service, "get_decrypted_token", return_value="tok"
+        ), patch.object(tasks, "FacebookClient") as mock_client_cls:
+            mock_client_cls.return_value.send_private_reply.return_value = MetaMessageResult(
+                success=True, provider_message_id="m_1", raw_response={"message_id": "m_1", "recipient_id": COMMENTER_PSID}
+            )
+            tasks.send_facebook_private_reply(str(message.id))
+            sent = mock_client_cls.return_value.send_private_reply.call_args_list
+    finally:
+        db_session.close = orig_close
+
+    assert len(sent) == 1
+    assert all("Check your inbox!" not in str(c) for c in sent), "legacy reply text must never be sent"

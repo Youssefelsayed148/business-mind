@@ -84,6 +84,9 @@ class WhatsappAccount(SaasDelegationMixin, Base):
     opt_in_keywords: Mapped[list | None] = mapped_column(
         JSONB(none_as_null=True), nullable=True, default=None
     )
+    # Free-text reply sent once per 24h when a customer opts in by keyword
+    # (e.g. after scanning a QR code). NULL = send nothing.
+    opt_in_welcome_message: Mapped[str | None] = mapped_column(Text, nullable=True)
     outreach_daily_cap: Mapped[int] = mapped_column(
         Integer, nullable=False, default=250, server_default="250"
     )

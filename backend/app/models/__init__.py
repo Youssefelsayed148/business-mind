@@ -25,6 +25,7 @@ from app.models.whatsapp_campaign import WhatsappCampaign
 from app.models.whatsapp_campaign_recipient import WhatsappCampaignRecipient
 from app.models.whatsapp_consent_event import WhatsappConsentEvent
 from app.models.whatsapp_contact import WhatsappContact
+from app.models.whatsapp_qr_code import WhatsappQrCode
 from app.models.whatsapp_template import WhatsappTemplate
 from app.models.whatsapp_token import WhatsappToken
 from app.models.workspace import Workspace
@@ -57,6 +58,7 @@ __all__ = [
     "WhatsappCampaignRecipient",
     "WhatsappConsentEvent",
     "WhatsappContact",
+    "WhatsappQrCode",
     "WhatsappTemplate",
     "WhatsappToken",
     "Workspace",

@@ -1,4 +1,4 @@
-"""0031_sso_link: up, down, up on a private throwaway database (never many_test_r1 itself)."""
+"""0033_sso_link (after the old Many 0031 and 0032, Phase 7 catch-up): up, down, up on a private throwaway database (never many_test_r1 itself)."""
 import os
 from pathlib import Path
 import subprocess
@@ -9,7 +9,7 @@ from psycopg import sql
 from sqlalchemy.engine import make_url
 
 
-def test_0031_up_down_up_keeps_legacy_data():
+def test_0033_up_down_up_keeps_legacy_data():
     source = make_url(os.environ["TEST_DATABASE_URL"])
     assert os.environ["APP_ENV"] == "test" and source.database == "many_test_r1"
     name = "many_test_r1_sso_" + uuid4().hex[:8]
@@ -45,7 +45,7 @@ def test_0031_up_down_up_keeps_legacy_data():
             assert c.execute("SELECT auth_source,sso_subject FROM users WHERE id=%s", (user,)).fetchone() == ("local", None)
             assert c.execute("SELECT source FROM user_workspace_memberships WHERE id=%s", (m,)).fetchone() == ("local",)
             assert c.execute("SELECT saas_tenant_id FROM workspaces WHERE id=%s", (ws,)).fetchone() == (None,)
-        alembic("downgrade", "0030_meta_account_erasure")
+        alembic("downgrade", "0032_whatsapp_opt_in_welcome")
         with psycopg.connect(dsn, autocommit=True) as c:
             assert not {"sso_subject", "auth_source"} & columns(c, "users")
             assert "source" not in columns(c, "user_workspace_memberships")

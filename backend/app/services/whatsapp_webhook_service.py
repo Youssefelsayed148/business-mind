@@ -29,6 +29,7 @@ from app.models.whatsapp_campaign import WhatsappCampaign
 from app.models.whatsapp_campaign_recipient import WhatsappCampaignRecipient
 from app.services.whatsapp_consent_service import apply_keyword_consent, record_consent_event
 from app.models.whatsapp_contact import WhatsappContact
+from app.models.whatsapp_qr_code import WhatsappQrCode
 from app.models.whatsapp_template import WhatsappTemplate
 from app.services.processed_event_service import check_and_mark_processed
 from app.services.saas_error_mapping import error_detail, map_meta_error
@@ -79,6 +80,32 @@ def _keyword_set(override: list | None, defaults: frozenset[str]) -> set[str]:
         for value in values
         if isinstance(value, str) and (normalized := normalize_keyword(value)) is not None
     }
+
+
+def _split_qr_tag(
+    db: Session, account: WhatsappAccount, keyword: str | None, opt_in: set[str], opt_out: set[str]
+) -> tuple[str | None, str | None]:
+    """Recognise '<opt-in keyword> <tag>' sent from a QR code issued by this account.
+
+    Only the last word is treated as a tag, and only when the rest is an
+    existing opt-in keyword (never an opt-out) and the tag belongs to an active
+    QR code of this account. Anything else is left to the exact-match rules.
+    """
+    if keyword is None or keyword in opt_in or keyword in opt_out or " " not in keyword:
+        return keyword, None
+    head, _, tag = keyword.rpartition(" ")
+    if head in opt_out or head not in opt_in:
+        return keyword, None
+    known = (
+        db.query(WhatsappQrCode.id)
+        .filter(
+            WhatsappQrCode.whatsapp_account_id == account.id,
+            WhatsappQrCode.deleted_at.is_(None),
+            func.lower(WhatsappQrCode.tag) == tag,
+        )
+        .first()
+    )
+    return (head, tag) if known else (keyword, None)
 
 
 def _message_event_key(event: ParsedWhatsappMessageEvent, wa_id: str) -> str:
@@ -223,10 +250,12 @@ def _apply_consent(
             },
         )
 
+    keyword, qr_tag = _split_qr_tag(db, account, keyword, opt_in, opt_out)
     action = apply_keyword_consent(
         db, contact=contact, keyword=keyword, opt_in=opt_in, opt_out=opt_out,
         configured_opt_in=has_configured_opt_in, event_time=event_time,
         message_id=event.message_id,
+        evidence_extra={"qr_tag": qr_tag} if qr_tag else None,
     )
     if action is not None:
         return action

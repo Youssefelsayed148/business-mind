@@ -12,7 +12,7 @@ I have never seen the live systems. The ground rules forbid touching them. Befor
 | # | Fact | How to get it |
 |---|---|---|
 | F1 | Where Many and the SaaS run today (provider, one VPS or two, OS, Docker versions) | your notes |
-| F2 | Live Alembic heads: Many (merged repo expects `0031_sso_link`) and SaaS (merged repo expects `0038_grant_location_scope`) | `alembic current` in each live container, read-only |
+| F2 | Live Alembic heads: Many (merged repo expects `0033_sso_link`) and SaaS (merged repo expects `0038_grant_location_scope`) | `alembic current` in each live container, read-only |
 | F3 | Database sizes and top table row counts for both | `\l+` and a row-count query I will write (read-only) |
 | F4 | Where uploaded files live on the SaaS (storage volume path and size) | `du -sh` on the volume |
 | F5 | Which Meta products send webhooks to which URL today (WhatsApp, Messenger, Instagram) and whether each product has its own callback URL in the Meta app | Meta app dashboard, screenshot with secrets hidden |

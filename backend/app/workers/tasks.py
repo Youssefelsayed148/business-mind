@@ -360,6 +360,8 @@ def _process_whatsapp_message_events(db: Session, message_events) -> None:
         if result.consent_action is not None and not (
             account.saas_delegation_enabled and result.consent_action in FORWARDED_CONSENT_ACTIONS
         ):
+            if result.consent_action == "opt_in" and account.opt_in_welcome_message:
+                send_whatsapp_opt_in_welcome.delay(str(account.id), str(result.contact.id), str(lead.id))
             logger.info(
                 "Inbound WhatsApp consent command handled",
                 extra={
@@ -2351,30 +2353,11 @@ def send_facebook_private_reply(self, message_id: str):
             # matched to their own reply.
             _record_facebook_psid(db, message.lead_id, page.id, result.raw_response)
 
-            if campaign.comment_reply_enabled and campaign.comment_reply_text:
-                try:
-                    reply_client = FacebookClient()
-                    try:
-                        reply_result = reply_client.send_private_reply(
-                            access_token=access_token,
-                            page_id=page.page_id,
-                            comment_id=comment_id_str,
-                            text=campaign.comment_reply_text,
-                        )
-                    finally:
-                        reply_client.close()
-                    log_action(
-                        db,
-                        "comment_reply_sent" if reply_result.success else "comment_reply_failed",
-                        facebook_page_id=page.id,
-                        lead_id=message.lead_id,
-                        details={"message_id": message_id, "comment_id": comment_id_str, "error": reply_result.error_message},
-                    )
-                except Exception:
-                    logger.exception(
-                        "Facebook comment reply raised after successful DM",
-                        extra={"comment_id": comment_id_str, "message_id": message_id},
-                    )
+            # Facebook "comment_reply_enabled" is deliberately ignored here.
+            # It used to call send_private_reply a second time for the same
+            # comment, which Meta allows only once, and it never posted a
+            # public reply. A real public reply needs pages_manage_engagement,
+            # which this app does not request. The columns stay for old rows.
 
             log_action(
                 db,
@@ -3020,6 +3003,64 @@ def process_whatsapp_ai_conversation_turn(conversation_id: str, inbound_message_
         logger.exception(
             "process_whatsapp_ai_conversation_turn failed", extra={"conversation_id": conversation_id}
         )
+    finally:
+        db.close()
+
+
+@celery_app.task
+def send_whatsapp_opt_in_welcome(account_id: str, contact_id: str, lead_id: str):
+    """Reply to a keyword opt-in (e.g. a QR scan) with the account's welcome text.
+
+    Free-text, so it only goes out inside the 24h service window the scan just
+    opened. No retry: a failed send is logged and the customer can message again.
+    At most one welcome per contact per 24h, so repeating the keyword is quiet.
+    """
+    from datetime import datetime, timedelta, timezone
+
+    db = _get_db()
+    try:
+        account = db.query(WhatsappAccount).filter(WhatsappAccount.id == account_id).first()
+        contact = db.query(WhatsappContact).filter(WhatsappContact.id == contact_id).first()
+        text = (account.opt_in_welcome_message or "").strip() if account else ""
+        if not account or not contact or not text or contact.whatsapp_account_id != account.id:
+            return
+        if account.status != "connected" or contact.marketing_consent == "opted_out" or not in_service_window(contact):
+            return
+        lead = db.query(Lead).filter(Lead.id == lead_id, Lead.whatsapp_account_id == account.id).first()
+        if lead is None:
+            return
+        since = datetime.now(timezone.utc) - timedelta(hours=24)
+        already = (
+            db.query(Message.id)
+            .filter(Message.lead_id == lead.id, Message.message_type == "opt_in_welcome",
+                    Message.created_at >= since)
+            .first()
+        )
+        if already:
+            return
+        access_token = whatsapp_token_service.get_decrypted_token(db, account.id)
+        if not access_token:
+            logger.warning("No access token for WhatsApp opt-in welcome", extra={"whatsapp_account_id": str(account.id)})
+            return
+        client = WhatsappClient()
+        try:
+            send_result = client.send_text_message(
+                access_token=access_token, phone_number_id=account.phone_number_id,
+                recipient_wa_id=contact.wa_id, text=text,
+            )
+        finally:
+            client.close()
+        db.add(Message(
+            campaign_id=None, lead_id=lead.id, direction="outbound", content=text, rendered_body=text,
+            message_type="opt_in_welcome", status="sent" if send_result.success else "failed",
+            provider_message_id=send_result.provider_message_id,
+            error_code=send_result.error_code, error_message=send_result.error_message,
+        ))
+        db.commit()
+        if not send_result.success:
+            logger.warning("WhatsApp opt-in welcome send failed", extra={"whatsapp_account_id": str(account.id), "error": send_result.error_message})
+    except Exception:
+        logger.exception("send_whatsapp_opt_in_welcome failed", extra={"account_id": account_id})
     finally:
         db.close()
 

@@ -54,6 +54,9 @@ from app.services.whatsapp_template_service import (
     sync_templates,
 )
 from app.services.whatsapp_token_service import get_decrypted_token
+from app.integrations.meta.whatsapp_management_client import WhatsappManagementClient
+from app.models.whatsapp_qr_code import WhatsappQrCode
+from app.services import whatsapp_qr_service
 from app.workers.whatsapp_tasks import (
     VariableMappingError,
     dispatch_whatsapp_campaign,
@@ -354,6 +357,98 @@ def sync_account_templates(account_id: UUID, db: Session = Depends(get_db),
     if not result.success: raise HTTPException(502, result.error_message or "Template sync failed")
     db.commit()
     return result.__dict__
+
+
+# --- QR codes (Meta-managed message QR codes) --------------------------------
+
+
+class QrCreate(BaseModel):
+    label: str = Field(min_length=1, max_length=100)
+    tag: str | None = Field(default=None, max_length=40)
+    keyword: str | None = Field(default=None, max_length=60)
+
+
+def _qr_json(row: WhatsappQrCode) -> dict:
+    return {"id": str(row.id), "code": row.code, "label": row.label, "tag": row.tag,
+            "prefilled_message": row.prefilled_message, "deep_link_url": row.deep_link_url,
+            "created_at": _iso(row.created_at)}
+
+
+def _qr_row(db: Session, account_id: UUID, qr_id: UUID, workspace_id: UUID) -> WhatsappQrCode:
+    row = db.query(WhatsappQrCode).filter_by(id=qr_id, whatsapp_account_id=account_id,
+        workspace_id=workspace_id).filter(WhatsappQrCode.deleted_at.is_(None)).first()
+    if row is None:
+        raise HTTPException(404, "QR code not found")
+    return row
+
+
+@router.get("/accounts/{account_id}/qr-codes")
+def list_qr_codes(account_id: UUID, db: Session = Depends(get_db),
+                  ctx: WorkspaceContext = Depends(require_workspace_permission("manage_contacts"))):
+    _account(db, account_id, ctx.workspace_id)
+    rows = db.query(WhatsappQrCode).filter_by(whatsapp_account_id=account_id, workspace_id=ctx.workspace_id) \
+        .filter(WhatsappQrCode.deleted_at.is_(None)).order_by(WhatsappQrCode.created_at.desc()).all()
+    return [_qr_json(r) for r in rows]
+
+
+@router.post("/accounts/{account_id}/qr-codes", status_code=201)
+def create_qr_code(account_id: UUID, payload: QrCreate, db: Session = Depends(get_db),
+                   ctx: WorkspaceContext = Depends(require_workspace_permission("manage_contacts"))):
+    account = _account(db, account_id, ctx.workspace_id)
+    token = get_decrypted_token(db, account.id)
+    if not token: raise HTTPException(409, "WhatsApp access token is unavailable")
+    try:
+        row, result = whatsapp_qr_service.create_qr_code(db, account=account, access_token=token,
+            label=payload.label, keyword=payload.keyword, tag=payload.tag, actor_id=ctx.user.id)
+    except whatsapp_qr_service.QrValidationError as exc:
+        raise HTTPException(422, str(exc)) from exc
+    except whatsapp_qr_service.QrConflict as exc:
+        _conflict(str(exc))
+    if row is None:
+        db.rollback()
+        raise HTTPException(502, result.error_message or "Meta QR code creation failed")
+    write_audit_log(db, "whatsapp_qr_code_created", "WhatsApp QR code created",
+        actor=ctx.user, entity_type="whatsapp_qr_code", entity_id=row.id, entity_name=row.label,
+        metadata={"workspace_id": str(ctx.workspace_id), "account_id": str(account.id), "tag": row.tag},
+        commit=False)
+    db.commit(); db.refresh(row)
+    return _qr_json(row)
+
+
+@router.get("/accounts/{account_id}/qr-codes/{qr_id}/image")
+def qr_code_image(account_id: UUID, qr_id: UUID, format: str = Query("SVG", pattern="^(SVG|PNG)$"),
+                  db: Session = Depends(get_db),
+                  ctx: WorkspaceContext = Depends(require_workspace_permission("manage_contacts"))):
+    account = _account(db, account_id, ctx.workspace_id)
+    row = _qr_row(db, account_id, qr_id, ctx.workspace_id)
+    token = get_decrypted_token(db, account.id)
+    if not token: raise HTTPException(409, "WhatsApp access token is unavailable")
+    client = WhatsappManagementClient()
+    try: result = client.get_qr_code(token, account.phone_number_id, row.code, image_format=format)
+    finally: client.close()
+    if not result.success: raise HTTPException(502, result.error_message or "Meta QR image request failed")
+    items = result.data.get("data") if isinstance(result.data, dict) else None
+    url = items[0].get("qr_image_url") if isinstance(items, list) and items and isinstance(items[0], dict) else None
+    if not isinstance(url, str): raise HTTPException(502, "Meta returned no QR image")
+    return {"format": format, "qr_image_url": url}
+
+
+@router.delete("/accounts/{account_id}/qr-codes/{qr_id}")
+def delete_qr_code(account_id: UUID, qr_id: UUID, db: Session = Depends(get_db),
+                   ctx: WorkspaceContext = Depends(require_workspace_permission("manage_contacts"))):
+    account = _account(db, account_id, ctx.workspace_id)
+    row = _qr_row(db, account_id, qr_id, ctx.workspace_id)
+    token = get_decrypted_token(db, account.id)
+    if not token: raise HTTPException(409, "WhatsApp access token is unavailable")
+    result = whatsapp_qr_service.delete_qr_code(db, row=row, account=account, access_token=token)
+    if not result.success:
+        db.rollback()
+        raise HTTPException(502, result.error_message or "Meta QR code deletion failed")
+    write_audit_log(db, "whatsapp_qr_code_deleted", "WhatsApp QR code deleted",
+        actor=ctx.user, entity_type="whatsapp_qr_code", entity_id=row.id, entity_name=row.label,
+        metadata={"workspace_id": str(ctx.workspace_id), "account_id": str(account.id)}, commit=False)
+    db.commit()
+    return {"status": "deleted", "id": str(row.id)}
 
 
 class VariablesPayload(BaseModel):
@@ -665,6 +760,7 @@ class OutreachSettings(BaseModel):
     opt_out_keywords: list[str] | None = None
     opt_in_keywords: list[str] | None = None
     outreach_daily_cap: int | None = Field(default=None, ge=1, le=100000)
+    opt_in_welcome_message: str | None = Field(default=None, max_length=1000)
 
 
 @router.get("/accounts/{account_id}/outreach-health")
@@ -689,6 +785,7 @@ def outreach_health(account_id: UUID, db: Session = Depends(get_db),
         "transactional_utility_attested": account.transactional_utility_attested,
         "opt_in_keywords": account.opt_in_keywords,
         "opt_out_keywords": account.opt_out_keywords,
+        "opt_in_welcome_message": account.opt_in_welcome_message,
         "outreach_daily_cap": account.outreach_daily_cap}
 
 
@@ -730,6 +827,8 @@ def update_outreach_settings(account_id: UUID, payload: OutreachSettings,
             cleaned = [value.strip().upper() for value in values[key] if value.strip()]
             if len(cleaned) != len(set(cleaned)): raise HTTPException(422, f"{key} contains duplicates")
             values[key] = cleaned
+    if "opt_in_welcome_message" in values:
+        values["opt_in_welcome_message"] = (values["opt_in_welcome_message"] or "").strip() or None
     old = {key: getattr(account, key) for key in values}
     for key, value in values.items(): setattr(account, key, value)
     write_audit_log(db, "whatsapp_outreach_settings_updated", "WhatsApp outreach settings updated",
