@@ -18,6 +18,10 @@ x-trust: &trust
   REQUESTS_CA_BUNDLE: /pki/ca-bundle.pem
   CURL_CA_BUNDLE: /pki/ca-bundle.pem
 x-pki-mount: &pki-mount ${PKI_DIR:?set PKI_DIR to the internal PKI directory}:/pki:ro
+# Phase 7 hardening (G-13): the four third-party images are pinned by digest (tag@sha256), read from
+#  Docker Hub on 2026-11-29. A tag can move; a digest cannot. To update one, see "Image digests" in
+#  docs/staging/6B-staging-stack.md and change the line here; scripts/test_image_pins.py fails when a
+#  third-party image is not pinned. Our own images (unified-*:local) are built here and not pinned.
 # Phase 7 hardening (G-12), also NOT yet run as containers:
 #  3. Redis has a password (REDIS_PASSWORD, hex only so it is safe inside the URL). Only Many uses Redis.
 #  4. Secrets are split by product. `.env.unified` is used for compose interpolation only and is NOT
@@ -27,10 +31,13 @@ name: unified
 
 services:
   pg15:
+    image: postgres:15@sha256:868b5ee219026c0f34c99d696d4494ccb3705cf1a18bed1e0b9de64d9c011ccd
     restart: unless-stopped
   pg17:
+    image: pgvector/pgvector:pg17@sha256:b513c48566e4777cd3370451400000c78eda6a08131d68f4c31d4a76f27bd8fd
     restart: unless-stopped
   redis:
+    image: redis:7-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe
     restart: unless-stopped
     environment:
       REDIS_PASSWORD: ${REDIS_PASSWORD:?set REDIS_PASSWORD, letters and digits only, from openssl rand -hex 24}
@@ -121,6 +128,7 @@ services:
     volumes: [*pki-mount]
 
   nginx:
+    image: nginx:1.27-alpine@sha256:65645c7bb6a0661892a8b03b89d0743208a18dd2f3f17a54ef4b76fb8e2f2a10
     restart: unless-stopped
     environment:
       MANY_HOST: ${MANY_HOST:?set MANY_HOST}

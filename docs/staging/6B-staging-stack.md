@@ -72,3 +72,20 @@ Which container reads what, in the production overlay:
 | `pg15`, `pg17`, `nginx`, both dashboards | no env file |
 
 Many's Redis URL is built from `REDIS_PASSWORD`; the SaaS does not use Redis. Tested by rendering the real compose config (`scripts/test_secret_split.py`, 12 tests); NOT run as containers. The dev stack (`docker-compose.unified.yml` alone) is unchanged.
+
+## Image digests (Phase 7, G-13)
+
+The four third-party images in `docker-compose.unified.prod.yml` (postgres 15, pgvector pg17, redis 7-alpine, nginx 1.27-alpine) and the base image of each Dockerfile (python 3.11 and 3.12 slim, node 20-alpine and 24-bookworm-slim) are pinned as `tag@sha256:digest`. The digests were read from Docker Hub on 2026-11-29 (the multi-architecture index digest, so the same line works on amd64 and arm64). `scripts/test_image_pins.py` fails when a third-party image or a Dockerfile base image is not pinned.
+
+**Not run:** no image was pulled and no Dockerfile was built where this was written (no Docker engine). The first real pull and build is the staging stack; if a digest is wrong the pull fails loudly, it cannot pull something else.
+
+To move to a newer image on purpose, read its new digest and edit the line:
+
+```bash
+repo=library/postgres; tag=15
+tok=$(curl -s "https://auth.docker.io/token?service=registry.docker.io&scope=repository:$repo:pull" | python3 -c "import sys,json;print(json.load(sys.stdin)['token'])")
+curl -sI -H "Authorization: Bearer $tok" -H "Accept: application/vnd.oci.image.index.v1+json, application/vnd.docker.distribution.manifest.list.v2+json" "https://registry-1.docker.io/v2/$repo/manifests/$tag" | grep -i docker-content-digest
+```
+
+Change the digest in the compose overlay or the Dockerfile, run `python -m unittest scripts.test_image_pins`, and note the date here. Security fixes in the base images then arrive only when someone does this on purpose; schedule it (for example monthly) so the pins do not go stale. `certbot/certbot` and the other dev-only compose files are not covered (they are not part of the unified stack).
+
