@@ -37,12 +37,22 @@ Read in `docs/deployment-vps.md`, `README.md`, `docs/meta-app-review-submission.
 3. **Consequence for "one channel at a time".** With one hostname, per-channel switching must use per-account delegation (S2) while DNS moves once; with new hostnames, S1 per app or object works but the full URL list above must move with it. The owner chooses in the rehearsal sign-off (new question Q10).
 4. Webhook fields subscribed in the old setup: `comments`, `messaging_postbacks`, `messages` (Instagram); the new host must have the same subscriptions.
 
+## 2b. The old Many repository has moved on since the import (found 2026-11-29)
+
+Read from a shallow-then-deepened clone of the old ManyOsirisChat `main` (head `1e9ea01`, 2026-11-22), compared with the imported tip `da3ed28` (`docs/IMPORT-NOTES.md`): **32 newer commits**, 90 files in `backend/` and `dashboard/`, +3885 / -787 lines. What they add:
+- Two Many migrations: `0031_whatsapp_qr_codes` and `0032_whatsapp_opt_in_welcome`. This repository's Many chain is `0030_meta_account_erasure` then `0031_sso_link`, so a database at the old head `0032_whatsapp_opt_in_welcome` is an **unknown head** for the merged code (the `plan` step of `scripts/cutover/cutover_tool.py` stops on exactly this).
+- WhatsApp QR codes and an opt-in welcome message (backend, routes, models, dashboard panel, tests).
+- "Tell customers they are talking to AI on the first AI reply" (changes `backend/app/services/ai_service.py` and `backend/app/workers/tasks.py`, shared with the Instagram reply path; the five frozen Instagram files are not changed upstream).
+- Meta App Review preparation (policy and legal text, Facebook comment-reply removal), a connect-test-number script, a Facebook PSID identity test, and a large dashboard UI update.
+
+Consequence: whichever Many the owner runs live (very likely the latest `main`), the merged repository does not yet contain it. A catch-up import is needed **before** 7B and any cutover. Not done; plan waiting for the owner's approval. The SaaS repository has not been checked for the same drift (it is not attached to this session).
+
 ## 3. Facts still needed (F1 to F8) and what each changes
 
 | # | Fact | Status | Changes in the design if different |
 |---|---|---|---|
 | F1 | Hosting today (provider, one VPS or two, OS, Docker) | PARTLY ANSWERED 2026-11-29: the new platform runs on the company server, a healthy VM, as Docker containers; specs, OS, ports 80 and 443 reachability, disk encryption and access still OPEN; where old Many and SaaS run today OPEN | Server shape for Q2; whether old and new can share a network |
-| F2 | Live Alembic heads | DEFERRED by the owner 2026-11-29 ("skip F2 and note it for later"). Still required before 7B and before any live migration; nothing in 7A, 7C or the leads export depends on it | Number of migrations to run; a head not in this repository stops the plan |
+| F2 | Live Alembic heads | DEFERRED by the owner 2026-11-29; **expected** from the old repository (read 2026-11-29, not the live database): Many `0032_whatsapp_opt_in_welcome`, which is NOT in this repository's chain (see section 2b) ("skip F2 and note it for later"). Still required before 7B and before any live migration; nothing in 7A, 7C or the leads export depends on it | Number of migrations to run; a head not in this repository stops the plan |
 | F3 | Database sizes, top row counts | OPEN | Migration time, whether option A's migrations lock tables long enough to matter |
 | F4 | SaaS storage volume path and size | OPEN | Whether files are copied (option B) or shared (option A) |
 | F5 | Meta objects and their callback URLs | PARTLY ANSWERED 2026-11-29 from the ManyOsirisChat docs (owner said use the same): two Meta apps, one Instagram-Login app (`META_APP_ID`) and one main app (`FACEBOOK_APP_ID`, Page and WhatsApp); every webhook goes to `<public base>/webhooks/meta`; see section 2a. The live dashboard values are still unverified | Whether S1 can be done per channel |
