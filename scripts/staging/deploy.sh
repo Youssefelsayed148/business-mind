@@ -14,7 +14,9 @@ scripts/staging/preflight.sh
 echo "$(date -u +%FT%TZ) deploy of $(git rev-parse HEAD)" >> "$backup_dir/deploy.log" 2>/dev/null || { mkdir -p "$backup_dir" && echo "$(date -u +%FT%TZ) deploy of $(git rev-parse HEAD)" >> "$backup_dir/deploy.log"; }
 if [ "$first_run" -eq 0 ]; then
   [ -x scripts/ops/backup_all.sh ] || die "scripts/ops/backup_all.sh missing"
-  scripts/ops/backup_all.sh "$backup_dir/pre-deploy-$(date -u +%Y%m%dT%H%M%SZ)"
+  # backup_all.sh takes --target and reads the compose files from COMPOSE_FILE and ENV_FILE.
+  ENV_FILE="$ENV_FILE" COMPOSE_FILE="docker-compose.unified.yml:docker-compose.unified.prod.yml" \
+    scripts/ops/backup_all.sh --target "$backup_dir"
 fi
 "${COMPOSE[@]}" build
 "${COMPOSE[@]}" up -d

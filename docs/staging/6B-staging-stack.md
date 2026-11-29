@@ -41,3 +41,19 @@ Preflight passes, deploy finishes, both Alembic heads recorded, `check_outside.p
 | Many head / SaaS head | |
 | `check_outside.py` summary | |
 | Anything unexpected | |
+
+## One command for the whole stack (Phase 7)
+
+`scripts/platform.sh` wraps the production compose files and the host-only env file (`.env.unified`):
+
+| Command | Does |
+|---|---|
+| `scripts/platform.sh up [--build]` | preflight, start every service, wait for nginx to be healthy |
+| `scripts/platform.sh down` | stop every service; the four data volumes are kept. It accepts no options, so `down -v` (which deletes the databases) is refused |
+| `scripts/platform.sh status` | health of every container |
+| `scripts/platform.sh logs [service ...]` | last 200 lines, then follow |
+| `scripts/platform.sh backup --target DIR` | back up both databases (`scripts/ops/backup_all.sh`) |
+
+Tested here with stub programs only (`scripts/test_platform_sh.py`, 11 tests). NOT run against a real Docker engine: the first real `up` is the staging deploy.
+
+Fixed in the same change: `scripts/staging/deploy.sh` called `backup_all.sh` with a positional folder, but `backup_all.sh` only accepts `--target DIR`, so the pre-deploy backup would have failed. It now passes `--target` and the compose files.
