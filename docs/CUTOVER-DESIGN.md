@@ -1,0 +1,124 @@
+# Phase 7, step 7.0: cutover design
+
+Status: **DRAFT for the owner's sign-off. Nothing here is built or run.** Written 2026-11-29 from the code and docs in this repository, after the owner approved `docs/PHASE-7-PLAN.md` "as recommended" (decisions Q1 to Q8 as recommended). The owner has **not yet sent F1 to F8**, so every live fact below is marked `OPEN` and the design is a template that must be re-checked once they arrive. "Read" means read in a file here; nothing was observed on a live system.
+
+## 1. Decisions on record (Phase 7 plan, approved as recommended)
+
+| # | Decision |
+|---|---|
+| Q1 | Working assumption is **option A, expand in place**; never option C. Final choice after the rehearsal (7A.4 and 7B). |
+| Q2 | Production runs on a **new server shaped like staging**. Live servers stay untouched until Phase 8. |
+| Q3 | Never drop messages silently. Option A: none lost. Option B: copy back, or the owner accepts a stated loss in writing. |
+| Q4 | Watch periods: WhatsApp 72 hours, Facebook 72 hours, Instagram 7 days. |
+| Q5 | Quietest hours; 48 hours' notice to organizations; drafts have placeholders. |
+| Q6 | Restored copies allowed on staging only with disk encryption, access limited to the owner, deletion within 7 days of the last rehearsal. |
+| Q7 | Identity moves staff first, then one pilot organization, then everyone, by flag. |
+| Q8 | A second person is present in each window. |
+
+## 2. What the code shows that shapes the design (read)
+
+1. **Many owns the Meta webhook.** One route, `GET/POST /webhooks/meta` (`backend/app/api/routes_webhooks.py`), takes WhatsApp, Messenger and Instagram events, verifies the signature against either app secret and stores the event idempotently (`store_webhook_event` returns "duplicate" for a repeat). The SaaS never receives Meta traffic directly; Many forwards delegated channels to it (`saas_forward_tasks`, sweep every minute). So "switching a channel" means two independent switches:
+   - **S1, Meta side:** which host Meta calls. Meta lets each webhook object (Page, Instagram, WhatsApp Business Account) carry its own callback URL in the app dashboard. Whether this deployment uses one Meta app or several, and whether the three objects can be pointed separately, is `OPEN` (F5). If they cannot be split, "one channel at a time" must be done with S2 instead.
+   - **S2, Many side:** per-account **delegation on or off** (`docs/saas-delegation/CANARY.md`). Turning delegation off is the existing rollback for the SaaS bot: queued unsent forwards are dropped (A13), already sent ones cannot be recalled, and outbound sends re-check delegation.
+2. **Scheduled jobs exist on both sides** (read):
+   - Many Celery beat: `sweep_saas_forwards` every minute; `sweep_saas_sends` every 2 min; `sweep_saas_health` every 2 min; `purge_saas_data` 03:30; `sweep_webhook_events` every 5 min; WhatsApp account health every 15 min, template sync hourly, reap sending messages every 5 min, campaign rollup every 5 min; `refresh_expiring_instagram_tokens` 03:30 (Instagram, frozen code).
+   - SaaS worker loop (`app/worker/__main__.py`): retention purge and channel health poll scheduling.
+   - Two Many stacks (old and new) against **one** database would run every beat job twice. That is the central risk of option A and drives section 5.
+3. **Migrations are additive.** Merged heads: Many `0031_sso_link`, SaaS `0038_grant_location_scope`. Live heads are `OPEN` (F2); the chain from them to the merged heads must be proven up, down, up on a restored copy before anything touches a live database.
+4. **Encryption keys** must come across unchanged (`TOKEN_ENCRYPTION_KEY` for Many; `CHANNEL_SECRET_ENCRYPTION_KEYS` for the SaaS). Where they live and who can move them is `OPEN` (F7). Loss of a key makes every stored Meta token unreadable and is not recoverable from the database.
+5. **Phase 5 link tables and identity flags are off by default.** Cutover does not enable them. They follow section 8.
+
+## 3. Facts still needed (F1 to F8) and what each changes
+
+| # | Fact | Status | Changes in the design if different |
+|---|---|---|---|
+| F1 | Hosting today (provider, one VPS or two, OS, Docker) | OPEN | Server shape for Q2; whether old and new can share a network |
+| F2 | Live Alembic heads | OPEN | Number of migrations to run; a head not in this repository stops the plan |
+| F3 | Database sizes, top row counts | OPEN | Migration time, whether option A's migrations lock tables long enough to matter |
+| F4 | SaaS storage volume path and size | OPEN | Whether files are copied (option B) or shared (option A) |
+| F5 | Meta objects and their callback URLs | OPEN | Whether S1 can be done per channel |
+| F6 | Delegated channels, organizations | OPEN | Which accounts get delegation toggled; pilot organization choice |
+| F7 | Where keys live, who moves them | OPEN | Key transport step; a blocker if nobody can move them |
+| F8 | Acceptable downtime per channel, quiet hours | OPEN | Window length; whether option A's "no downtime" claim is needed |
+
+## 4. Data inventory (what must exist on the new side)
+
+| Item | Where | Moves how |
+|---|---|---|
+| Many Postgres 15 | live DB | Option A: stays, migrated in place. Option B: backup and restore on the new host |
+| SaaS Postgres 17 with pgvector | live DB | Same |
+| SaaS uploaded files | storage volume (F4) | Option A: same volume mounted. Option B: copied, then delta |
+| Encryption keys | host env files (F7) | Carried unchanged by the owner; compared by a **round-trip check** (decrypt one stored token on the new side) without printing it |
+| Meta app secrets and verify token | host env files | Carried unchanged; never in git |
+| Redis | queues and rate-limit counters | Not migrated. Drain queues before a window (section 6) |
+| nginx and TLS | new host | Built by 6A and 6B; certificate issued for the new DNS names before the window |
+| DNS | provider | Lowered TTL (suggest 60 s) at least 48 hours before the first window |
+
+## 5. Job ownership rule (option A)
+
+At every moment each beat job has exactly one owner. Rules:
+
+1. Only one Celery beat process runs against a given Many database at a time. Before the new Many stack starts, the old beat is stopped (its container paused, not removed) and the new beat starts afterwards. The order is written in each runbook.
+2. Old and new **API** processes may run together (they are stateless apart from the database); only beat and workers are exclusive. The runbook states the commands and the check: a query on the Celery lock or a log line showing a single beat start.
+3. The new stack's beat starts **only after** the first window opens for WhatsApp; until then the old stack owns all jobs and the new stack runs API only. This keeps every rehearsal and pre-window step free of duplicate jobs.
+4. Rollback restarts the old beat and stops the new beat. Jobs are idempotent by design (the forward, send and webhook sweeps all work from stored state), but this is **proven only by the rehearsal**; until 7B it is an assumption.
+
+## 6. Per-channel switch sequence (shape; exact commands come in 7C)
+
+Common to all channels:
+
+1. Pre-checks: both databases backed up and the restore tested (6C scripts); staging rehearsal record signed; second person present; notice sent 48 hours ahead; watch dashboards and alerts (6D) green.
+2. Announce the window start (placeholder text).
+3. Stop intake on the old side for **this channel only** (S2: delegation or the Meta callback), so new events queue at Meta.
+4. Drain: forward and send sweeps empty (counts from `scripts/ops` queries), no row in a sending or processing state.
+5. Fresh backup of both databases; record the size and checksum.
+6. Apply the switch (S1, or S2 if S1 cannot be split). Send one test message through the real channel.
+7. Watch: events arriving once and only once, sends succeed, error rate and queue depth inside the thresholds in section 7.
+8. Owner signs "continue" or orders rollback. The watch period (Q4) starts. No other channel is touched while it runs.
+
+Channel order: WhatsApp, then Facebook, then Instagram. Instagram uses only documented switches (S1 or S2, token refresh left as is); **no frozen file is edited**. If any step would need an edit there, work stops and the owner is asked. `check_instagram_frozen.py` is run on the deployed commit before the Instagram window.
+
+## 7. Rollback ladder (per channel, to be made exact in 7C)
+
+| Rung | Trigger (recommended thresholds, to be tuned from rehearsal numbers) | Action | What is lost |
+|---|---|---|---|
+| 1. Pause the bot | bot answers wrong or slow, no data problem | Delegation off for the account; humans reply in Many | Nothing; queued unsent forwards are dropped by design and logged |
+| 2. Switch the Meta callback back | more than 1% of inbound events fail verification or storing over 10 minutes, or events arrive twice | S1 reverse; old Many stack takes events | Option A: nothing, the data is shared. Option B: events stored only on the new side must be copied back or the loss is signed off (Q3) |
+| 3. Restore the pre-window backup | data corruption found, migration damage | Restore the fresh backup to the old host, then replay from Meta's retry window if still open | All data written after the backup. Only with the owner's written order |
+
+A rollback is the owner's decision, never automatic. Meta redelivers failed webhooks for a limited time; the exact window must be read from Meta's documentation by the owner before 7C (not stated here to avoid inventing a number).
+
+## 8. Identity and data flags (not part of channel cutover)
+
+Order after all three channels are stable: staff, then one pilot organization, then everyone. Prerequisites before any identity or data flag is turned on live: the Phase 6G open items G-05, G-07, G-12 and Phase 3 items 4, 5, 8 to 11 are fixed or accepted in writing; the six Phase 5 design changes are confirmed; the restored-copy link check (6.0 B) has passed. Many's own `/auth/login` stays as the break-glass path.
+
+## 9. What 7A must build to make this design testable
+
+Taken from the plan, narrowed by the sections above:
+
+1. Read-only inventory and row-count reporter for both databases (F3).
+2. Before/after comparer and a timing log for the migration run.
+3. Migration runner wrapper: backup check, advisory lock, dry run first, stops on an unknown head.
+4. **Old-code-against-new-schema test** (decides option A versus B): start the old Many and old SaaS code against a database migrated to the new heads and run their suites or a representative subset.
+5. **Single-beat check** and **idempotent replay test**: replay a recorded webhook batch twice and prove no duplicate event, message or send.
+6. Duplicate and orphan checks (leads vs contacts, identities, tenant mapping).
+7. Encryption round-trip check that never prints a secret.
+8. The user migration steps already in `scripts/identity_migrate.py`, wired in order.
+
+All with fakes and synthetic data in the cloud container; real runs are 7B on staging.
+
+## 10. Communication drafts (placeholders only)
+
+- Notice to organizations: "[ORG NAME], on [DATE] between [START] and [END] ([TIMEZONE]) we are moving [CHANNEL] to our new platform. Messages sent during this time are kept and delivered afterwards. Contact: [CONTACT]." Send 48 hours ahead.
+- Start and end messages for the internal channel: "[CHANNEL] window opened/closed at [TIME]. Status: [OK/ROLLBACK]. Signed: [OWNER]."
+
+## 11. Open questions for the owner at sign-off
+
+1. Send F1 to F8 (any subset helps; F2, F5 and F7 decide the most).
+2. Confirm the job-ownership rule in section 5 (old beat stopped before the new beat starts).
+3. Confirm the rollback thresholds in section 7 as starting values, to be tuned from the rehearsal.
+4. Read Meta's current webhook retry window and tell me the number; I will not state one.
+
+## 12. Change log
+
+- 2026-11-29, Claude Code: draft written from code and docs. No code, no tests, no live access. F1 to F8 not yet provided.
