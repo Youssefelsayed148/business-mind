@@ -2,10 +2,24 @@
 
 import { useState } from "react";
 
-import { manyRequest } from "@/lib/many";
+import {
+  manyDownload,
+  manyFailureKind,
+  manyRequest,
+  MANY_FAILURE_MESSAGE,
+} from "@/lib/many";
 import { PageState, type PageStatus } from "@/lib/page-state";
 import { useManyData } from "@/lib/use-many";
-import { Card, DataTable, Field, PageHeader, StatusBadge } from "@/lib/ui";
+import { useSession } from "@/lib/session";
+import {
+  Button,
+  Card,
+  DataTable,
+  Field,
+  Notice,
+  PageHeader,
+  StatusBadge,
+} from "@/lib/ui";
 import {
   filterLeadsByPlatform,
   leadAccountName,
@@ -36,6 +50,10 @@ const PLATFORMS = [
 export default function StaffLeadsPage() {
   const campaigns = useStaffCampaigns();
   const accounts = useStaffInstagramAccounts();
+  const { staffOrganizations, staffOrganizationsError } = useSession();
+  const [exportTenant, setExportTenant] = useState("");
+  const [exporting, setExporting] = useState(false);
+  const [exportError, setExportError] = useState<string | null>(null);
   const [filters, setFilters] = useState(NO_LEAD_FILTERS);
   const [page, setPage] = useState(1);
   const search = useDebounced(filters.search);
@@ -50,6 +68,32 @@ export default function StaffLeadsPage() {
       ),
     query,
   );
+
+  /** One organization's leads as a CSV file (Many exports per workspace; staff pick which). */
+  async function exportCsv() {
+    if (!exportTenant) return;
+    setExporting(true);
+    setExportError(null);
+    try {
+      const { blob, filename } = await manyDownload(
+        { kind: "org", tenantId: exportTenant },
+        "leads/export.csv",
+        "leads.csv",
+      );
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = filename;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(url);
+    } catch (error) {
+      setExportError(MANY_FAILURE_MESSAGE[manyFailureKind(error)]);
+    } finally {
+      setExporting(false);
+    }
+  }
 
   function change(next: Partial<typeof filters>) {
     setFilters((current) => ({ ...current, ...next }));
@@ -133,6 +177,44 @@ export default function StaffLeadsPage() {
             )}
           </Field>
         </div>
+      </Card>
+      <Card title="Export leads">
+        <div className="staff-many-filter-grid">
+          <Field
+            label="Organization"
+            hint="The export holds one organization's leads."
+          >
+            {(control) => (
+              <select
+                {...control}
+                data-testid="leads-export-org"
+                value={exportTenant}
+                onChange={(event) => setExportTenant(event.target.value)}
+              >
+                <option value="">Choose an organization</option>
+                {(staffOrganizations ?? []).map((org) => (
+                  <option key={org.id} value={org.id}>
+                    {org.name}
+                  </option>
+                ))}
+              </select>
+            )}
+          </Field>
+          <Button
+            type="button"
+            data-testid="leads-export"
+            disabled={!exportTenant || exporting}
+            onClick={() => void exportCsv()}
+          >
+            {exporting ? "Preparing the file" : "Export CSV"}
+          </Button>
+        </div>
+        {staffOrganizationsError && (
+          <Notice tone="error" message={staffOrganizationsError} scope="item" />
+        )}
+        {exportError && (
+          <Notice tone="error" message={exportError} scope="item" />
+        )}
       </Card>
       <PageState status={shown} homeHref="/platform">
         <Card title="Lead records">

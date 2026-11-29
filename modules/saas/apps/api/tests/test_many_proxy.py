@@ -525,6 +525,36 @@ def test_set_cookie_and_other_many_headers_are_not_relayed(
     assert "set-cookie" not in response.headers
 
 
+def test_leads_csv_export_is_staff_only_and_the_file_headers_pass_through(
+    proxy_app: FastAPI, db: Session, many: FakeMany
+) -> None:
+    org = build_org(proxy_app, db, "Alpha")
+    workspace = _map(db, org.tenant_id)
+    path = _org(org.tenant_id, "leads/export.csv")
+    # An organization owner, who holds contacts.export, still gets nothing: staff only.
+    assert _call(org.people["owner"], "GET", path).status_code == 404
+    assert many.forwarded == []
+    staff = make_person(proxy_app, "staff", staff=True, db=db)
+    many.plan = [
+        many_proxy.ManyResponse(
+            200,
+            {
+                "content-type": "text/csv; charset=utf-8",
+                "content-disposition": 'attachment; filename="leads.csv"',
+            },
+            b"platform,username\r\nwhatsapp,'=cmd\r\n",
+        )
+    ]
+    response = _call(staff, "GET", path)
+    assert response.status_code == 200
+    assert response.headers["content-type"].startswith("text/csv")
+    assert response.headers["content-disposition"] == 'attachment; filename="leads.csv"'
+    assert response.content.startswith(b"platform,username")
+    call = many.forwarded[-1]
+    assert call["path"] == "/leads/export.csv"
+    assert call["headers"]["x-workspace-id"] == str(workspace)
+
+
 def test_startup_refuses_the_proxy_without_what_it_needs() -> None:
     with pytest.raises(RuntimeError, match="IDENTITY_V2_ENABLED and SSO_ISSUER_ENABLED"):
         validate_startup_settings(proxy_settings(identity_v2_enabled=False))
