@@ -27,10 +27,22 @@ Not touched: the five frozen Instagram files (the old repository did not change 
 | H2 | **Deletion status page contact**: DECIDED, nothing to port. Our page keeps the company address; upstream's only change was a personal email. | decided |
 | H3 | **Many dashboard UI update**: DECIDED, only the WhatsApp QR panel is ported (`QrCodesPanel.tsx`, shell, health page, two types). The rest of the visual redesign is skipped. The date-format helper was left out; dates keep the old format. Dashboard typecheck clean, lint shows no WhatsApp findings; no dashboard tests exist, and the panel was not run in a browser. | done |
 
-## 3. SaaS drift (read, not ported)
+## 3. SaaS drift (S1 ported; S2 held with H1; S3 and S4 skipped)
 
 8 commits after the imported tip. No new migration (head stays `0031_contact_erasure`). API: 10 files (AI disclosure on the first answer, connection ID shown and connections created paused, small chat changes, tests). Web: 56 files (UI/UX update). The merged `modules/saas` has changed a lot since the import (identity, proxy, Next 16, new shell), so the web part cannot be applied as a patch. The API part is small and shares H1's decision (AI disclosure on the SaaS bot's first channel answer).
 
 ## 4. Next
 
 Owner answers H1 to H3 and the SaaS question; then the SaaS API part is ported, the cutover tool and rehearsal docs are updated with the new Many head, and 7B can use `0032_whatsapp_opt_in_welcome` as the expected live Many head (still unconfirmed against the live database).
+
+### SaaS decisions (2026-11-29)
+
+| Part | Status |
+|---|---|
+| S1 connection ID shown, connections can start paused | **Ported by hand** (our `channels/router.py` had diverged): `start_paused` on create, default false; staff UI Copy ID and Start paused (ticked by default). SaaS API tests 69 passed (channels, Many proxy, channel health). Web: lint clean, typecheck clean, 100 unit tests, full Playwright 309 passed, 0 failed, 3 skipped. |
+| S2 AI disclosure on the first SaaS answer | **Held with H1.** Recommended form: flag default off, tested off and on, one decision for both products. |
+| S3 docs cleanup | Skipped; our docs live in this repository. |
+| S4 web redesign (56 files) | Skipped; our web app has diverged. A single piece can be ported on request. |
+
+H1 and S2 are not done: the tool permission check blocked the edit to the shared AI reply code (used by Instagram) twice, and the owner has not named H1 or S2 explicitly. They are unchanged in the repo.
+
