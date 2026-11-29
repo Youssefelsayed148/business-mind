@@ -120,6 +120,9 @@ ROUTES: Final[tuple[ManyRoute, ...]] = (
     _r("GET", "/meta/connect/start", "channels.connect", staff=True),
     _r("POST", "/instagram/accounts/{account_id}/reconnect", "channels.connect", staff=True),
     _r("DELETE", "/instagram/accounts/{account_id}/hard", "channels.hard_delete", staff=True),
+    # Leads CSV export (D5): Many filters it by the workspace in X-Workspace-Id and its client
+    # scope denies leads to client logins, so it is staff only and needs an organization chosen.
+    _r("GET", "/leads/export.csv", "contacts.export", staff=True),
     # --- Global Many routes (no workspace filter): platform staff only -----------------------
     _g("GET", "/stats/overview"),
     _g("GET", "/logs"),

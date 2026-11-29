@@ -140,6 +140,64 @@ test("leads: renders rows, filters are sent as the old page sent them", async ({
     .toBe(true);
 });
 
+test("leads: staff export one organization's leads as a CSV file", async ({
+  page,
+}) => {
+  const email = uniqueEmail("p4d-export");
+  const { tenantId } = await registerAdmin(page, "P4D", { email });
+  promoteToStaff(email);
+  await mockMany(page, (path) =>
+    path === "leads" ? { json: LEADS } : undefined,
+  );
+  const exportCalls: string[] = [];
+  await page.route("**/api/v1/many/orgs/**", async (route: Route) => {
+    exportCalls.push(new URL(route.request().url()).pathname);
+    await route.fulfill({
+      status: 200,
+      headers: {
+        "content-type": "text/csv; charset=utf-8",
+        "content-disposition": 'attachment; filename="leads-test.csv"',
+      },
+      body: "platform,username\r\nwhatsapp,maria\r\n",
+    });
+  });
+  await page.goto("/platform/leads");
+  const button = page.getByTestId("leads-export");
+  await expect(button).toBeDisabled();
+  await page.getByTestId("leads-export-org").selectOption(tenantId);
+  await expect(button).toBeEnabled();
+  const downloadPromise = page.waitForEvent("download");
+  await button.click();
+  const download = await downloadPromise;
+  expect(download.suggestedFilename()).toBe("leads-test.csv");
+  expect(exportCalls).toEqual([
+    `/api/v1/many/orgs/${tenantId}/leads/export.csv`,
+  ]);
+});
+
+test("leads: a refused export shows a plain message and no file", async ({
+  page,
+}) => {
+  const email = uniqueEmail("p4d-export-no");
+  const { tenantId } = await registerAdmin(page, "P4D", { email });
+  promoteToStaff(email);
+  await mockMany(page, (path) =>
+    path === "leads" ? { json: LEADS } : undefined,
+  );
+  await page.route("**/api/v1/many/orgs/**", (route: Route) =>
+    route.fulfill({
+      status: 403,
+      json: { error: { code: "FORBIDDEN", message: "no" } },
+    }),
+  );
+  await page.goto("/platform/leads");
+  await page.getByTestId("leads-export-org").selectOption(tenantId);
+  await page.getByTestId("leads-export").click();
+  await expect(
+    page.getByText("Your role cannot open this page."),
+  ).toBeVisible();
+});
+
 test("leads: long lists are paged", async ({ page }) => {
   await signedInStaff(page);
   const many = Array.from({ length: 120 }, (_, i) => ({

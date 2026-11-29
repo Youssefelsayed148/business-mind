@@ -290,3 +290,24 @@ test("Many proxy URLs: organization id encoded, leading slash dropped", () => {
     "/api/v1/many/orgs/a%2Fb/whatsapp/accounts?x=1",
   );
 });
+
+test("downloads: the file name comes from Content-Disposition or falls back", () => {
+  const { downloadName } = many;
+  assert.equal(
+    downloadName('attachment; filename="leads-2026.csv"', "leads.csv"),
+    "leads-2026.csv",
+  );
+  assert.equal(
+    downloadName("attachment; filename=plain.csv", "x.csv"),
+    "plain.csv",
+  );
+  assert.equal(downloadName(null, "leads.csv"), "leads.csv");
+  assert.equal(
+    downloadName('attachment; filename="../../etc/passwd"', "leads.csv"),
+    "leads.csv",
+  );
+  assert.equal(
+    downloadName('attachment; filename="a b.csv"', "leads.csv"),
+    "leads.csv",
+  );
+});

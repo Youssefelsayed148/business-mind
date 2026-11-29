@@ -192,6 +192,61 @@ export async function manyRequest<T>(
   return parsed as T;
 }
 
+/** Pure: the file name in a Content-Disposition header, or the fallback. */
+export function downloadName(header: string | null, fallback: string): string {
+  const match = header?.match(/filename="?([^";]+)"?/i);
+  const name = match?.[1]?.trim();
+  return name && /^[A-Za-z0-9._-]{1,100}$/.test(name) ? name : fallback;
+}
+
+/**
+ * Download one file from Many through the proxy (a CSV export). Failures throw ManyError like
+ * `manyRequest`; the caller turns the returned blob into a download.
+ */
+export async function manyDownload(
+  scope: ManyScope,
+  path: string,
+  fallbackName: string,
+): Promise<{ blob: Blob; filename: string }> {
+  let response: Response;
+  try {
+    response = await fetch(manyUrl(scope, path), {
+      method: "GET",
+      credentials: "same-origin",
+    });
+  } catch {
+    throw new ManyError(
+      502,
+      MANY_FAILURE_MESSAGE.unavailable,
+      "MANY_UNAVAILABLE",
+    );
+  }
+  rememberCsrfFrom(response.headers);
+  if (!response.ok) {
+    if (response.status === 401 && typeof window !== "undefined") {
+      window.dispatchEvent(new CustomEvent("session-expired"));
+    }
+    let parsed: unknown = null;
+    try {
+      parsed = JSON.parse(await response.text());
+    } catch {
+      parsed = null;
+    }
+    throw new ManyError(
+      response.status,
+      manyMessage(parsed, response.status),
+      null,
+    );
+  }
+  return {
+    blob: await response.blob(),
+    filename: downloadName(
+      response.headers.get("content-disposition"),
+      fallbackName,
+    ),
+  };
+}
+
 export interface ManyOverview {
   active_campaigns: number;
   triggers_today: number;

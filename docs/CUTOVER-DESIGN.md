@@ -42,7 +42,7 @@ Read in `docs/deployment-vps.md`, `README.md`, `docs/meta-app-review-submission.
 | # | Fact | Status | Changes in the design if different |
 |---|---|---|---|
 | F1 | Hosting today (provider, one VPS or two, OS, Docker) | PARTLY ANSWERED 2026-11-29: the new platform runs on the company server, a healthy VM, as Docker containers; specs, OS, ports 80 and 443 reachability, disk encryption and access still OPEN; where old Many and SaaS run today OPEN | Server shape for Q2; whether old and new can share a network |
-| F2 | Live Alembic heads | OPEN | Number of migrations to run; a head not in this repository stops the plan |
+| F2 | Live Alembic heads | DEFERRED by the owner 2026-11-29 ("skip F2 and note it for later"). Still required before 7B and before any live migration; nothing in 7A, 7C or the leads export depends on it | Number of migrations to run; a head not in this repository stops the plan |
 | F3 | Database sizes, top row counts | OPEN | Migration time, whether option A's migrations lock tables long enough to matter |
 | F4 | SaaS storage volume path and size | OPEN | Whether files are copied (option B) or shared (option A) |
 | F5 | Meta objects and their callback URLs | PARTLY ANSWERED 2026-11-29 from the ManyOsirisChat docs (owner said use the same): two Meta apps, one Instagram-Login app (`META_APP_ID`) and one main app (`FACEBOOK_APP_ID`, Page and WhatsApp); every webhook goes to `<public base>/webhooks/meta`; see section 2a. The live dashboard values are still unverified | Whether S1 can be done per channel |
@@ -127,10 +127,11 @@ All with fakes and synthetic data in the cloud container; real runs are 7B on st
 2. Confirm the job-ownership rule in section 5 (old beat stopped before the new beat starts).
 3. Confirm the rollback thresholds in section 7 as starting values, to be tuned from the rehearsal.
 4. Read Meta's current webhook retry window and tell me the number; I will not state one.
-5. Q10: keep the public hostname the platform has today (DNS change, no Meta edits, all channels at once, per-channel control by delegation), or use a new hostname (every Meta URL in section 2a changes)?
+5. Q10 (working decision 2026-11-29, owner said continue with recommendations: **keep the current public hostname**; the owner may reverse it): keep the public hostname the platform has today (DNS change, no Meta edits, all channels at once, per-channel control by delegation), or use a new hostname (every Meta URL in section 2a changes)?
 
 ## 12. Change log
 
+- 2026-11-29 (later), Claude Code: F2 deferred by the owner; Q10 recorded as the working decision (same hostname).
 - 2026-11-29 (F5), Claude Code: added section 2a from the ManyOsirisChat docs; new question Q10 (same hostname or new hostname).
 - 2026-11-29 (later), Claude Code: recorded the owner's answers on F1 and F7; runbooks drafted in `docs/cutover/` (7C). F2 and F5 still not provided.
 - 2026-11-29, Claude Code: draft written from code and docs. No code, no tests, no live access. F1 to F8 not yet provided.

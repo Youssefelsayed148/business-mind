@@ -574,7 +574,7 @@ No backend, Many or Instagram file changed except the public opt-in route in the
 
 ### 15.3 Not ported, and differences the owner should know
 
-- **Leads CSV export** is not ported: `/leads/export.csv` is a file download that is not in the proxy allowlist.
+- **Leads CSV export** was not ported in Phase 4 (a file download not in the proxy allowlist). Ported in Phase 7 (option A, owner approved 2026-11-29): staff-only org route plus an Export CSV button on the staff leads page.
 - Instagram **MockConnect** (development only, `POST /meta/connect/mock`, not allowlisted) is not ported.
 - **Instagram connect, reconnect and hard delete** need an organization (Many's routes are workspace-scoped): the staff page has an organization picker and keeps those actions disabled until one is chosen.
 - **Old Facebook and WhatsApp addresses** (`/facebook-campaigns`, `/whatsapp/...`) cannot name an organization, so they lead to `/app` (the workspace list). `/campaigns`, `/leads`, `/logs`, `/messages`, `/conversations`, `/overview` go to their staff pages.
