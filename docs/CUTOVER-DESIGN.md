@@ -28,6 +28,15 @@ Status: **DRAFT for the owner's sign-off. Nothing here is built or run.** Writte
 4. **Encryption keys** must come across unchanged (`TOKEN_ENCRYPTION_KEY` for Many; `CHANNEL_SECRET_ENCRYPTION_KEYS` for the SaaS). Where they live and who can move them is `OPEN` (F7). Loss of a key makes every stored Meta token unreadable and is not recoverable from the database.
 5. **Phase 5 link tables and identity flags are off by default.** Cutover does not enable them. They follow section 8.
 
+## 2a. Meta settings read from the ManyOsirisChat docs (not verified live)
+
+Read in `docs/deployment-vps.md`, `README.md`, `docs/meta-app-review-submission.md` and `docs/data-deletion-runbook.md` of the old repository (cloned read-only on 2026-11-29):
+
+1. **Two Meta apps.** The Instagram-Login app (`META_APP_ID`, `META_APP_SECRET`) and the main app (`FACEBOOK_APP_ID`, `FACEBOOK_APP_SECRET`) for Pages and WhatsApp. Webhooks from both land on one route and are accepted if signed by either secret. So Instagram has its own callback, independent of Facebook and WhatsApp: **S1 can be done for Instagram alone.** Facebook and WhatsApp share the main app; whether their two webhook objects can carry different callbacks must still be confirmed in the dashboard.
+2. **The public hostname is the key.** Meta also holds, per app, the OAuth redirect (`/meta/connect/callback`), the deauthorize and data-deletion callbacks (`/meta/compliance/...` for both apps), and the privacy and terms URLs, all on the public base (the review docs name `manyosirischat.theosirislabs.com`; unverified live). **If the new platform keeps the same hostname (a DNS change), none of these need editing, but every channel moves at once.** If it uses a new hostname, every one of those URLs must be changed too, or OAuth reconnects and data-deletion callbacks break.
+3. **Consequence for "one channel at a time".** With one hostname, per-channel switching must use per-account delegation (S2) while DNS moves once; with new hostnames, S1 per app or object works but the full URL list above must move with it. The owner chooses in the rehearsal sign-off (new question Q10).
+4. Webhook fields subscribed in the old setup: `comments`, `messaging_postbacks`, `messages` (Instagram); the new host must have the same subscriptions.
+
 ## 3. Facts still needed (F1 to F8) and what each changes
 
 | # | Fact | Status | Changes in the design if different |
@@ -36,7 +45,7 @@ Status: **DRAFT for the owner's sign-off. Nothing here is built or run.** Writte
 | F2 | Live Alembic heads | OPEN | Number of migrations to run; a head not in this repository stops the plan |
 | F3 | Database sizes, top row counts | OPEN | Migration time, whether option A's migrations lock tables long enough to matter |
 | F4 | SaaS storage volume path and size | OPEN | Whether files are copied (option B) or shared (option A) |
-| F5 | Meta objects and their callback URLs | OPEN | Whether S1 can be done per channel |
+| F5 | Meta objects and their callback URLs | PARTLY ANSWERED 2026-11-29 from the ManyOsirisChat docs (owner said use the same): two Meta apps, one Instagram-Login app (`META_APP_ID`) and one main app (`FACEBOOK_APP_ID`, Page and WhatsApp); every webhook goes to `<public base>/webhooks/meta`; see section 2a. The live dashboard values are still unverified | Whether S1 can be done per channel |
 | F6 | Delegated channels, organizations | OPEN | Which accounts get delegation toggled; pilot organization choice |
 | F7 | Where keys live, who moves them | PARTLY ANSWERED 2026-11-29: the owner can read the keys for now; carrying them to the new host and the offline copy are still to confirm | Key transport step; a blocker if nobody can move them |
 | F8 | Acceptable downtime per channel, quiet hours | OPEN | Window length; whether option A's "no downtime" claim is needed |
@@ -118,8 +127,10 @@ All with fakes and synthetic data in the cloud container; real runs are 7B on st
 2. Confirm the job-ownership rule in section 5 (old beat stopped before the new beat starts).
 3. Confirm the rollback thresholds in section 7 as starting values, to be tuned from the rehearsal.
 4. Read Meta's current webhook retry window and tell me the number; I will not state one.
+5. Q10: keep the public hostname the platform has today (DNS change, no Meta edits, all channels at once, per-channel control by delegation), or use a new hostname (every Meta URL in section 2a changes)?
 
 ## 12. Change log
 
+- 2026-11-29 (F5), Claude Code: added section 2a from the ManyOsirisChat docs; new question Q10 (same hostname or new hostname).
 - 2026-11-29 (later), Claude Code: recorded the owner's answers on F1 and F7; runbooks drafted in `docs/cutover/` (7C). F2 and F5 still not provided.
 - 2026-11-29, Claude Code: draft written from code and docs. No code, no tests, no live access. F1 to F8 not yet provided.
