@@ -119,8 +119,15 @@ def _call_many(
     query: str,
     body: bytes | None,
 ) -> many_proxy.ManyResponse:
+    limit = settings.many_proxy_rate_limit_per_minute
+    if limit > 0:
+        count, _ = rate_limit(db, key=f"many-proxy:user:{user.id}", limit=limit, window_seconds=60)
+        db.commit()  # keep the count even when this request is refused
+        if count > limit:
+            raise ApiError(429, "RATE_LIMITED", "Too many requests. Please try again later.")
     session_hash = _session_hash(request, settings)
     headers = dict(request.headers)
+    cache_key = many_proxy.token_key(user, org_id=org_id, staff=staff, fingerprint=fingerprint)
     for attempt in (1, 2):
         try:
             token = many_proxy.many_token(
@@ -145,7 +152,7 @@ def _call_many(
         except many_proxy.ManyUnavailable as exc:
             raise many_proxy.unavailable() from exc
         if result.status == 401 and attempt == 1:
-            many_proxy.clear_token_cache()  # a token Many no longer accepts: exchange once more
+            many_proxy.drop_token(cache_key)  # only this key: exchange once more
             continue
         if result.status == 401:
             raise many_proxy.unavailable()

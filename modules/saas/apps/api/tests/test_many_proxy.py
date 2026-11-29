@@ -488,6 +488,44 @@ def test_a_token_many_refuses_is_exchanged_once_more(
     assert response.status_code == 502 and response.json()["error"]["code"] == "MANY_UNAVAILABLE"
 
 
+def test_a_refused_token_drops_only_that_persons_cache_entry(
+    proxy_app: FastAPI, db: Session, many: FakeMany
+) -> None:
+    org = build_org(proxy_app, db, "Alpha")
+    _map(db, org.tenant_id)
+    owner, admin = org.people["owner"], org.people["admin"]
+    url = _org(org.tenant_id, "whatsapp/accounts")
+    assert _call(owner, "GET", url).status_code == 200
+    assert _call(admin, "GET", url).status_code == 200
+    assert many.exchanges == 2
+    many.plan = [many_proxy.ManyResponse(401, {}, b"{}")]
+    assert _call(owner, "GET", url).status_code == 200
+    assert many.exchanges == 3  # the owner exchanged once more
+    assert _call(admin, "GET", url).status_code == 200
+    assert many.exchanges == 3  # the admin's cached token was not thrown away
+
+
+def test_the_proxy_limits_each_person_per_minute(
+    proxy_app: FastAPI, db: Session, many: FakeMany
+) -> None:
+    org = build_org(proxy_app, db, "Alpha")
+    _map(db, org.tenant_id)
+    owner, admin = org.people["owner"], org.people["admin"]
+    url = _org(org.tenant_id, "whatsapp/accounts")
+    proxy_app.dependency_overrides[get_settings] = lambda: proxy_settings(
+        many_proxy_rate_limit_per_minute=3
+    )
+    assert [_call(owner, "GET", url).status_code for _ in range(3)] == [200, 200, 200]
+    refused = _call(owner, "GET", url)
+    assert refused.status_code == 429 and refused.json()["error"]["code"] == "RATE_LIMITED"
+    assert len(many.forwarded) == 3  # the refused call never reached Many
+    assert _call(admin, "GET", url).status_code == 200  # another person is not affected
+    proxy_app.dependency_overrides[get_settings] = lambda: proxy_settings(
+        many_proxy_rate_limit_per_minute=0
+    )
+    assert _call(owner, "GET", url).status_code == 200  # 0 turns the limit off
+
+
 def test_many_statuses_pass_through_and_transport_failures_become_502(
     proxy_app: FastAPI, db: Session, many: FakeMany
 ) -> None:
