@@ -24,8 +24,8 @@ Not touched: the five frozen Instagram files (the old repository did not change 
 | # | Held | Why | Decision needed |
 |---|---|---|---|
 | H1 | **AI disclosure line on the first AI reply** (`ai_service.py`, `core/config.py`: `AI_DISCLOSURE_ENABLED` defaults to **true**, text in English and Arabic) | `ai_service.generate_reply` is shared by Instagram (`workers/tasks.py` line 2738 in the old repository), WhatsApp and Facebook. Repo rule 3: Instagram reply code is frozen and needs the owner's confirmation. The old live system sends this line today, so leaving it out changes customer-visible behaviour at cutover | Approve porting it (small, behind a flag; I would test it with the flag off and on and keep the default as upstream), or port it with the default off |
-| H2 | **Deletion status page contact** (`routes_meta_compliance.py`): upstream replaced `privacy@theosirislabs.com` with a personal email address in a public HTML page | A personal address in public code and in this public repository; the merged repository still has the company address | Which contact must the live page show? |
-| H3 | **Many dashboard UI update** (about 60 files under `dashboard/`, a visual redesign plus a WhatsApp QR panel, new theme files, `package.json` changes) | Large, mostly cosmetic, and the unified platform's main UI is the SaaS web. The QR panel is the only functional part | Port it all, port only the QR panel, or skip |
+| H2 | **Deletion status page contact**: DECIDED, nothing to port. Our page keeps the company address; upstream's only change was a personal email. | decided |
+| H3 | **Many dashboard UI update**: DECIDED, only the WhatsApp QR panel is ported (`QrCodesPanel.tsx`, shell, health page, two types). The rest of the visual redesign is skipped. The date-format helper was left out; dates keep the old format. Dashboard typecheck clean, lint shows no WhatsApp findings; no dashboard tests exist, and the panel was not run in a browser. | done |
 
 ## 3. SaaS drift (read, not ported)
 
