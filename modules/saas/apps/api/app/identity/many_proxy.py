@@ -100,6 +100,17 @@ def clear_token_cache() -> None:
         _cache.clear()
 
 
+def token_key(user: User, *, org_id: UUID | None, staff: bool, fingerprint: str) -> tuple[Any, ...]:
+    """The cache key for one user, organization, scope and effective role."""
+    return (user.id, org_id, "staff" if staff else "client", fingerprint)
+
+
+def drop_token(key: tuple[Any, ...]) -> None:
+    """Forget one cached token (Many refused it); every other user keeps theirs (G-06)."""
+    with _cache_lock:
+        _cache.pop(key, None)
+
+
 def _exchange(settings: Settings, assertion: str) -> tuple[str, int]:
     response = send_to_many(
         settings,
@@ -138,7 +149,7 @@ def many_token(
     cache key includes the effective role (and agency), so a role change takes effect at once;
     the token itself lives at most ``many_proxy_token_cache_seconds``.
     """
-    key = (user.id, org_id, "staff" if staff else "client", fingerprint)
+    key = token_key(user, org_id=org_id, staff=staff, fingerprint=fingerprint)
     now = time.monotonic()
     with _cache_lock:
         hit = _cache.get(key)

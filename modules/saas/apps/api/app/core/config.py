@@ -53,6 +53,8 @@ class Settings(BaseSettings):
     many_api_base_url: str = ""
     # How long a Many session token is reused; Many's own token lives 10 minutes by default.
     many_proxy_token_cache_seconds: int = Field(default=420, ge=30, le=540)
+    # Per user, per minute, across every proxied Many call (G-06). 0 turns the limit off.
+    many_proxy_rate_limit_per_minute: int = Field(default=600, ge=0, le=100000)
     many_proxy_timeout_seconds: float = Field(default=30.0, ge=1.0, le=120.0)
     many_proxy_max_body_bytes: int = Field(default=20 * 1024 * 1024, ge=1024, le=128 * 1024 * 1024)
     many_proxy_max_response_bytes: int = Field(
