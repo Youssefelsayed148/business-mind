@@ -46,7 +46,7 @@ def test_every_outreach_route_declares_permission_dependency():
         for dep in dependencies:
             if isinstance(dep.func, ast.Name) and dep.func.id == "require_workspace_role":
                 assert {ast.literal_eval(a) for a in dep.args} == {"owner", "admin"}, node.name
-    assert len(routes) == 29  # Review matrix must expand if routes are added.
+    assert len(routes) == 33  # Review matrix must expand if routes are added (29 + 4 QR-code routes, all manage_contacts).
 
 
 def test_consent_mutations_and_events_belong_to_consent_service():

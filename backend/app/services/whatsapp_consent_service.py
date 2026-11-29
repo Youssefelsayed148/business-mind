@@ -96,8 +96,11 @@ def apply_keyword_consent(
     db: Session, *, contact: WhatsappContact, keyword: str | None,
     opt_in: set[str], opt_out: set[str], configured_opt_in: bool,
     event_time: datetime, message_id: str | None,
+    evidence_extra: dict | None = None,
 ) -> str | None:
-    """Apply verified inbound evidence; STOP wins over older/equal opt-ins."""
+    """Apply verified inbound evidence; STOP wins over older/equal opt-ins.
+
+    evidence_extra (e.g. a QR tag) is added to the opt-in evidence only."""
     if keyword is not None and keyword in opt_out:
         if contact.marketing_consent != "opted_out":
             contact.marketing_consent = "opted_out"
@@ -122,7 +125,8 @@ def apply_keyword_consent(
             contact.consent_at = event_time
             contact.opted_out_at = None
             record_consent_event(db, contact, event_type="opt_in", source="inbound_keyword",
-                                 evidence={"message_id": message_id, "keyword": keyword})
+                                 evidence={"message_id": message_id, "keyword": keyword,
+                                           **(evidence_extra or {})})
         return "opt_in"
     return None
 

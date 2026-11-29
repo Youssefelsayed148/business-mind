@@ -49,7 +49,7 @@ class ChainTests(unittest.TestCase):
     def test_real_repository_chains(self) -> None:
         many = ct.read_chain(REPO / "backend/alembic/versions")
         saas = ct.read_chain(REPO / "modules/saas/apps/api/alembic/versions")
-        self.assertEqual(many[-1], "0031_sso_link")
+        self.assertEqual(many[-1], "0033_sso_link")
         self.assertEqual(saas[-1], "0038_grant_location_scope")
 
 

@@ -7,7 +7,7 @@ Status: **7A built and tested here on throwaway databases. 7B (the rehearsal on 
 | Check | Command | Result |
 |---|---|---|
 | Unit and database tests | `python -m unittest scripts.cutover.test_cutover_tool` (APP_ENV=test, TEST_DATABASE_URL set, PGPORT=5439) | 13 tests OK (chain parsing, branch refusal, compare, beat count, backup manifest, schema compatibility, inventory, foreign-key check, key check that never prints a secret and rejects an injected column name, migrate refusals) |
-| Repository chains | in the test above | Many ends at `0031_sso_link`, SaaS at `0038_grant_location_scope`, one linear chain each |
+| Repository chains | in the test above | Many ends at `0033_sso_link`, SaaS at `0038_grant_location_scope`, one linear chain each |
 | SaaS drill | `rehearse_migration.sh saas` on a throwaway database at `0031_contact_erasure` | applied 7 steps in 1.1 s, counts compare ok, old code vs new schema ok (additive only; 14 new tables), foreign keys ok |
 | Many drill | `rehearse_migration.sh many` at `0030_meta_account_erasure` | applied 1 step in 0.9 s, all checks ok |
 | Replay of a webhook twice | existing Many tests `test_webhook_processing.py -k duplicate` | 2 passed: a repeated event stores once and does not duplicate the message |

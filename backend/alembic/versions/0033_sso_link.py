@@ -1,7 +1,7 @@
 """Additive SSO link columns (identity design 8.1).
 
-Revision ID: 0031_sso_link
-Revises: 0030_meta_account_erasure
+Revision ID: 0033_sso_link
+Revises: 0032_whatsapp_opt_in_welcome
 
 Adds nullable/defaulted columns only; no existing column changes, no table is
 rewritten, no Instagram table is touched. downgrade() drops exactly what this
@@ -16,8 +16,8 @@ from alembic import op
 import sqlalchemy as sa
 from sqlalchemy.dialects import postgresql as pg
 
-revision = "0031_sso_link"
-down_revision = "0030_meta_account_erasure"
+revision = "0033_sso_link"
+down_revision = "0032_whatsapp_opt_in_welcome"
 branch_labels = None
 depends_on = None
 

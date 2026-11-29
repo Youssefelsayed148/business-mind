@@ -220,5 +220,74 @@ class WhatsappManagementClient:
         ]
         return WhatsappManagementResult(success=True, data=health)
 
+    # --- Message QR codes / short links (message_qrdls) ---------------------
+    # Documented: create and update are POSTs to the collection (update adds
+    # `code`); list and get return {"data": [...]}; delete returns
+    # {"success": true}. Meta limits the prefilled text to 140 characters and
+    # a number to 2,000 codes, and offers no scan analytics.
+
+    def create_qr_code(
+        self,
+        access_token: str,
+        phone_number_id: str,
+        prefilled_message: str,
+        image_format: str = "SVG",
+    ) -> WhatsappManagementResult:
+        url = f"{self.base_url}/{phone_number_id}/message_qrdls"
+        payload = {"prefilled_message": prefilled_message, "generate_qr_image": image_format}
+        try:
+            response = self._client.post(url, headers=self._headers(access_token), json=payload)
+        except httpx.HTTPError as exc:
+            return self._transport_error("create_qr_code", exc)
+        return self._decode_response(response, "create_qr_code", access_token)
+
+    def update_qr_code(
+        self,
+        access_token: str,
+        phone_number_id: str,
+        code: str,
+        prefilled_message: str,
+    ) -> WhatsappManagementResult:
+        url = f"{self.base_url}/{phone_number_id}/message_qrdls"
+        payload = {"code": code, "prefilled_message": prefilled_message}
+        try:
+            response = self._client.post(url, headers=self._headers(access_token), json=payload)
+        except httpx.HTTPError as exc:
+            return self._transport_error("update_qr_code", exc)
+        return self._decode_response(response, "update_qr_code", access_token)
+
+    def list_qr_codes(self, access_token: str, phone_number_id: str) -> WhatsappManagementResult:
+        url = f"{self.base_url}/{phone_number_id}/message_qrdls"
+        try:
+            response = self._client.get(url, headers=self._headers(access_token))
+        except httpx.HTTPError as exc:
+            return self._transport_error("list_qr_codes", exc)
+        return self._decode_response(response, "list_qr_codes", access_token)
+
+    def get_qr_code(
+        self,
+        access_token: str,
+        phone_number_id: str,
+        code: str,
+        image_format: str | None = None,
+    ) -> WhatsappManagementResult:
+        url = f"{self.base_url}/{phone_number_id}/message_qrdls/{code}"
+        fields = "code,prefilled_message,deep_link_url"
+        if image_format:
+            fields += f",qr_image_url.format({image_format})"
+        try:
+            response = self._client.get(url, headers=self._headers(access_token), params={"fields": fields})
+        except httpx.HTTPError as exc:
+            return self._transport_error("get_qr_code", exc)
+        return self._decode_response(response, "get_qr_code", access_token)
+
+    def delete_qr_code(self, access_token: str, phone_number_id: str, code: str) -> WhatsappManagementResult:
+        url = f"{self.base_url}/{phone_number_id}/message_qrdls/{code}"
+        try:
+            response = self._client.delete(url, headers=self._headers(access_token))
+        except httpx.HTTPError as exc:
+            return self._transport_error("delete_qr_code", exc)
+        return self._decode_response(response, "delete_qr_code", access_token)
+
     def close(self) -> None:
         self._client.close()
