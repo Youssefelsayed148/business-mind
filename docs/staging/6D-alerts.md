@@ -20,8 +20,8 @@ A check runs only when its variable is set (disk always runs, default path `/`).
 | Health URLs | `ALERT_HEALTH_URLS` (comma list) or `--health-url` | none | Not HTTP 200, no answer in 10 s, or the JSON body has a field with value `error` (Many `/health` reports `database` / `redis`) or `status` `not_ready` (SaaS `/ready`) |
 | Backup age | `ALERT_BACKUP_DIR`, `ALERT_BACKUP_MAX_AGE_HOURS` | none, 26 | Newest entry in the directory is older than the limit, or the directory is missing/empty. Fits the daily `backup_all.sh --target DIR` |
 | Disk | `ALERT_DISK_PATHS` (comma list), `ALERT_DISK_MAX_PERCENT` | `/`, 85 | Percent used above the limit |
-| Redis | `ALERT_REDIS_CMD` | none | Command fails or output lacks `PONG`. Example: `docker compose -f docker-compose.unified.yml exec -T redis redis-cli ping` |
-| Queue length | `ALERT_QUEUE_CMD`, `ALERT_QUEUE_MAX` | none, 500 | Last word of the output (an integer) is above the limit. Example: `docker compose -f docker-compose.unified.yml exec -T redis redis-cli llen celery`. **UNVERIFIED:** the Celery queue name(s) in use; check the worker config before choosing the key |
+| Redis | `ALERT_REDIS_CMD` | none | Command fails or output lacks `PONG`. Example (Redis has a password in the production overlay; the container already holds it): `docker compose -f docker-compose.unified.yml -f docker-compose.unified.prod.yml --env-file .env.unified exec -T redis sh -c 'REDISCLI_AUTH="$REDIS_PASSWORD" redis-cli ping'` |
+| Queue length | `ALERT_QUEUE_CMD`, `ALERT_QUEUE_MAX` | none, 500 | Last word of the output (an integer) is above the limit. Example: the same command with `redis-cli llen celery` in place of `redis-cli ping`. **UNVERIFIED:** the Celery queue name(s) in use; check the worker config before choosing the key |
 | Repeat control | `ALERT_STATE_FILE`, `ALERT_REPEAT_HOURS` | none, 6 | With a state file: the same failures are mailed again only after the repeat time; a "RECOVERED" mail follows when all is ok again. Without it: one mail every run while failing |
 
 Commands run without a shell (split with `shlex`), as the user that runs the script; that user needs Docker access for the Docker examples.

@@ -8,7 +8,9 @@ The production overlay (`docker-compose.unified.prod.yml`) on its own server, ow
 ## Files
 | File | Use |
 |---|---|
-| `.env.staging.example` | Placeholders. Copy to `.env.unified` on the host, `chmod 600` |
+| `.env.staging.example` | Compose settings only (passwords, hosts, paths, flags, `REDIS_PASSWORD`). Copy to `.env.unified` on the host, `chmod 600`. Not injected into any container |
+| `.env.many.staging.example` | Many-only secrets. Copy to `.env.many`, `chmod 600` |
+| `.env.saas.staging.example` | SaaS-only secrets. Copy to `.env.saas`, `chmod 600` |
 | `scripts/staging/preflight.sh` | Read-only checks: env file mode and placeholders, clean checkout, compose config, PKI, edge certificate, flags |
 | `scripts/staging/deploy.sh` | preflight, backup (not on `--first-run`), build, start, wait for nginx healthy, outside checks |
 | `scripts/staging/check_outside.py` | From another machine: HTTP redirects, certificate chain and days left, HSTS, every edge deny over HTTPS, health |
@@ -19,7 +21,7 @@ The production overlay (`docker-compose.unified.prod.yml`) on its own server, ow
 2. **Firewall**: UFW allows 22, 80, 443 only (`security-checklist.md`); SSH keys only, password login off; no database or Redis port published (the overlay publishes nginx only).
 3. **DNS**: three A records (many, app, api staging names) to the server. Lower the TTL before the first test.
 4. **Checkout**: clone the repository at the commit to test; the preflight refuses a dirty tree.
-5. **Secrets**: `.env.unified` from `.env.staging.example`, filled on the host only. Generate keys per `docs/RUNBOOK-DEV.md`. Never paste a value into chat or git.
+5. **Secrets**: three files, each filled on the host only and `chmod 600`: `.env.unified` from `.env.staging.example` (include `REDIS_PASSWORD`: `openssl rand -hex 24`), `.env.many` from `.env.many.staging.example`, `.env.saas` from `.env.saas.staging.example`. If you already have a single `.env.unified` with app secrets in it, move each secret to the file of its product: the preflight fails when a secret is left in the wrong file, because `.env.unified` is no longer injected into containers. Generate keys per `docs/RUNBOOK-DEV.md`. Never paste a value into chat or git.
 6. **PKI and certificate**: `docs/staging/6A-edge-and-internal-tls.md` steps 1 to 3.
 7. **Preflight**: `scripts/staging/preflight.sh` must print `PREFLIGHT PASSED`.
 8. **First deploy**: `scripts/staging/deploy.sh --backup-dir /var/backups/business-mind --first-run`. Later deploys drop `--first-run` so a backup is taken first (needs `scripts/ops/backup_all.sh` from 6C).
@@ -57,3 +59,16 @@ Preflight passes, deploy finishes, both Alembic heads recorded, `check_outside.p
 Tested here with stub programs only (`scripts/test_platform_sh.py`, 11 tests). NOT run against a real Docker engine: the first real `up` is the staging deploy.
 
 Fixed in the same change: `scripts/staging/deploy.sh` called `backup_all.sh` with a positional folder, but `backup_all.sh` only accepts `--target DIR`, so the pre-deploy backup would have failed. It now passes `--target` and the compose files.
+
+## Secrets split and Redis password (Phase 7, G-12)
+
+Which container reads what, in the production overlay:
+
+| Container | Reads |
+|---|---|
+| `many-api`, `many-worker`, `many-beat`, `many-migrate` | `.env.many` and the compose-level values written into their `environment` |
+| `saas-api`, `saas-worker`, `saas-migrate` | `.env.saas` and the compose-level values |
+| `redis` | only `REDIS_PASSWORD` |
+| `pg15`, `pg17`, `nginx`, both dashboards | no env file |
+
+Many's Redis URL is built from `REDIS_PASSWORD`; the SaaS does not use Redis. Tested by rendering the real compose config (`scripts/test_secret_split.py`, 12 tests); NOT run as containers. The dev stack (`docker-compose.unified.yml` alone) is unchanged.
