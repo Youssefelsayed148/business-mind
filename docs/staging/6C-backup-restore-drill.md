@@ -86,3 +86,18 @@ Anything unexpected (copy the exact output):
 ## Not covered
 
 Redis (queue and cache; rebuildable), uploaded SaaS files in the `saas_data` volume (back this volume up separately; **UNVERIFIED** what it holds in staging), and point-in-time recovery.
+
+## Nightly schedule (Phase 7)
+
+`scripts/ops/backup_nightly.sh --target DIR [--keep-days N] [--min-keep M] [--offsite-cmd CMD]` runs the backup (`scripts/platform.sh backup`), verifies `SHA256SUMS`, and only after success writes `DIR/last_success`, runs the optional offsite command, and prunes. Units for systemd are in `ops/systemd/` (service plus a timer at 02:40 with `Persistent=true`, so a missed night runs at the next boot).
+
+Rules built in, each with a test (`scripts/ops/test_backup_nightly.py`, 8 tests, stub backup only):
+- The target is tested for writing before anything starts. A locked, read-only, full or immutable target fails with exit 2 and a clear line in the journal (a plain `mkdir` failure was what silently broke another host's backups for weeks).
+- A failed run never deletes anything and never touches `last_success`.
+- Nothing is pruned unless `--keep-days` is given, and the newest `--min-keep` folders (default 3) are always kept.
+- A failing offsite command fails the run but keeps the verified local backup.
+- Nothing except `backup_*` folders and `last_success` is written next to the backups: `scripts/ops/alert_check.py` takes the newest entry in the folder as the newest backup, so a log file there would hide a stale backup. Logs go to the journal.
+
+Wire the alert (6D): `ALERT_BACKUP_DIR=/var/backups/business-mind` and `ALERT_BACKUP_MAX_AGE_HOURS=30`, so a missed night raises a mail the next morning. Run a restore drill (`restore_drill.sh`) at least monthly: a backup that was never restored is not yet a backup.
+
+NOT run on a real host: no Docker engine and no systemd here. The systemd unit files were written by hand and not checked with `systemd-analyze verify`.

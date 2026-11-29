@@ -1,0 +1,11 @@
+[Unit]
+Description=Run the Business Mind backup every night
+
+[Timer]
+# Quiet hours; a missed run (server was off) runs at the next boot.
+OnCalendar=*-*-* 02:40:00
+Persistent=true
+RandomizedDelaySec=300
+
+[Install]
+WantedBy=timers.target

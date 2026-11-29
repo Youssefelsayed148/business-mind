@@ -1,0 +1,15 @@
+# Nightly backup of both databases. Install on the host (paths are examples; adjust once):
+#   sudo cp ops/systemd/business-mind-backup.* /etc/systemd/system/
+#   sudo systemctl daemon-reload && sudo systemctl enable --now business-mind-backup.timer
+# Logs: journalctl -u business-mind-backup.service. NOT RUN on a real host yet (docs/staging/6C).
+[Unit]
+Description=Business Mind nightly database backup
+After=docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/business-mind
+ExecStart=/opt/business-mind/scripts/ops/backup_nightly.sh --target /var/backups/business-mind --keep-days 14 --min-keep 3
+# Offsite copy (recommended): add --offsite-cmd 'rclone copy "$BACKUP_DIR_NEW" remote:business-mind/'
+Nice=10

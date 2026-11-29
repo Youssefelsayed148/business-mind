@@ -131,6 +131,7 @@ All with fakes and synthetic data in the cloud container; real runs are 7B on st
 
 ## 12. Change log
 
+- 2026-11-29 (host inventory), Claude Code: the owner sent a read-only inventory of a candidate server. Specifics (address, project names, file names, the incident history it mentions) are deliberately NOT written here because this repository is public (decision D10 is still open). Findings that matter to the design: the disk is not encrypted (Q6 needs encryption before restored customer data goes there); another web server already holds ports 80 and 443; it is a shared multi-project host with several shell logins and signs of a past security incident; its own scheduled backups were failing; Docker-published ports can bypass the host firewall. Recommendation recorded in the progress file and given to the owner: use a dedicated, encrypted VM for this platform.
 - 2026-11-29 (later), Claude Code: F2 deferred by the owner; Q10 recorded as the working decision (same hostname).
 - 2026-11-29 (F5), Claude Code: added section 2a from the ManyOsirisChat docs; new question Q10 (same hostname or new hostname).
 - 2026-11-29 (later), Claude Code: recorded the owner's answers on F1 and F7; runbooks drafted in `docs/cutover/` (7C). F2 and F5 still not provided.
