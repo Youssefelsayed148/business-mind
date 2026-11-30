@@ -51,7 +51,7 @@ Cron example (every 5 minutes; the daily backup line is the owner's choice of ti
 
 ```cron
 */5 * * * * root set -a; . /etc/business-mind/alerts.env; set +a; /usr/bin/python3 /opt/business-mind/scripts/ops/alert_check.py >> /var/log/business-mind-alerts.log 2>&1
-15 3 * * * root set -a; . /etc/business-mind/alerts.env; set +a; cd /opt/business-mind && ENV_FILE=/etc/business-mind/stack.env scripts/ops/backup_all.sh --target /var/backups/business-mind >> /var/log/business-mind-backup.log 2>&1
+15 3 * * * root set -a; . /etc/business-mind/alerts.env; set +a; cd /opt/business-mind && ENV_FILE=/etc/business-mind/stack.env scripts/ops/backup_all.sh --target /opt/business-mind/backups >> /var/log/business-mind-backup.log 2>&1
 ```
 
 systemd timer example. File `/etc/systemd/system/bm-alerts.service`:

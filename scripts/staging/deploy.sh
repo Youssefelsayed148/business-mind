@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Staging deploy: preflight, backup (when data exists), build, migrate, start, wait, outside checks.
-#   scripts/staging/deploy.sh --backup-dir /var/backups/business-mind [--first-run]
+#   scripts/staging/deploy.sh --backup-dir /opt/business-mind/backups [--first-run]
 # Needs the owner's approval to run (docs/staging/6B-staging-stack.md). Never touches a live system.
 source "$(dirname "$0")/common.sh"
 backup_dir=""; first_run=0

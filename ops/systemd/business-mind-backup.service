@@ -10,6 +10,6 @@ Requires=docker.service
 [Service]
 Type=oneshot
 WorkingDirectory=/opt/business-mind
-ExecStart=/opt/business-mind/scripts/ops/backup_nightly.sh --target /var/backups/business-mind --keep-days 14 --min-keep 3
+ExecStart=/opt/business-mind/scripts/ops/backup_nightly.sh --target /opt/business-mind/backups --keep-days 14 --min-keep 3
 # Offsite copy (recommended): add --offsite-cmd 'rclone copy "$BACKUP_DIR_NEW" remote:business-mind/'
 Nice=10

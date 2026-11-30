@@ -24,9 +24,9 @@ The existing `scripts/backup_postgres.sh` / `restore_postgres.sh` (Many only, `d
 
 1. **Backup on staging** (record the start and end time):
    ```sh
-   ENV_FILE=/path/to/host-only.env scripts/ops/backup_all.sh --target /var/backups/business-mind
+   ENV_FILE=/path/to/host-only.env scripts/ops/backup_all.sh --target /opt/business-mind/backups
    ```
-   If your overlay is not the default, also set `COMPOSE_FILE` (for example `docker-compose.unified.yml:docker-compose.staging.yml`; use the real overlay file names from 6B). Expected last lines: `Backup complete: /var/backups/business-mind/backup_<UTC>`.
+   If your overlay is not the default, also set `COMPOSE_FILE` (for example `docker-compose.unified.yml:docker-compose.staging.yml`; use the real overlay file names from 6B). Expected last lines: `Backup complete: /opt/business-mind/backups/backup_<UTC>`.
 2. **Copy off the host** (any tool you trust, for example `scp` or `rsync`) to the clean machine. Note the size and copy time.
 3. **Verify the copy** on the clean machine: `cd backup_<UTC> && sha256sum -c SHA256SUMS` (the drill also does this).
 4. **Restore drill on the clean machine**:
@@ -98,6 +98,6 @@ Rules built in, each with a test (`scripts/ops/test_backup_nightly.py`, 8 tests,
 - A failing offsite command fails the run but keeps the verified local backup.
 - Nothing except `backup_*` folders and `last_success` is written next to the backups: `scripts/ops/alert_check.py` takes the newest entry in the folder as the newest backup, so a log file there would hide a stale backup. Logs go to the journal.
 
-Wire the alert (6D): `ALERT_BACKUP_DIR=/var/backups/business-mind` and `ALERT_BACKUP_MAX_AGE_HOURS=30`, so a missed night raises a mail the next morning. Run a restore drill (`restore_drill.sh`) at least monthly: a backup that was never restored is not yet a backup.
+Wire the alert (6D): `ALERT_BACKUP_DIR=/opt/business-mind/backups` and `ALERT_BACKUP_MAX_AGE_HOURS=30`, so a missed night raises a mail the next morning. Run a restore drill (`restore_drill.sh`) at least monthly: a backup that was never restored is not yet a backup.
 
 NOT run on a real host: no Docker engine and no systemd here. The systemd unit files were written by hand and not checked with `systemd-analyze verify`.
