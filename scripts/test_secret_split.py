@@ -229,8 +229,13 @@ def _preflight_tree(tmp: str) -> Path:
     unified = {**UNIFIED, "PKI_DIR": str(pki), "LETSENCRYPT_DIR": str(root / "le")}
     del unified["UNIFIED_ONLY_CANARY"]
     _write(root / ".env.unified", unified)
-    _write(root / ".env.many", MANY_SECRETS)
-    _write(root / ".env.saas", SAAS_SECRETS)
+    # Preflight checks the Fernet shape of the two encryption keys and EMBEDDING_PROVIDER.
+    fernet = "A" * 43 + "="
+    _write(root / ".env.many", {**MANY_SECRETS, "TOKEN_ENCRYPTION_KEY": fernet})
+    _write(
+        root / ".env.saas",
+        {**SAAS_SECRETS, "CHANNEL_SECRET_ENCRYPTION_KEYS": fernet, "EMBEDDING_PROVIDER": "openai"},
+    )
     return root
 
 

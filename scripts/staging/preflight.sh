@@ -20,6 +20,19 @@ if [ -f .env.saas ]; then for n in "${MANY_ONLY_NAMES[@]}"; do env_defines .env.
 for n in "${MANY_ONLY_NAMES[@]}" "${SAAS_ONLY_NAMES[@]}"; do
   env_defines "$ENV_FILE" "$n" && fail "$n is defined in $ENV_FILE, which is NOT injected into containers; move it to .env.many or .env.saas"
 done
+# --- Fernet keys: right shape is 44 URL-safe base64 characters ending in "=" (G-F2); a bad one starts fine and fails on first save ---
+fernet_ok() { printf %s "$1" | grep -qE '^[A-Za-z0-9_-]{43}=$'; }
+if [ -f .env.many ]; then
+  k=$(grep -E '^TOKEN_ENCRYPTION_KEY=' .env.many | cut -d= -f2- || true)
+  fernet_ok "$k" && ok "TOKEN_ENCRYPTION_KEY has the Fernet shape" || fail "TOKEN_ENCRYPTION_KEY is not a Fernet key (openssl rand -base64 32 | tr '+/' '-_')"
+fi
+if [ -f .env.saas ]; then
+  ks=$(grep -E '^CHANNEL_SECRET_ENCRYPTION_KEYS=' .env.saas | cut -d= -f2- || true); good=1
+  [ -n "$ks" ] || good=0
+  for k in $(printf %s "$ks" | tr ',' ' '); do fernet_ok "$k" || good=0; done
+  [ $good -eq 1 ] && ok "CHANNEL_SECRET_ENCRYPTION_KEYS has the Fernet shape" || fail "CHANNEL_SECRET_ENCRYPTION_KEYS must be one or more Fernet keys, comma separated"
+  grep -qE '^EMBEDDING_PROVIDER=.+' .env.saas && ok "EMBEDDING_PROVIDER set in .env.saas" || fail "EMBEDDING_PROVIDER missing in .env.saas (production refuses to start without it)"
+fi
 rp=$(grep -E '^REDIS_PASSWORD=' "$ENV_FILE" | cut -d= -f2- || true)
 if [ -z "$rp" ]; then fail "REDIS_PASSWORD missing in $ENV_FILE (openssl rand -hex 24)"
 elif ! printf %s "$rp" | grep -qE '^[A-Za-z0-9]{24,}$'; then fail "REDIS_PASSWORD must be 24 or more letters and digits only (it is used inside a URL); it is not shown here"
