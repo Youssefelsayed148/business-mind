@@ -37,7 +37,7 @@ Keep this file current; `docs/MERGE-PROGRESS.md` holds the history.
 | 2 | Real Meta webhook hostname; two Meta apps confirmed | Hostname in the runbooks |
 | 3 | Staging server and DNS (D6); then the 6.0 gates A1 to A9 | `docs/PHASE-6-0-READINESS.md` table filled |
 | 4 | 6B stack up on the shared VM behind Caddy (`docs/staging/6B-shared-vm-caddy.md`); image digests accepted | `check_outside.py` exit 0 |
-| 4a | VM facts (second readiness pass, no changes made): one public IP on this VM, Caddy listens on all addresses so a separate IP cannot take ports 80 and 443; our site goes in as one new file in `/etc/caddy/sites/`; 25 Docker networks with room for 2 or 3 more; clock +46 s with no NTP (record weekly); `osiris-watch` failed, not ours, left alone. Still open: new domain hostnames, backup folder and offsite destination | Hostnames and backup target given |
+| 4a | VM facts (second readiness pass, no changes made): one public IP on this VM, Caddy listens on all addresses so a separate IP cannot take ports 80 and 443; our site goes in as one new file in `/etc/caddy/sites/`; 25 Docker networks with room for 2 or 3 more; clock +46 s with no NTP (record weekly); `osiris-watch` failed, not ours, left alone. Hostnames confirmed and backup folder decided (2026-11-30). Still open: offsite destination (owner: after setup and deployment; required before any live cutover) | Hostnames and backup target given |
 | 5 | 6C backup and restore drill on a clean machine; offsite backup destination chosen | `restore_drill.sh` exit 0 |
 | 6 | 6D alerts live; 6E cases on the Meta test number; 6F load check at real peak (D3) | tables filled |
 | 7 | Repo made private (D10) | Visibility private |

@@ -26,8 +26,8 @@ The VM already runs other services (a Caddy that owns ports 80 and 443, a Traefi
 |---|---|
 | Domain | a subdomain of the company domain, same VM and same public IP, no separate IP |
 | `SAAS_WEB_HOST` | `business-mind.theosirislabs.com` |
-| `SAAS_API_HOST` | `api.business-mind.theosirislabs.com` (my reading of "and so on": confirm) |
-| `MANY_HOST` | `many.business-mind.theosirislabs.com` (confirm; at the Meta cutover the live webhook name decided in Q10 is added to the Caddy file) |
+| `SAAS_API_HOST` | `api.business-mind.theosirislabs.com` (confirmed by the owner 2026-11-30) |
+| `MANY_HOST` | `many.business-mind.theosirislabs.com` (confirmed by the owner 2026-11-30; at the Meta cutover the live webhook name decided in Q10 is added to the Caddy file) |
 | DNS | three A records to the VM's public IP, created at the DNS provider. Check with `dig +short <name>` before reloading Caddy: Caddy can only get a certificate once the name resolves to this VM |
 | Backup folder | `<checkout>/backups` (`/opt/business-mind/backups`), inside the checkout, mode 700, git-ignored (`backups/` and `*.dump`; `scripts/test_backup_folder.py` guards it) and outside every Docker build context |
 | Backup rules | The folder holds customer data and the repository is public. Never `git add -f` it, never run `git clean -x` or `-fdx` in the checkout (it would delete the backups), and nothing but `backup_*` folders and `last_success` goes in it. It is on the same disk as the databases, so the **offsite copy is still required** (owner picks the destination) |
