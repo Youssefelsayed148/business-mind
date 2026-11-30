@@ -62,3 +62,23 @@ def test_the_exchange_regex_twins_match_every_odd_spelling() -> None:
         "/API/auth/sso/EXCHANGE/",
     ):
         assert any(re.match(t, path, re.IGNORECASE) for t in twins), path
+
+
+def test_the_edge_never_frames_or_csp_blocks_the_saas_hosts_so_the_widget_keeps_working() -> None:
+    # G-09: the SaaS web app sets its own frame rules per route (dashboard: none; widget frame page:
+    # the per-bot list). An X-Frame-Options or CSP added here would override that and break the widget.
+    for host in ("SAAS_WEB_HOST", "SAAS_API_HOST"):
+        block = _server(host)
+        assert "X-Frame-Options" not in block, host
+        assert "Content-Security-Policy" not in block, host
+        assert "X-Content-Type-Options nosniff" in block, host
+        assert "Referrer-Policy" in block, host
+    assert "X-Frame-Options SAMEORIGIN" in _server("MANY_HOST")
+
+
+def test_hsts_never_covers_subdomains_because_the_host_serves_other_sites() -> None:
+    root = Path(__file__).resolve().parents[1]
+    for name in ("nginx/edge/https/tls-common.conf", "deploy/caddy/business-mind.caddy"):
+        text = (root / name).read_text(encoding="utf-8")
+        assert "Strict-Transport-Security" in text, name
+        assert "includeSubDomains" not in text, name

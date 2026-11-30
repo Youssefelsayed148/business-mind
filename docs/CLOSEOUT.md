@@ -22,9 +22,9 @@ Keep this file current; `docs/MERGE-PROGRESS.md` holds the history.
 
 | Item | Options and my recommendation | Done when |
 |---|---|---|
-| G-07 MFA claim | **Decided 2026-11-30: option A.** The claim means "enrolled", stated in the code comment, `docs/IDENTITY-DESIGN.md` and `docs/RUNBOOK-DEV.md`. No behaviour change. Option B (per-session flag) stays recommended before `SSO_REQUIRE_MFA_FOR_ADMIN` is turned on live | Done (B is a later gate, section 4) |
+| G-07 MFA claim | **Decided 2026-11-30: option A**, wording only. Re-checked: sessions made by identity-v2 login always passed MFA; the only gap is sessions older than the flag, closed by revoking all sessions when the identity flags go live (`docs/PHASE-8-PREP.md`, section 2). Option B optional | Done |
 | H1 and S2 AI disclosure | **Decided 2026-11-30: skipped by the owner.** Not built; `ai_service.generate_reply` (shared with Instagram) is untouched. Reopen only if Meta or a customer requires a disclosure line | Closed (skipped) |
-| G-09 headers | `X-Frame-Options`, CSP and HSTS `includeSubDomains` left out on purpose (the widget may need framing). G-04 is fixed in code (2026-11-30) | Owner confirms the header set in staging |
+| G-09 headers | **Closed in code 2026-11-30** (no edge X-Frame-Options or CSP on SaaS hosts, so the widget keeps working; HSTS without `includeSubDomains`). One live check in staging: `curl -sI https://<SAAS_WEB_HOST>/widget/frame?...` shows the per-bot `frame-ancestors`, and the dashboard shows `frame-ancestors 'none'` | Staging check recorded |
 | Q10 public hostname | Same hostname kept (recommended) | Owner confirms |
 | Opt-out for Facebook and Instagram | Needs a design note first | Owner asks for it |
 | Phase 3 items 1 to 10, Phase 5 design confirmations | Fix or accept in writing before any identity flag is live | Signed list |
@@ -55,5 +55,4 @@ Order: 7D WhatsApp, 7E Facebook, 7F Instagram (one at a time), 7G report, then P
 
 Staging server → live heads → Meta hostname → 6B → 6C to 6F → 7B → 7D to 7F → Phase 8.
 Everything in section 2 can be decided in parallel and does not block the path, except the
-Phase 3 and 5 confirmations and option B of G-07, which block the identity flags (and
-`SSO_REQUIRE_MFA_FOR_ADMIN`) being turned on live.
+Phase 3 and 5 confirmations, which block the identity flags being turned on live.
