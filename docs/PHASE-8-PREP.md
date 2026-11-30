@@ -25,6 +25,7 @@ unknown to me.
 - Refresh image digests monthly and rebuild (recipe in `docs/staging/6B-staging-stack.md`).
 - Close the identity items: Phase 3 items 1 to 10, Phase 5 confirmations and G-07 decided before
   any identity flag is switched on. Roll flags out by staff, one pilot organization, then the rest.
+- When `IDENTITY_V2_ENABLED` goes live, revoke every existing SaaS session once (G-07: sessions created by the old login never checked MFA). People log in again and are asked for their second factor.
 
 ## 3. Retire (owner orders every step; one at a time; take a backup first)
 

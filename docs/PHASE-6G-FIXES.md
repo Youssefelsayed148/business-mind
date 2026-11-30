@@ -79,3 +79,5 @@ enforcement (`SSO_REQUIRE_MFA_FOR_ADMIN`, `mfa_enforce_admins`, `mfa_enforce_sta
 Recommendation: A now (it is accurate and free), B before turning enforcement on for admins or staff.
 Until then leave `SSO_REQUIRE_MFA_FOR_ADMIN` off and do not describe it as MFA enforcement.
 
+### Re-check, 2026-11-30
+The gap is narrower than the table says. `sso_issuer_enabled` is refused unless `identity_v2_enabled` is on (`core/config.py`), and the identity-v2 login (`identity/login.py`) demands the second factor of every enrolled user. So a session created by that login has passed MFA. Invitation sessions are for new accounts, which are not enrolled (claim false). The only remaining case is a session created before identity v2 was switched on. Fix without code: revoke all sessions once when the flag goes live (`docs/PHASE-8-PREP.md`). Option B would add a column and a login change for what is then a no-op; not built.
