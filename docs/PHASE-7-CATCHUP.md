@@ -46,3 +46,5 @@ Owner answers H1 to H3 and the SaaS question; then the SaaS API part is ported, 
 
 H1 and S2 are not done: the tool permission check blocked the edit to the shared AI reply code (used by Instagram) twice, and the owner has not named H1 or S2 explicitly. They are unchanged in the repo.
 
+## Owner decision 2026-11-30
+H1 and S2 (AI disclosure) are **skipped**. Nothing was built; the shared AI reply code that Instagram uses is untouched. Reopen only if Meta or a customer asks for a disclosure line.

@@ -137,6 +137,8 @@ def mint_assertion(
         "exp": now + LIFETIME_SECONDS,
         "email": user.email.lower(),
         "scope": scope,
+        # G-07 (option A, owner 2026-11-30): this means "the person has enrolled in MFA", NOT "this
+        # session passed MFA". The claim name stays "mfa" because Many verifies it by that name.
         "mfa": user.mfa_enrolled_at is not None,
     }
     if session_token_hash is not None:

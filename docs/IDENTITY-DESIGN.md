@@ -273,7 +273,7 @@ Generic responses everywhere: "If an account exists, an email was sent". Token: 
 ### 6.4 MFA (TOTP)
 - RFC 6238 TOTP, 30 s step, 6 digits, one step of drift; secret stored encrypted at rest with a key from the environment (same pattern as channel secrets, `channels.py:37-39`); 10 single-use recovery codes stored hashed.
 - Mandatory for platform staff at once and for client Owner/Admin after a 14-day grace (D9). During grace a banner and audit events; after grace login yields an "enroll now" session that can reach only the enrollment endpoints.
-- The assertion carries `mfa`; with `SSO_REQUIRE_MFA_FOR_ADMIN` on, Many refuses Owner/Admin/staff exchanges without it (defense in depth).
+- The assertion carries `mfa`, which means the person has **enrolled** in MFA, not that this session passed it (G-07, option A, owner 2026-11-30); with `SSO_REQUIRE_MFA_FOR_ADMIN` on, Many refuses Owner/Admin/staff exchanges without it (defense in depth).
 - MFA reset for a user: by staff only, with audit (and by an Owner for Admin/Manager/Agent/Viewer).
 
 ### 6.5 Sessions: lifetime, "log out everywhere"

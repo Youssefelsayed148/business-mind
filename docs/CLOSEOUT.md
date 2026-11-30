@@ -21,8 +21,8 @@ Keep this file current; `docs/MERGE-PROGRESS.md` holds the history.
 
 | Item | Options and my recommendation | Done when |
 |---|---|---|
-| G-07 MFA claim | `docs/PHASE-6G-FIXES.md` section "G-07 options". Recommend: say "enrolled" in the code and docs now; add a per-session flag before `SSO_REQUIRE_MFA_FOR_ADMIN` is turned on live | Owner picks an option in writing |
-| H1 and S2 AI disclosure | Flag `AI_DISCLOSURE_ENABLED`, default off, Many and SaaS together, tested off and on. It touches `ai_service.generate_reply`, which Instagram shares, so it needs your explicit yes. **Not done** | Owner says yes (or skip) and the edit is allowed by the permission check |
+| G-07 MFA claim | **Decided 2026-11-30: option A.** The claim means "enrolled", stated in the code comment, `docs/IDENTITY-DESIGN.md` and `docs/RUNBOOK-DEV.md`. No behaviour change. Option B (per-session flag) stays recommended before `SSO_REQUIRE_MFA_FOR_ADMIN` is turned on live | Done (B is a later gate, section 4) |
+| H1 and S2 AI disclosure | **Decided 2026-11-30: skipped by the owner.** Not built; `ai_service.generate_reply` (shared with Instagram) is untouched. Reopen only if Meta or a customer requires a disclosure line | Closed (skipped) |
 | G-04 remaining half, G-09 headers | Validate the channel reference when it is set; confirm the framing and CSP headers with the widget | Owner confirms |
 | Q10 public hostname | Same hostname kept (recommended) | Owner confirms |
 | Opt-out for Facebook and Instagram | Needs a design note first | Owner asks for it |
@@ -53,5 +53,6 @@ Order: 7D WhatsApp, 7E Facebook, 7F Instagram (one at a time), 7G report, then P
 ## 5. Critical path
 
 Staging server → live heads → Meta hostname → 6B → 6C to 6F → 7B → 7D to 7F → Phase 8.
-Everything in section 2 can be decided in parallel and does not block the path, except G-07 and the
-Phase 3 and 5 confirmations, which block the identity flags.
+Everything in section 2 can be decided in parallel and does not block the path, except the
+Phase 3 and 5 confirmations and option B of G-07, which block the identity flags (and
+`SSO_REQUIRE_MFA_FOR_ADMIN`) being turned on live.

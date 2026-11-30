@@ -62,7 +62,9 @@ See the final report of the session for the full-suite numbers and tool output.
 this work did not touch (`alembic/versions/0037_erasure_cases.py`; four `tests/test_customer_*` and
 `test_combined_audit.py` files).
 
-## G-07 options (MFA claim; owner decides, no code changed)
+## G-07 options (MFA claim)
+
+**Decided 2026-11-30: option A.** Only wording changed (a code comment in `identity/sso.py`, and the notes in `docs/IDENTITY-DESIGN.md` and `docs/RUNBOOK-DEV.md`). The claim and audit key keep the name `mfa` because Many verifies it by that name. Option B stays the recommended step before enforcement is turned on live.
 
 Today the SSO assertion carries `mfa = user.mfa_enrolled_at is not None` (`identity/sso.py`). The
 enforcement (`SSO_REQUIRE_MFA_FOR_ADMIN`, `mfa_enforce_admins`, `mfa_enforce_staff`) therefore means
