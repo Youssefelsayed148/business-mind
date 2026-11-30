@@ -12,6 +12,7 @@ Keep this file current; `docs/MERGE-PROGRESS.md` holds the history.
 | G-01 to G-04, G-08 to G-12 | Fixed (G-04 partly, G-09 partly: see `docs/PHASE-6G-SECURITY-REVIEW.md`) | tests in the repository |
 | G-06 proxy token drop and per-user rate limit | Fixed | `test_many_proxy.py` |
 | G-13 image digests | Fixed (not built here) | `scripts/test_image_pins.py` |
+| G-04 channel reference and proxy path | Fixed 2026-11-30: validated on write and in `forward()` | `test_channels.py`, `test_many_proxy.py` |
 | G-05 stuck erasure cases | Fixed in the draft PR of 2026-11-30: the raw id is removed after `ERASURE_STUCK_CASE_DAYS` (default 30) | `test_customer_erasure.py` |
 | H2 deletion-page contact | Nothing to port | `docs/PHASE-7-CATCHUP.md` |
 | H3 dashboard WhatsApp QR panel | Ported (not run in a browser) | `docs/PHASE-7-CATCHUP.md` |
@@ -23,7 +24,7 @@ Keep this file current; `docs/MERGE-PROGRESS.md` holds the history.
 |---|---|---|
 | G-07 MFA claim | **Decided 2026-11-30: option A.** The claim means "enrolled", stated in the code comment, `docs/IDENTITY-DESIGN.md` and `docs/RUNBOOK-DEV.md`. No behaviour change. Option B (per-session flag) stays recommended before `SSO_REQUIRE_MFA_FOR_ADMIN` is turned on live | Done (B is a later gate, section 4) |
 | H1 and S2 AI disclosure | **Decided 2026-11-30: skipped by the owner.** Not built; `ai_service.generate_reply` (shared with Instagram) is untouched. Reopen only if Meta or a customer requires a disclosure line | Closed (skipped) |
-| G-04 remaining half, G-09 headers | Validate the channel reference when it is set; confirm the framing and CSP headers with the widget | Owner confirms |
+| G-09 headers | `X-Frame-Options`, CSP and HSTS `includeSubDomains` left out on purpose (the widget may need framing). G-04 is fixed in code (2026-11-30) | Owner confirms the header set in staging |
 | Q10 public hostname | Same hostname kept (recommended) | Owner confirms |
 | Opt-out for Facebook and Instagram | Needs a design note first | Owner asks for it |
 | Phase 3 items 1 to 10, Phase 5 design confirmations | Fix or accept in writing before any identity flag is live | Signed list |

@@ -499,3 +499,25 @@ def test_connection_defaults_active_and_can_start_paused(app: Any, db: Session) 
     resumed = _platform_call(staff, "POST", f"/channel-connections/{body['id']}/resume")
     assert resumed.status_code == 200, resumed.text
     assert resumed.json()["status"] == "active"
+
+
+def test_channel_reference_must_be_a_safe_path_segment(app: Any, db: Session) -> None:
+    # G-04: the reference becomes a path segment in calls to Many.
+    _configure_channel_key(app)
+    users = seeded_tenant(app, db, prefix="channel-ref-safe", plan_label="business")
+    bot = make_bot(users)
+    staff = users.as_user("staff")
+    for bad in ("a/b", "..", ".", "a?x=1", "a%2fb", "a b", "a#b", "x" * 129):
+        payload = {**_create_payload(users.tenant_id, bot["id"]), "many_channel_ref": bad}
+        response = _platform_call(staff, "POST", "/channel-connections", json=payload)
+        assert response.status_code == 422, (bad, response.text)
+    good = {**_create_payload(users.tenant_id, bot["id"]), "many_channel_ref": "wa_001.v2-A"}
+    created = _platform_call(staff, "POST", "/channel-connections", json=good)
+    assert created.status_code == 201, created.text
+    patched = _platform_call(
+        staff,
+        "PATCH",
+        f"/channel-connections/{created.json()['id']}",
+        json={"many_channel_ref": "../x"},
+    )
+    assert patched.status_code == 422, patched.text
