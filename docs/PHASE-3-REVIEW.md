@@ -33,6 +33,13 @@ and 5 passed before.
 
 ## Open before enabling any flag
 
+Update 2026-11-30: items 1, 3 and 7 were fixed in Phase 4A (`docs/PHASE-4-PLAN.md`, P7) and are
+re-verified: `tests/test_mfa.py` and `tests/test_phase4a_fixes.py`, 26 passed on a throwaway
+database. Item 1: `verify_second_factor` locks the MFA row (`with_for_update`) so a spent code is
+seen as spent. Item 3: retention and change requests need every location. Item 7: an Admin cannot
+replace a pending Owner or Admin invitation. The list below is kept as written; items 2, 4, 5, 6 and
+8 to 11 are still open or are owner confirmations.
+
 1. Two simultaneous requests can use the same TOTP or recovery code (rows are not locked).
 2. A location-limited agency grant would become unrestricted if all its locations were
    deleted. No API deletes locations today.
