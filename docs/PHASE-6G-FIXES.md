@@ -61,3 +61,21 @@ See the final report of the session for the full-suite numbers and tool output.
 `ruff check` clean. `ruff format --check` and `mypy` report only pre-existing issues in files
 this work did not touch (`alembic/versions/0037_erasure_cases.py`; four `tests/test_customer_*` and
 `test_combined_audit.py` files).
+
+## G-07 options (MFA claim)
+
+**Decided 2026-11-30: option A.** Only wording changed (a code comment in `identity/sso.py`, and the notes in `docs/IDENTITY-DESIGN.md` and `docs/RUNBOOK-DEV.md`). The claim and audit key keep the name `mfa` because Many verifies it by that name. Option B stays the recommended step before enforcement is turned on live.
+
+Today the SSO assertion carries `mfa = user.mfa_enrolled_at is not None` (`identity/sso.py`). The
+enforcement (`SSO_REQUIRE_MFA_FOR_ADMIN`, `mfa_enforce_admins`, `mfa_enforce_staff`) therefore means
+"the person has enrolled", not "this login passed a second step". It is off by default.
+
+| Option | What changes | Cost | Risk left |
+|---|---|---|---|
+| A. Keep, state it plainly | Rename in docs and audit to "enrolled"; no behaviour change | Minutes | A stolen password for an enrolled admin passes |
+| B. Per-session flag (recommended before enforcement goes live) | The SaaS login records that the second step passed for that session; the assertion carries it; Many and the SaaS check the session flag | A small migration and tests on login, refresh and SSO | Sessions created before the change have no flag and must log in again |
+| C. Enforce in Many's own login | Many demands its own second step | Larger, touches Many's login | Two MFA systems |
+
+Recommendation: A now (it is accurate and free), B before turning enforcement on for admins or staff.
+Until then leave `SSO_REQUIRE_MFA_FOR_ADMIN` off and do not describe it as MFA enforcement.
+

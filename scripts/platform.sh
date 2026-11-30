@@ -50,7 +50,7 @@ case "$cmd" in
     ;;
   backup)
     [ "${1:-}" = "--target" ] && [ -n "${2:-}" ] && [ $# -eq 2 ] || die "usage: scripts/platform.sh backup --target DIR"
-    export ENV_FILE COMPOSE_FILE="docker-compose.unified.yml:docker-compose.unified.prod.yml"
+    export ENV_FILE COMPOSE_FILE="$COMPOSE_FILE_LIST"
     scripts/ops/backup_all.sh --target "$2"
     ;;
   *)

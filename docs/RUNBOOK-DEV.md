@@ -62,7 +62,7 @@ Design: `docs/IDENTITY-DESIGN.md`. Nothing below runs unless you turn a flag on 
 | `SSO_ISSUER_ENABLED` | SaaS | false | `/api/v1/sso/*` answers 404, nothing is minted |
 | `SSO_ASSERTION_ENABLED` | Many | false | `/auth/sso/exchange` answers 404, `sso_access` tokens are rejected |
 | `MFA_ENFORCE_STAFF`, `MFA_ENFORCE_ADMINS` | SaaS | false | MFA is optional (enforcement is applied when an assertion is minted; admins get a 14-day grace from the day they joined) |
-| `SSO_REQUIRE_MFA_FOR_ADMIN` | Many | false | the exchange does not check the `mfa` claim |
+| `SSO_REQUIRE_MFA_FOR_ADMIN` | Many | false | the exchange does not check the `mfa` claim (it means "enrolled", not "this session passed MFA") |
 
 Other settings (names only, values in `.env.unified`): SaaS `SSO_SIGNING_KID`, `SSO_SIGNING_KEY_PEM`, `SSO_RETURN_ALLOWLIST` (JSON list of exact callback URLs), `MFA_SECRET_ENCRYPTION_KEYS`, `PUBLIC_BASE_URL`, `MAILER_BACKEND` (`console` is the only backend: it sends nothing, the invite screen shows the one-time link); Many `SSO_PUBLIC_KEYS` (JSON `{kid: PEM public key}`), `SSO_ISSUER`, `SSO_AUDIENCE`, `SSO_TOKEN_MINUTES`.
 

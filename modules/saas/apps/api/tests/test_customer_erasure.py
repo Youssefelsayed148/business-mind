@@ -9,6 +9,7 @@ failure reasons, roles, flag off, tenant isolation, and that no identifier is le
 from __future__ import annotations
 
 import json
+from datetime import UTC, datetime
 from typing import Any
 from uuid import UUID, uuid4
 
@@ -237,6 +238,59 @@ def test_many_down_leaves_the_saas_erased_and_a_retry_finishes_it(
     assert done is not None and done.external_id is None
     listed = users.call("admin", "GET", f"/api/v1/tenants/{users.tenant_id}/erasure-cases").json()
     assert [c["state"] for c in listed["items"]] == ["complete"]
+
+
+def test_a_stuck_case_loses_its_raw_identity_after_the_retention_period(
+    uni_app: FastAPI, db: Session, many: FakeMany
+) -> None:
+    from datetime import timedelta
+
+    from app.linking.erasure import expire_stuck_cases
+
+    users, w1, _w2, _c = _filled(uni_app, db, many, "ce-expire")
+    link = _link(db, users, "linked", w1)
+    many.plan.append(many_proxy.ManyUnavailable("down"))
+    body = _erase(users, link.id).json()
+    assert body["state"] == "needs_action"
+    settings = get_settings()
+    # Inside the period nothing changes.
+    assert expire_stuck_cases(db, settings) == 0
+    db.expire_all()
+    held = db.get(type(link), link.id)
+    assert held is not None and held.external_id == "SECRET-EXT-U1"
+    # Past the period the raw id is removed; the case stays with a plain reason.
+    later = datetime.now(UTC) + timedelta(days=settings.erasure_stuck_case_days + 1)
+    assert expire_stuck_cases(db, settings, now=later) == 1
+    db.expire_all()
+    gone = db.get(type(link), link.id)
+    assert gone is not None and gone.external_id is None
+    case = db.get(ErasureCase, UUID(body["id"]))
+    assert case is not None and case.state == "needs_action" and case.reason == "identity_expired"
+    assert expire_stuck_cases(db, settings, now=later) == 0  # a second run changes nothing
+    assert (
+        db.scalar(
+            select(func.count(AuditEvent.id)).where(
+                AuditEvent.action == "customer_erasure.identity_expired"
+            )
+        )
+        == 1
+    )
+    _nothing_left(db, users.tenant_id, "SECRET-EXT-U1")
+
+
+def test_a_completed_case_is_never_touched_by_the_expiry(
+    uni_app: FastAPI, db: Session, many: FakeMany
+) -> None:
+    from datetime import timedelta
+
+    from app.linking.erasure import expire_stuck_cases
+
+    users, w1, _w2, _c = _filled(uni_app, db, many, "ce-expire-done")
+    link = _link(db, users, "linked", w1)
+    many.plan.append(ERASED)
+    assert _erase(users, link.id).json()["state"] == "complete"
+    later = datetime.now(UTC) + timedelta(days=400)
+    assert expire_stuck_cases(db, get_settings(), now=later) == 0
 
 
 @pytest.mark.parametrize(

@@ -17,7 +17,7 @@ from __future__ import annotations
 
 import json
 import re
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from uuid import UUID, uuid4
 
 from sqlalchemy import select
@@ -279,6 +279,42 @@ def _ask_many(
     db.commit()
 
 
+def expire_stuck_cases(db: Session, settings: Settings, *, now: datetime | None = None) -> int:
+    """G-05: drop the raw channel id of cases stuck in ``needs_action`` past the retention period.
+
+    The id is kept only so Many can be told whom to erase. After ``erasure_stuck_case_days`` without
+    progress it is removed, so it cannot stay indefinitely. The case stays (reason
+    ``identity_expired``) and the SaaS side is erased as far as it got; Many is no longer told.
+    Returns how many cases were expired.
+    """
+    cutoff = (now or _now()) - timedelta(days=settings.erasure_stuck_case_days)
+    cases = db.scalars(
+        select(ErasureCase)
+        .where(ErasureCase.state == "needs_action", ErasureCase.updated_at < cutoff)
+        .with_for_update(skip_locked=True)
+    ).all()
+    expired = 0
+    for case in cases:
+        link = db.get(CustomerLink, case.link_id) if case.link_id else None
+        if link is None or not link.external_id:
+            continue
+        link.external_id = None
+        link.updated_at = _now()
+        _set(case, "needs_action", "identity_expired")
+        record_audit(
+            db,
+            action="customer_erasure.identity_expired",
+            tenant_id=case.tenant_id,
+            actor_user_id=None,
+            target_type="erasure_case",
+            target_id=str(case.id),
+            metadata={"platform": case.platform},
+        )
+        expired += 1
+    db.commit()
+    return expired
+
+
 REASON_TEXT = {
     "many_unavailable": "The outreach service did not answer. Try again in a moment.",
     "many_rate_limited": "The outreach service is busy. Try again in a minute.",
@@ -292,6 +328,10 @@ REASON_TEXT = {
     ),
     "identity_unavailable": "The identity is no longer stored here. Ask staff.",
     "link_missing": "The person's record is gone. Ask staff.",
+    "identity_expired": (
+        "The identity was removed after the retention period without reaching the outreach"
+        " service. Ask staff."
+    ),
     "connection_missing": (
         "The channel connection for this person cannot be found, so nothing was erased. Ask staff."
     ),

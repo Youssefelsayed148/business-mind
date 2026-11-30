@@ -93,12 +93,13 @@ class NginxAcceptsTheTemplate(unittest.TestCase):
         for src, dst in (("many-api.pem", "fullchain.pem"), ("many-api.key", "privkey.pem")):
             shutil.copy(pki / src, tmp / "le/live/edge" / dst)
         https = mode == "https"
-        shutil.copytree(ROOT / ("nginx/edge/https" if https else "nginx/edge/http"), tmp / "edge")
-        shutil.copytree(ROOT / ("nginx/upstream/tls" if https else "nginx/upstream/plain"), tmp / "upstream")
+        tls_upstream = mode in ("https", "proxied")
+        shutil.copytree(ROOT / "nginx/edge" / mode, tmp / "edge")
+        shutil.copytree(ROOT / ("nginx/upstream/tls" if tls_upstream else "nginx/upstream/plain"), tmp / "upstream")
         text = (ROOT / "nginx/unified.conf").read_text()
         for key, value in HOSTS.items():
             text = text.replace("${" + key + "}", value)
-        text = text.replace("${UPSTREAM_SCHEME}", "https" if https else "http")
+        text = text.replace("${UPSTREAM_SCHEME}", "https" if tls_upstream else "http")
         for name in ("many-api", "saas-api", "many-dashboard", "saas-web"):
             text = text.replace(f"server {name}:", "server 127.0.0.1:")
         confs = [text]
@@ -132,6 +133,10 @@ class NginxAcceptsTheTemplate(unittest.TestCase):
 
     def test_dev_mode_is_valid(self) -> None:
         result = self._nginx_t("http")
+        self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_proxied_mode_behind_the_host_proxy_is_valid(self) -> None:
+        result = self._nginx_t("proxied")
         self.assertEqual(result.returncode, 0, result.stderr)
 
     def test_https_with_verified_upstreams_is_valid(self) -> None:

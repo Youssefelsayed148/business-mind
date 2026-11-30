@@ -1,0 +1,41 @@
+# 6B on the shared VM: the platform behind the host's Caddy
+
+Status: **written 2026-11-30, NOT RUN.** Static checks only (compose render, `nginx -t`, unit tests). No container has been built or started, Caddy was not run, nothing was changed on the VM.
+
+## Rule for this host
+The VM already runs other services (a Caddy that owns ports 80 and 443, a Traefik, several Postgres instances, many other stacks). **We change none of them.** The platform adapts to the host:
+
+| Host fact (readiness check 2026-11-30) | How the platform adapts |
+|---|---|
+| Caddy owns 80 and 443 | nginx publishes one port on `127.0.0.1` only (default 18080, `PROXIED_PORT`). It never binds 80 or 443. Caddy does public TLS and proxies to it |
+| Many stacks, networks and volumes already exist | Compose project is named `business-mind`; no `container_name` is used; nothing is published except that one loopback port; Postgres and Redis are not published |
+| `ufw` default-drop in, CrowdSec, a service blocking Docker-published high ports | Only a loopback port is published, so no inbound rule is needed |
+| Clock not synchronised | **Host fix, owner's decision, needed before go-live** (below) |
+| No backups | Needed before any data goes in: `scripts/platform.sh backup`; target and offsite are the owner's |
+
+## Files
+| File | Use |
+|---|---|
+| `docker-compose.unified.proxied.yml` | Third compose file: nginx loopback port, no certificate mounts, project name. `scripts/platform.sh` adds it when `.env.unified` has `EDGE_MODE=proxied` |
+| `nginx/edge/proxied/` | nginx edge set: plain HTTP in the container, real client address from Caddy's `X-Forwarded-For` (trusted only from loopback and the Docker bridge), backends told `https` |
+| `deploy/caddy/business-mind.caddy` | The Caddy site block for the three hostnames, three placeholders to fill. **Not applied by us** |
+| `scripts/test_proxied_mode.py` | 10 checks: one loopback port, never 80/443, no certbot mounts, project name, internal TLS kept, direct mode untouched, Caddy snippet headers |
+
+## Steps (owner or VM admin; each is reversible)
+1. **Clock first** (host setting, owner decides): enable time sync (`timedatectl set-ntp true` or chrony), then `timedatectl` must show `System clock synchronized: yes`. TLS and token expiry depend on it.
+2. **Checkout** at the commit to test; `chmod 600` on the three env files. In `.env.unified` set `EDGE_MODE=proxied` (and `PROXIED_PORT` if 18080 is taken). Leave `LETSENCRYPT_DIR` and `CERTBOT_WEBROOT` out.
+3. **Internal PKI only** (`docs/staging/6A-edge-and-internal-tls.md` steps 1 and 2); skip the certbot step.
+4. **Docker address pools**: the host already has about 25 networks. Before the first start run `docker network ls | wc -l`. If compose later says "all predefined address pools have been fully subnetted", stop and tell me; do not change Docker's daemon settings (other stacks share it).
+5. `scripts/staging/preflight.sh` must print `PREFLIGHT PASSED` (in proxied mode it checks the loopback port is free instead of looking for a certificate).
+6. `scripts/platform.sh up --build`. Test locally on the VM, before Caddy changes: `curl -s -H 'Host: <MANY_HOST>' http://127.0.0.1:18080/health`.
+7. **Caddy** (the only change to a shared service, made by its owner): copy `deploy/caddy/business-mind.caddy`, replace the three placeholders, `import` it from the Caddyfile, run `caddy validate --config <Caddyfile>`, then `systemctl reload caddy` (a graceful reload; other sites keep serving). Caddy 2.6.2 is enough for this snippet; upgrading Caddy is a separate decision for the host owner.
+8. DNS A records for the three hostnames to the VM, TTL lowered first.
+9. From another machine: `python3 scripts/staging/check_outside.py --many <host> --saas-web <host> --saas-api <host>`; every line PASS (it checks the redirect, certificate, HSTS, edge denies and health through Caddy).
+10. Egress: containers must reach Meta. The VM has outbound `ufw` denies; confirm with a `curl -sI https://graph.facebook.com` from inside a container (`docker compose ... exec many-api ...`). If it is blocked, tell me which rule; do not edit the firewall without the host owner.
+
+## Rollback
+- Remove the `import` line, `caddy validate`, `systemctl reload caddy`: the public sites are back to what they were.
+- `scripts/platform.sh down` stops the platform; data volumes are kept. Nothing else on the host was touched.
+
+## What is not proven
+No container started, so these are untested here: the loopback publish and `X-Forwarded-For` source address seen by nginx (the docker bridge range is trusted for that reason), Caddy 2.6.2 replacing a client's `X-Forwarded-For`, address-pool headroom, egress through `ufw`. Step 6 to 10 settle them; send me the outputs.
