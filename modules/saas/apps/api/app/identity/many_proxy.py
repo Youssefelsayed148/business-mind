@@ -192,6 +192,19 @@ def forward(
     headers["authorization"] = f"Bearer {token}"
     if workspace_id is not None:
         headers["x-workspace-id"] = str(workspace_id)
+    # G-04: whatever builds the path, no segment may climb or hide a separator.
+    lowered = path.lower()
+    if (
+        any(segment in (".", "..") for segment in path.split("/"))
+        or "\\" in path
+        or "%2f" in lowered
+        or "%2e" in lowered
+        or "%5c" in lowered
+        or "?" in path
+        or "#" in path
+        or any(ord(ch) < 32 for ch in path)
+    ):
+        raise ApiError(400, "BAD_PATH", "The request path is not valid.")
     target = f"/{path}" + (f"?{query}" if query else "")
     return send_to_many(settings, method, target, headers, body)
 

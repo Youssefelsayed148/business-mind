@@ -599,3 +599,24 @@ def test_startup_refuses_the_proxy_without_what_it_needs() -> None:
     with pytest.raises(RuntimeError, match="MANY_API_BASE_URL"):
         validate_startup_settings(proxy_settings(many_api_base_url=""))
     validate_startup_settings(proxy_settings())
+
+
+def test_forward_refuses_a_path_that_could_climb_or_hide_a_separator() -> None:
+    # G-04: even a caller that builds the path wrongly cannot change where the call goes.
+    from app.core.errors import ApiError
+    from tests.conftest import build_test_settings
+
+    settings = build_test_settings()
+    for bad in ("a/../b", "..", "a/./b", "a\\b", "a%2Fb", "a%2eb", "a?x=1", "a#b", "a\nb"):
+        with pytest.raises(ApiError) as caught:
+            many_proxy.forward(
+                settings,
+                token="t",
+                workspace_id=None,
+                method="GET",
+                path=bad,
+                query="",
+                request_headers={},
+                body=None,
+            )
+        assert caught.value.code == "BAD_PATH", bad

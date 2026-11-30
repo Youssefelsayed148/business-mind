@@ -1,6 +1,7 @@
 """Staff lifecycle and client-safe read routes for delegated channels."""
 
 import ipaddress
+import re
 import secrets
 from datetime import UTC, datetime, timedelta
 from typing import Annotated, Literal, cast
@@ -36,6 +37,9 @@ ConnectionStatus = Literal["active", "paused", "revoked"]
 HealthStatus = Literal["healthy", "degraded", "unhealthy", "unknown"]
 
 
+_SAFE_CHANNEL_REF = re.compile(r"[A-Za-z0-9_.-]{1,128}")
+
+
 class ChannelConnectionCreate(BaseModel):
     tenant_id: UUID
     bot_id: UUID
@@ -62,6 +66,13 @@ class ChannelConnectionCreate(BaseModel):
         if value is None:
             return None
         value = value.strip()
+        if value and not _SAFE_CHANNEL_REF.fullmatch(value):
+            # G-04: the reference becomes a path segment in calls to Many.
+            raise ValueError(
+                "The channel reference may use letters, digits, '_', '-' and '.' only."
+            )
+        if value in (".", ".."):
+            raise ValueError("The channel reference is not valid.")
         return value or None
 
 
@@ -72,6 +83,11 @@ class ChannelConnectionUpdate(BaseModel):
     ai_enabled: bool | None = None
     # Honored only with identity v2 on; ignored otherwise. null makes it organization-wide.
     location_id: UUID | None = None
+
+    @field_validator("many_channel_ref")
+    @classmethod
+    def clean_channel_ref(cls, value: str | None) -> str | None:
+        return ChannelConnectionCreate.clean_channel_ref(value)
 
     @field_validator("display_name")
     @classmethod
