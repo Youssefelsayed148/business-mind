@@ -27,7 +27,7 @@ Keep this file current; `docs/MERGE-PROGRESS.md` holds the history.
 | G-09 headers | **Closed in code 2026-11-30** (no edge X-Frame-Options or CSP on SaaS hosts, so the widget keeps working; HSTS without `includeSubDomains`). One live check in staging: `curl -sI https://<SAAS_WEB_HOST>/widget/frame?...` shows the per-bot `frame-ancestors`, and the dashboard shows `frame-ancestors 'none'` | Staging check recorded |
 | Q10 public hostname | Same hostname kept (recommended) | Owner confirms |
 | Opt-out for Facebook and Instagram | Needs a design note first | Owner asks for it |
-| Phase 3 items 1 to 10, Phase 5 design confirmations | Fix or accept in writing before any identity flag is live | Signed list |
+| Phase 3 items 1 to 10, Phase 5 design confirmations | Items 1, 3 and 7 are already fixed (Phase 4A, re-verified 2026-11-30). Remaining: 2, 4, 5, 6 and 8 to 11: fix or accept in writing before any identity flag is live | Signed list |
 
 ## 3. Owner-side work (needs a server, DNS, Meta or the live databases)
 

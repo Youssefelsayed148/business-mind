@@ -82,3 +82,21 @@ def test_hsts_never_covers_subdomains_because_the_host_serves_other_sites() -> N
         text = (root / name).read_text(encoding="utf-8")
         assert "Strict-Transport-Security" in text, name
         assert "includeSubDomains" not in text, name
+
+
+def test_many_host_has_no_root_proxy_for_paths_that_are_dashboard_pages() -> None:
+    # A refresh on /campaigns/<id> must reach the dashboard page, not the API. The dashboard calls
+    # the API under /api/ (NEXT_PUBLIC_API_URL), which is kept; the Meta, auth and webhook paths stay.
+    block = _server("MANY_HOST")
+    for name in ("campaigns", "leads", "messages", "logs"):
+        assert f"location /{name}/ " not in block, name
+    for kept in ("/api/", "/auth/", "/meta/", "/instagram/", "/stats/", "/webhooks/"):
+        assert f"location {kept} " in block, kept
+
+
+def test_dashboard_build_url_ends_in_api_in_both_compose_files() -> None:
+    root = Path(__file__).resolve().parents[1]
+    for name in ("docker-compose.unified.yml", "docker-compose.unified.prod.yml"):
+        text = (root / name).read_text(encoding="utf-8")
+        lines = [ln for ln in text.splitlines() if ln.strip().startswith("NEXT_PUBLIC_API_URL:")]
+        assert len(lines) == 1 and lines[0].rstrip().endswith("}/api"), (name, lines)

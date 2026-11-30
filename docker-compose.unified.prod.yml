@@ -86,7 +86,7 @@ services:
     restart: unless-stopped
     build:
       args:
-        NEXT_PUBLIC_API_URL: ${MANY_PUBLIC_URL:?set MANY_PUBLIC_URL to the public Many URL}
+        NEXT_PUBLIC_API_URL: ${MANY_PUBLIC_URL:?set MANY_PUBLIC_URL to the public Many URL}/api
         NEXT_PUBLIC_APP_ENV: production
 
   saas-api:
