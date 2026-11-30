@@ -25,7 +25,7 @@ The production overlay (`docker-compose.unified.prod.yml`) on its own server, ow
 6. **PKI and certificate**: `docs/staging/6A-edge-and-internal-tls.md` steps 1 to 3.
 7. **Preflight**: `scripts/staging/preflight.sh` must print `PREFLIGHT PASSED`.
 8. **First deploy**: `scripts/staging/deploy.sh --backup-dir /opt/business-mind/backups --first-run`. Later deploys drop `--first-run` so a backup is taken first (needs `scripts/ops/backup_all.sh` from 6C).
-9. **Migration heads** (UNVERIFIED commands, adjust if the container layout differs): Many `0033_sso_link`, SaaS `0038_grant_location_scope`. `docker compose -f docker-compose.unified.yml -f docker-compose.unified.prod.yml --env-file .env.unified run --rm --no-deps many-migrate alembic current` and the same with `saas-migrate`. Record both outputs.
+9. **Migration heads** (UNVERIFIED commands, adjust if the container layout differs): Many `0033_sso_link`, SaaS `0038_grant_location_scope`. `source scripts/staging/common.sh; "${COMPOSE[@]}" run --rm --no-deps many-migrate alembic current` and the same with `saas-migrate`. Using `$COMPOSE` from `common.sh` adds the proxied overlay and the two dummy certbot paths when `EDGE_MODE=proxied`; a hand-written command without them stops on `LETSENCRYPT_DIR`. Record both outputs. (Checked by the local rehearsal of 2026-11-30: heads `0033_sso_link` and `0038_grant_location_scope`.)
 10. **Outside checks** from your own machine (not the server): `python3 scripts/staging/check_outside.py --many <host> --saas-web <host> --saas-api <host>`; every line must be PASS.
 11. **Meta test number**: in the Meta test app set the webhook callback to `https://<MANY_HOST>/webhooks/meta` with the staging verify token (verification call in `docs/deployment-vps.md` section 7). Never point a live app at staging.
 12. **Delegation stays off** per channel until 6E says which case to run; internal URLs stored in channel rows are `https://`.
@@ -89,3 +89,6 @@ curl -sI -H "Authorization: Bearer $tok" -H "Accept: application/vnd.oci.image.i
 
 Change the digest in the compose overlay or the Dockerfile, run `python -m unittest scripts.test_image_pins`, and note the date here. Security fixes in the base images then arrive only when someone does this on purpose; schedule it (for example monthly) so the pins do not go stale. `certbot/certbot` and the other dev-only compose files are not covered (they are not part of the unified stack).
 
+
+
+Key and variable notes (local rehearsal, 2026-11-30): `TOKEN_ENCRYPTION_KEY` and each entry of `CHANNEL_SECRET_ENCRYPTION_KEYS` must be Fernet keys: `openssl rand -base64 32 | tr '+/' '-_'` (preflight checks the shape). `.env.saas` needs `EMBEDDING_PROVIDER` (production refuses to start without it). With two Meta apps, `.env.many` needs both `META_APP_ID`/`META_APP_SECRET` (Instagram app) and `FACEBOOK_APP_ID`/`FACEBOOK_APP_SECRET` (main app); empty Facebook values fall back to the Instagram app.
