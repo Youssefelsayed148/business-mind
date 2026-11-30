@@ -86,7 +86,7 @@ services:
     restart: unless-stopped
     build:
       args:
-        NEXT_PUBLIC_API_URL: ${MANY_PUBLIC_URL:?set MANY_PUBLIC_URL to the public Many URL}
+        NEXT_PUBLIC_API_URL: ${MANY_PUBLIC_URL:?set MANY_PUBLIC_URL to the public Many URL}/api
         NEXT_PUBLIC_APP_ENV: production
 
   saas-api:
@@ -124,6 +124,7 @@ services:
         API_PROXY_TARGET: https://saas-api:8000
     environment:
       API_PROXY_TARGET: https://saas-api:8000
+      PLATFORM_GUARD_ORIGIN: https://saas-api:8000
       NODE_EXTRA_CA_CERTS: /pki/ca.pem
     volumes: [*pki-mount]
 

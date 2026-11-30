@@ -171,8 +171,9 @@ services:
     build:
       context: ./dashboard
       args:
-        # Same-origin through nginx (MANY_HOST); the dashboard calls /instagram/, /campaigns/, ...
-        NEXT_PUBLIC_API_URL: ${MANY_PUBLIC_URL:-http://localhost:8080}
+        # Same origin through nginx (MANY_HOST). The API lives under /api, so its paths never
+        # collide with dashboard pages (/campaigns, /leads, /whatsapp, ...).
+        NEXT_PUBLIC_API_URL: ${MANY_PUBLIC_URL:-http://localhost:8080}/api
         NEXT_PUBLIC_APP_ENV: ${MANY_APP_ENV:-development}
     networks: [internal]
     depends_on:
@@ -222,6 +223,7 @@ services:
     networks: [internal]
     environment:
       API_PROXY_TARGET: http://saas-api:8000
+      PLATFORM_GUARD_ORIGIN: http://saas-api:8000
     depends_on:
       saas-api: {condition: service_healthy}
     healthcheck:
