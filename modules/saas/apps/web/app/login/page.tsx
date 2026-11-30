@@ -42,9 +42,13 @@ function LoginForm() {
   }, []);
 
   useEffect(() => {
-    void api.me().then((existing) => {
-      if (existing) router.replace("/app");
-    });
+    void api
+      .me()
+      .then((existing) => {
+        if (existing) router.replace("/app");
+      })
+      // A signed-out visitor gets 401 here: stay on the form.
+      .catch(() => undefined);
   }, [router]);
 
   async function onSubmit(event: React.FormEvent) {
