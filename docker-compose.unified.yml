@@ -222,6 +222,7 @@ services:
     networks: [internal]
     environment:
       API_PROXY_TARGET: http://saas-api:8000
+      PLATFORM_GUARD_ORIGIN: http://saas-api:8000
     depends_on:
       saas-api: {condition: service_healthy}
     healthcheck:

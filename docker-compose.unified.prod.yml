@@ -124,6 +124,7 @@ services:
         API_PROXY_TARGET: https://saas-api:8000
     environment:
       API_PROXY_TARGET: https://saas-api:8000
+      PLATFORM_GUARD_ORIGIN: https://saas-api:8000
       NODE_EXTRA_CA_CERTS: /pki/ca.pem
     volumes: [*pki-mount]
 
