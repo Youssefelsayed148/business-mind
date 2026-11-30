@@ -24,7 +24,20 @@ from app.db.session import create_db_engine, session_factory
 from scripts.create_platform_staff import guard_staff_database
 
 
+def count_unexpired(db: OrmSession) -> int:
+    """Sessions that are not revoked and have not expired: the ones that can still sign in."""
+    return int(
+        db.scalar(
+            select(func.count())
+            .select_from(Session)
+            .where(Session.revoked_at.is_(None), Session.expires_at > datetime.now(UTC))
+        )
+        or 0
+    )
+
+
 def count_live(db: OrmSession) -> int:
+    """Sessions that are not revoked yet (expired ones included; revoking them is harmless)."""
     return int(
         db.scalar(select(func.count()).select_from(Session).where(Session.revoked_at.is_(None)))
         or 0
@@ -56,7 +69,10 @@ def main(argv: list[str] | None = None) -> int:
         try:
             with session_factory(engine)() as db:
                 live = count_live(db)
-                print(f"Database {host}/{name}: {live} live session(s).")
+                print(
+                    f"Database {host}/{name}: {live} not-yet-revoked session(s), "
+                    f"{count_unexpired(db)} of them unexpired."
+                )
                 if not args.confirm:
                     print("Dry run: nothing changed. Add --confirm to revoke them.")
                     return 0

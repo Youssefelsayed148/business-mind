@@ -6,7 +6,7 @@ from sqlalchemy import select
 
 from app.auth.security import hash_password
 from app.db.models import Session, User
-from scripts.revoke_all_sessions import count_live, revoke_all
+from scripts.revoke_all_sessions import count_live, count_unexpired, revoke_all
 
 
 def _user(db: Any, email: str) -> User:
@@ -61,7 +61,7 @@ def test_cli_dry_run_changes_nothing_and_prints_only_counts(
 
     assert revoke_all_sessions.main([]) == 0
     out = capsys.readouterr().out
-    assert "1 live session(s)" in out and "Dry run" in out
+    assert "1 not-yet-revoked session(s), 1 of them unexpired" in out and "Dry run" in out
     assert "secret-token-hash" not in out
     assert count_live(db) == 1
 
@@ -69,3 +69,19 @@ def test_cli_dry_run_changes_nothing_and_prints_only_counts(
     assert "Revoked 1 session(s)" in capsys.readouterr().out
     db.expire_all()
     assert count_live(db) == 0
+
+
+def test_unexpired_count_leaves_out_expired_sessions(db: Any) -> None:
+    user = _user(db, "d@example.com")
+    _session(db, user, "fresh")
+    db.add(
+        Session(
+            id=uuid4(),
+            token_hash="old",
+            user_id=user.id,
+            expires_at=datetime.now(UTC) - timedelta(days=1),
+        )
+    )
+    db.commit()
+    assert count_live(db) == 2
+    assert count_unexpired(db) == 1

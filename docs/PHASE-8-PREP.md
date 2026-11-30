@@ -26,7 +26,7 @@ unknown to me.
 - Close the identity items: Phase 3 items 1 to 10, Phase 5 confirmations and G-07 decided before
   any identity flag is switched on. Roll flags out by staff, one pilot organization, then the rest.
 - When `IDENTITY_V2_ENABLED` goes live, revoke every existing SaaS session once (G-07: sessions created by the old login never checked MFA). People log in again and are asked for their second factor.
-  Tool: in the SaaS API container, `python -m scripts.revoke_all_sessions` counts live sessions (dry run, prints counts only); add `--confirm` to revoke them. Needs `DATABASE_URL`; with `ENVIRONMENT=production` it accepts the deployed database. Tested on a throwaway database only.
+  Tool: in the SaaS API container, `python -m scripts.revoke_all_sessions` counts not-yet-revoked sessions and how many are unexpired (dry run, prints counts only); add `--confirm` to revoke them. Needs `DATABASE_URL`; with `ENVIRONMENT=production` it accepts the deployed database. Tested on a throwaway database only.
 
 ## 3. Retire (owner orders every step; one at a time; take a backup first)
 

@@ -39,4 +39,5 @@ After row 1, create an organization under `/platform` (Organizations) before row
 
 Not testable here (needs public HTTPS and Meta): connect OAuth, webhook delivery, real messages and statuses,
 templates, compliance callbacks. Those are the 6E cases on the VM staging (`docs/staging/6E-e2e-test-number.md`).
+After changing a `NEXT_PUBLIC_*` value (for example the Many API URL), rebuild the dashboard with `docker compose -f docker-compose.unified.yml --env-file .env.unified build --no-cache many-dashboard`: `dev-up.sh up --build` reuses cached layers.
 Stop with `scripts/dev-up.sh down` (no `--volumes`).
