@@ -88,6 +88,9 @@ def main() -> None:
 
                     purge_deleted_organizations(session, settings)
                     run_retention_purge(session, settings)
+                    from app.linking.erasure import expire_stuck_cases
+
+                    expire_stuck_cases(session, settings)
                 except Exception:
                     session.rollback()
                     logging.exception("Organization/retention maintenance failed; will retry.")
