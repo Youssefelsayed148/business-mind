@@ -30,8 +30,17 @@ for f in ca.pem ca-bundle.pem many-api.pem many-api.key saas-api.pem saas-api.ke
   [ -r "$(grep -E '^PKI_DIR=' "$ENV_FILE" | cut -d= -f2-)/$f" ] || fail "PKI file missing: $f"
 done
 scripts/tls/check_internal_pki.sh "$(grep -E '^PKI_DIR=' "$ENV_FILE" | cut -d= -f2-)" 30 || bad=1
-le="$(grep -E '^LETSENCRYPT_DIR=' "$ENV_FILE" | cut -d= -f2-)"
-[ -r "$le/live/edge/fullchain.pem" ] && ok "edge certificate present" || fail "no $le/live/edge/fullchain.pem (certbot step in docs/staging/6A)"
+if [ "$EDGE_MODE" = proxied ]; then
+  ok "EDGE_MODE=proxied: public TLS is the host's Caddy; no certbot certificate needed here"
+  pp=$(grep -E '^PROXIED_PORT=' "$ENV_FILE" | cut -d= -f2- || true); pp="${pp:-18080}"
+  if ss -ltn 2>/dev/null | awk '{print $4}' | grep -qE "[:.]$pp$"; then
+    "${COMPOSE[@]}" ps --format '{{.Service}}' nginx 2>/dev/null | grep -q nginx \
+      && ok "port $pp is held by this stack's nginx" || fail "port $pp on this host is already in use (set PROXIED_PORT to a free port)"
+  else ok "port $pp is free on this host"; fi
+else
+  le="$(grep -E '^LETSENCRYPT_DIR=' "$ENV_FILE" | cut -d= -f2-)"
+  [ -r "$le/live/edge/fullchain.pem" ] && ok "edge certificate present" || fail "no $le/live/edge/fullchain.pem (certbot step in docs/staging/6A)"
+fi
 for flag in IDENTITY_V2_ENABLED SSO_ISSUER_ENABLED MANY_PROXY_ENABLED SSO_ASSERTION_ENABLED DATA_UNIFICATION_ENABLED; do
   src="$ENV_FILE"; [ "$flag" = "DATA_UNIFICATION_ENABLED" ] && src=.env.saas  # SaaS-only since Phase 7 (G-12)
   v=$(grep -E "^$flag=" "$src" 2>/dev/null | cut -d= -f2- || true)

@@ -3,7 +3,19 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 cd "$ROOT"
 ENV_FILE="${ENV_FILE:-.env.unified}"
-COMPOSE=(docker compose -f docker-compose.unified.yml -f docker-compose.unified.prod.yml --env-file "$ENV_FILE")
+# EDGE_MODE=proxied in the env file selects the shared-VM overlay (nginx behind the host's Caddy, on
+# loopback only; docs/staging/6B-shared-vm-caddy.md). Anything else (or nothing) is direct TLS.
+EDGE_MODE=direct
+if [ -f "$ENV_FILE" ] && grep -qE '^EDGE_MODE=proxied[[:space:]]*$' "$ENV_FILE"; then EDGE_MODE=proxied; fi
+COMPOSE_FILES_FLAGS=(-f docker-compose.unified.yml -f docker-compose.unified.prod.yml)
+COMPOSE_FILE_LIST="docker-compose.unified.yml:docker-compose.unified.prod.yml"
+if [ "$EDGE_MODE" = proxied ]; then
+  COMPOSE_FILES_FLAGS+=(-f docker-compose.unified.proxied.yml)
+  COMPOSE_FILE_LIST="$COMPOSE_FILE_LIST:docker-compose.unified.proxied.yml"
+  # The prod overlay requires these two names; the proxied overlay mounts neither, so any value will do.
+  export LETSENCRYPT_DIR="${LETSENCRYPT_DIR:-/nonexistent}" CERTBOT_WEBROOT="${CERTBOT_WEBROOT:-/nonexistent}"
+fi
+COMPOSE=(docker compose "${COMPOSE_FILES_FLAGS[@]}" --env-file "$ENV_FILE")
 
 die() { echo "ERROR: $*" >&2; exit 1; }
 

@@ -35,7 +35,8 @@ Keep this file current; `docs/MERGE-PROGRESS.md` holds the history.
 | 1 | Where the live Many and SaaS run; live Alembic heads (F2) | Heads written in `docs/PHASE-7-REHEARSAL.md` section 5. Expected Many `0032_whatsapp_opt_in_welcome` (unconfirmed) |
 | 2 | Real Meta webhook hostname; two Meta apps confirmed | Hostname in the runbooks |
 | 3 | Staging server and DNS (D6); then the 6.0 gates A1 to A9 | `docs/PHASE-6-0-READINESS.md` table filled |
-| 4 | 6B staging stack up; image digests accepted | `check_outside.py` exit 0 |
+| 4 | 6B stack up on the shared VM behind Caddy (`docs/staging/6B-shared-vm-caddy.md`); image digests accepted | `check_outside.py` exit 0 |
+| 4a | VM host fixes: time sync on; backup target and schedule; `osiris-watch` failed unit checked by its owner; Docker address-pool headroom | readiness check rerun clean |
 | 5 | 6C backup and restore drill on a clean machine; offsite backup destination chosen | `restore_drill.sh` exit 0 |
 | 6 | 6D alerts live; 6E cases on the Meta test number; 6F load check at real peak (D3) | tables filled |
 | 7 | Repo made private (D10) | Visibility private |

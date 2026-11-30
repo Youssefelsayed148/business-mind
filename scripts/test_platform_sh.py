@@ -95,6 +95,26 @@ class PlatformScript(unittest.TestCase):
             self.assertNotIn(" -v", call)
             self.assertNotIn("--volumes", call)
 
+    def test_proxied_mode_adds_the_shared_vm_overlay_for_start_and_backup(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            t = Tree(tmp)
+            with (t.root / ".env.unified").open("a", encoding="utf-8") as env:
+                env.write("EDGE_MODE=proxied\n")
+            t.run("scripts/platform.sh", "down")
+            call = next(c for c in t.calls() if c.startswith("docker"))
+            self.assertIn(
+                "-f docker-compose.unified.yml -f docker-compose.unified.prod.yml"
+                " -f docker-compose.unified.proxied.yml",
+                call,
+            )
+            t.run("scripts/platform.sh", "backup", "--target", "/tmp/x")
+            backup = next(c for c in t.calls() if c.startswith("backup"))
+            self.assertIn(
+                "COMPOSE_FILE=docker-compose.unified.yml:docker-compose.unified.prod.yml"
+                ":docker-compose.unified.proxied.yml",
+                backup,
+            )
+
     def test_down_refuses_every_option_including_volume_removal(self) -> None:
         for option in ("-v", "--volumes", "--rmi"):
             with tempfile.TemporaryDirectory() as tmp:

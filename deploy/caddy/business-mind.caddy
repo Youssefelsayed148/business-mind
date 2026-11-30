@@ -1,0 +1,24 @@
+# Caddy site blocks for the merged platform on the shared VM. NOT APPLIED: the VM owner reviews it,
+# replaces the three placeholders, and adds it with `import`. Nothing else in the Caddyfile changes.
+# Steps and rollback: docs/staging/6B-shared-vm-caddy.md.
+#
+# nginx (inside the Docker stack) listens on 127.0.0.1:18080 only (PROXIED_PORT in .env.unified).
+# Caddy gets the certificates itself, redirects HTTP to HTTPS, and passes the real client address.
+# Caddy replaces any X-Forwarded-For a client sent (nothing here marks a client as trusted), and nginx
+# trusts that header only from loopback and the Docker bridge.
+
+MANY_HOST_HERE, SAAS_WEB_HOST_HERE, SAAS_API_HOST_HERE {
+	header Strict-Transport-Security "max-age=31536000"
+
+	reverse_proxy 127.0.0.1:18080 {
+		# nginx chooses the site by Host, so the original host name must reach it unchanged.
+		header_up Host {host}
+		header_up X-Forwarded-For {remote_host}
+		header_up X-Forwarded-Proto https
+		# Meta waits a few seconds for a webhook answer; an unreachable stack must fail fast.
+		transport http {
+			dial_timeout 5s
+			response_header_timeout 60s
+		}
+	}
+}

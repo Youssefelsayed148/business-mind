@@ -15,7 +15,7 @@ echo "$(date -u +%FT%TZ) deploy of $(git rev-parse HEAD)" >> "$backup_dir/deploy
 if [ "$first_run" -eq 0 ]; then
   [ -x scripts/ops/backup_all.sh ] || die "scripts/ops/backup_all.sh missing"
   # backup_all.sh takes --target and reads the compose files from COMPOSE_FILE and ENV_FILE.
-  ENV_FILE="$ENV_FILE" COMPOSE_FILE="docker-compose.unified.yml:docker-compose.unified.prod.yml" \
+  ENV_FILE="$ENV_FILE" COMPOSE_FILE="$COMPOSE_FILE_LIST" \
     scripts/ops/backup_all.sh --target "$backup_dir"
 fi
 "${COMPOSE[@]}" build

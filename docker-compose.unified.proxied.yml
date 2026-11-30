@@ -1,0 +1,25 @@
+# SHARED-VM OVERLAY: WRITTEN ONLY, NEVER DEPLOYED. Third file, after base and prod:
+#   docker compose -f docker-compose.unified.yml -f docker-compose.unified.prod.yml \
+#       -f docker-compose.unified.proxied.yml --env-file .env.unified config
+# scripts/platform.sh adds it by itself when .env.unified says EDGE_MODE=proxied.
+#
+# For a host that already runs other services and already has a proxy on ports 80 and 443 (the company
+# VM runs Caddy). This stack adapts to the host and changes nothing else on it:
+#  - nginx publishes ONE port, on 127.0.0.1 only (PROXIED_PORT, default 18080). It never binds 80 or 443.
+#  - The host's Caddy terminates public TLS (its own certificates) and proxies the three hostnames to
+#    that loopback port (deploy/caddy/business-mind.caddy). No certbot, no certificate mounts here.
+#  - Internal TLS between nginx and the two APIs is unchanged (private CA, verified).
+#  - The compose project is named business-mind, so container, network and volume names cannot
+#    collide with the stacks already on the host.
+# Steps: docs/staging/6B-shared-vm-caddy.md.
+name: business-mind
+
+services:
+  nginx:
+    ports: !override
+      - "127.0.0.1:${PROXIED_PORT:-18080}:80"
+    volumes: !override
+      - ./nginx/unified.conf:/etc/nginx/templates/default.conf.template:ro
+      - ./nginx/edge/proxied:/etc/nginx/edge:ro
+      - ./nginx/upstream/tls:/etc/nginx/upstream:ro
+      - ${PKI_DIR:?set PKI_DIR to the internal PKI directory}:/pki:ro
