@@ -21,6 +21,18 @@ The VM already runs other services (a Caddy that owns ports 80 and 443, a Traefi
 | `deploy/caddy/business-mind.caddy` | The Caddy site block for the three hostnames, three placeholders to fill. **Not applied by us** |
 | `scripts/test_proxied_mode.py` | 10 checks: one loopback port, never 80/443, no certbot mounts, project name, internal TLS kept, direct mode untouched, Caddy snippet headers |
 
+## Names and backup folder (owner, 2026-11-30)
+| Item | Value |
+|---|---|
+| Domain | a subdomain of the company domain, same VM and same public IP, no separate IP |
+| `SAAS_WEB_HOST` | `business-mind.theosirislabs.com` |
+| `SAAS_API_HOST` | `api.business-mind.theosirislabs.com` (my reading of "and so on": confirm) |
+| `MANY_HOST` | `many.business-mind.theosirislabs.com` (confirm; at the Meta cutover the live webhook name decided in Q10 is added to the Caddy file) |
+| DNS | three A records to the VM's public IP, created at the DNS provider. Check with `dig +short <name>` before reloading Caddy: Caddy can only get a certificate once the name resolves to this VM |
+| Backup folder | `<checkout>/backups` (`/opt/business-mind/backups`), inside the checkout, mode 700, git-ignored (`backups/` and `*.dump`; `scripts/test_backup_folder.py` guards it) and outside every Docker build context |
+| Backup rules | The folder holds customer data and the repository is public. Never `git add -f` it, never run `git clean -x` or `-fdx` in the checkout (it would delete the backups), and nothing but `backup_*` folders and `last_success` goes in it. It is on the same disk as the databases, so the **offsite copy is still required** (owner picks the destination) |
+| Schedule | `ops/systemd/business-mind-backup.service` and `.timer`: nightly 02:40, keeps 14 days and at least 3 copies; the VPS agent installs the two files as new units, nothing existing is edited |
+
 ## Steps (owner or VM admin; each is reversible)
 1. **Clock** (we do not change it; owner's rule: no change to the host). Second readiness pass (2026-11-30): drift +46 s against a public clock, no NTP, KVM guest. Both of our apps share this one clock, and nothing we send carries a timestamp tolerance below 5 minutes (the signed channel requests allow 300 s), so this is acceptable for now. Measure again at the start of each week and write it down; the host owner decides if it passes 120 s.
 2. **Checkout** at the commit to test; `chmod 600` on the three env files. In `.env.unified` set `EDGE_MODE=proxied` (and `PROXIED_PORT` if 18080 is taken). Leave `LETSENCRYPT_DIR` and `CERTBOT_WEBROOT` out.

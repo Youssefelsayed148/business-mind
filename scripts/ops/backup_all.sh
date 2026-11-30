@@ -6,7 +6,7 @@
 # counts_many.tsv, counts_saas.tsv, alembic_*.txt, MANIFEST.txt and SHA256SUMS.
 # Never prints secrets: it connects through the container's local socket and uses no password.
 #
-# Usage:  scripts/ops/backup_all.sh --target /var/backups/business-mind
+# Usage:  scripts/ops/backup_all.sh --target /opt/business-mind/backups
 # Env (all optional):
 #   ENV_FILE        compose --env-file (host-only secrets file); never read or printed by this script
 #   COMPOSE_FILE    compose file(s), docker compose syntax (default: -f docker-compose.unified.yml)
