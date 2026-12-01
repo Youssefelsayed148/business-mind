@@ -20,6 +20,9 @@ if [ "$first_run" -eq 0 ]; then
 fi
 "${COMPOSE[@]}" build
 "${COMPOSE[@]}" up -d
+# nginx resolves its upstream names once, at start. After any container is recreated it would keep the old
+# address (502, or another service's address), so restart it after every `up -d` (docs/RUNBOOK-DEV.md, F1).
+"${COMPOSE[@]}" restart nginx
 echo "waiting for nginx to be healthy (up to 5 minutes)"
 for _ in $(seq 1 60); do
   state=$("${COMPOSE[@]}" ps --format '{{.Service}} {{.Health}}' nginx 2>/dev/null | awk '{print $2}')

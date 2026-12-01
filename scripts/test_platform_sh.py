@@ -134,6 +134,18 @@ class PlatformScript(unittest.TestCase):
             self.assertFalse(any(" build" in c for c in calls))
             self.assertIn("PLATFORM UP", result.stdout)
 
+    def test_up_restarts_nginx_after_starting_so_it_re_resolves_its_upstreams(self) -> None:
+        # F1: nginx caches the container addresses it saw at start.
+        with tempfile.TemporaryDirectory() as tmp:
+            t = Tree(tmp)
+            self.assertEqual(t.run("scripts/platform.sh", "up").returncode, 0)
+            docker = [c for c in t.calls() if c.startswith("docker")]
+            up = next(i for i, c in enumerate(docker) if c.endswith("up -d"))
+            restart = next(i for i, c in enumerate(docker) if c.endswith("restart nginx"))
+            health = next(i for i, c in enumerate(docker) if "ps --format" in c)
+            self.assertLess(up, restart)
+            self.assertLess(restart, health)
+
     def test_up_with_build_builds_before_starting(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             t = Tree(tmp)

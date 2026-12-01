@@ -147,3 +147,13 @@ Not tested here (no Docker daemon).
 - On Windows Git Bash, paths like `/e2e/...` are rewritten unless `MSYS_NO_PATHCONV=1` (the script sets it).
 - Port busy: set `UNIFIED_HTTP_PORT`.
 - Do not use `docker compose run driver` without `--no-deps` (it re-runs the one-shot services and regenerates secrets); `dev-up.sh test` already does it right.
+
+## nginx and recreated containers (F1)
+
+nginx resolves `many-api`, `saas-api` and the other upstream names once, when it starts. If a container is
+recreated afterwards (for example `up -d` after a flag change), nginx keeps the old address: 502 at best, and
+at worst a different service's address, so the SaaS API host served the Many API in the 2026-12-01 local walk.
+`scripts/dev-up.sh up|test`, `scripts/platform.sh up` and `scripts/staging/deploy.sh` now run
+`restart nginx` right after `up -d`. If you run `docker compose up -d` by hand, restart nginx too.
+Not done: making nginx re-resolve by itself (resolver plus variable upstreams). That rewrites every
+`proxy_pass` URI and cannot be tested without nginx; try it on staging if wanted.
