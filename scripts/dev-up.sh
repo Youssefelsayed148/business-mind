@@ -34,6 +34,9 @@ case "${1:-}" in
     need_docker
     [ -f .env.unified ] || { echo "Missing .env.unified: copy .env.unified.example and fill it in (never commit it)." >&2; exit 2; }
     docker compose "${BASE[@]}" --env-file .env.unified up -d "${BUILD[@]}"
+# nginx resolves its upstream names once, at start. After any container is recreated it would keep the old
+# address (502, or another service's address), so restart it after every `up -d` (docs/RUNBOOK-DEV.md, F1).
+    docker compose "${BASE[@]}" --env-file .env.unified restart nginx
     wait_healthy nginx "${BASE[@]}" --env-file .env.unified
     echo "Up. Many: http://localhost:${UNIFIED_HTTP_PORT:-8080}  SaaS web: http://saas.localhost:${UNIFIED_HTTP_PORT:-8080}  SaaS API: http://saas-api.localhost:${UNIFIED_HTTP_PORT:-8080}"
     ;;
@@ -41,6 +44,7 @@ case "${1:-}" in
     need_docker
     docker compose "${E2E[@]}" down -v --remove-orphans >/dev/null 2>&1 || true
     docker compose "${E2E[@]}" up -d "${BUILD[@]}"
+    docker compose "${E2E[@]}" restart nginx
     wait_healthy nginx "${E2E[@]}"
     rc=0
     docker compose "${E2E[@]}" run --rm --no-deps driver || rc=1
