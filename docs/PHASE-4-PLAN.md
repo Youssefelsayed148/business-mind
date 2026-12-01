@@ -728,3 +728,20 @@ the real stack with SSO and Many on (that needs the WSL stack and the flags, 4F)
 
 Phase 4 is therefore **complete in code and in the browser specs, and not closed**: the gates in
 17.3 must pass on the WSL stack first.
+
+## 2026-12-01: one sidebar item per channel (menu consolidation)
+
+Decided by the owner after the local flags-on walk. The sidebar had four WhatsApp items and a Facebook item
+next to the WhatsApp tab row, so the same pages showed twice. Now: one item per channel, pages are tabs.
+
+| Sidebar item | Path | Tabs | Who |
+|---|---|---|---|
+| WhatsApp | `/app/{o}/whatsapp` | Contacts, Templates, Campaigns, Health (unchanged shell) | Owner, Admin |
+| Facebook | `/app/{o}/facebook` | Campaigns, Pages (new, read only) | every role |
+| Automations | `/app/{o}/automations` | none: one list of WhatsApp and Facebook campaigns, filter per channel, each row opens the campaign on its channel | Facebook rows every role, WhatsApp rows Owner and Admin |
+| Instagram (staff) | `/platform/instagram` | Accounts, Campaigns, Conversations | platform staff only (decision: no client Instagram tab) |
+
+Old addresses keep working (`/facebook/campaigns`, `/whatsapp/*`, `/platform/instagram/*`); the index paths
+redirect to the first tab. Staff also see links to Instagram campaigns and the automation log on the
+Automations page. No API, proxy allowlist or Instagram send/receive code changed. Later tabs (WhatsApp QR codes and
+Settings) are added to the WhatsApp shell by their own PRs.

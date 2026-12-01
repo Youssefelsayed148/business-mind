@@ -76,7 +76,7 @@ test("menu: staff entries only for staff; client entries need a tenant", () => {
   const staff = menu.visibleMenu({ isStaff: true, role: null });
   assert.ok(staff.every((x) => x.href.startsWith("/platform/")));
   assert.ok(staff.some((x) => x.href === "/platform/many"));
-  assert.ok(staff.some((x) => x.href === "/platform/instagram/accounts"));
+  assert.ok(staff.some((x) => x.href === "/platform/instagram"));
   // A client never sees a staff entry, and without a tenant sees no client entry.
   const client = menu.visibleMenu({
     isStaff: false,
@@ -88,16 +88,23 @@ test("menu: staff entries only for staff; client entries need a tenant", () => {
   assert.ok(menu.MENU.every((e) => typeof e.shipped === "boolean"));
 });
 
-test("menu: WhatsApp needs Admin; Facebook and Channels are for everyone", () => {
+test("menu: one entry per channel; WhatsApp needs Admin, the rest is for everyone", () => {
   const labels = (r) =>
     menu
       .visibleMenu({ isStaff: false, role: r, tenantId: "T" })
       .map((x) => x.entry.label);
-  assert.deepEqual(labels("viewer"), ["Channels", "Facebook campaigns"]);
-  assert.deepEqual(labels("manager"), ["Channels", "Facebook campaigns"]);
-  assert.ok(labels("admin").includes("WhatsApp templates"));
-  assert.ok(labels("owner").includes("WhatsApp health"));
+  const everyone = ["Channels", "Facebook", "Automations"];
+  assert.deepEqual(labels("viewer"), everyone);
+  assert.deepEqual(labels("manager"), everyone);
+  assert.deepEqual(labels("admin"), ["Channels", "WhatsApp", ...everyone.slice(1)]);
+  assert.deepEqual(labels("owner"), labels("admin"));
   assert.deepEqual(labels(null), []);
+});
+
+test("menu: the staff sidebar has one Instagram entry, not three", () => {
+  const staff = menu.visibleMenu({ isStaff: true, role: null });
+  assert.equal(staff.filter((x) => x.href.startsWith("/platform/instagram")).length, 1);
+  assert.ok(!staff.some((x) => /^Instagram (accounts|campaigns|conversations)$/.test(x.entry.label)));
 });
 
 test("menu: client entries follow the role once they ship", () => {

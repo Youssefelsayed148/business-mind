@@ -1,0 +1,25 @@
+/* The tab row above a channel's pages (Facebook, Instagram). Same look as .wa-tabs. */
+.section-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  border-block-end: 1px solid var(--border);
+  margin-block-end: var(--space-4);
+}
+.section-tabs a {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: var(--control-height);
+  padding-inline: var(--space-4);
+  border-radius: var(--radius-sm) var(--radius-sm) 0 0;
+  color: var(--muted);
+  font-weight: 550;
+  text-decoration: none;
+}
+.section-tabs a:hover {
+  background: var(--surface-hover);
+}
+.section-tabs a[data-active="true"] {
+  color: var(--accent);
+  background: var(--accent-soft);
+}

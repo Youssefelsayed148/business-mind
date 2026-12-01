@@ -8,7 +8,12 @@ import { orgRoleSatisfies, type OrgRole } from "./org-role";
 
 export interface MenuEntry {
   group:
-    "Many (staff)" | "Instagram (staff)" | "Channels" | "WhatsApp" | "Facebook";
+    | "Many (staff)"
+    | "Instagram (staff)"
+    | "Channels"
+    | "WhatsApp"
+    | "Facebook"
+    | "Automations";
   label: string;
   /** Path below `/app/[tenant]` (client) or an absolute `/platform/...` path (staff). */
   path: string;
@@ -48,24 +53,11 @@ export const MENU: readonly MenuEntry[] = [
     staffOnly: true,
     shipped: true,
   },
+  // One entry per channel; the pages are tabs inside it (accounts, campaigns, conversations).
   {
     group: "Instagram (staff)",
-    label: "Instagram accounts",
-    path: "/platform/instagram/accounts",
-    staffOnly: true,
-    shipped: true,
-  },
-  {
-    group: "Instagram (staff)",
-    label: "Instagram campaigns",
-    path: "/platform/instagram/campaigns",
-    staffOnly: true,
-    shipped: true,
-  },
-  {
-    group: "Instagram (staff)",
-    label: "Instagram conversations",
-    path: "/platform/instagram/conversations",
+    label: "Instagram",
+    path: "/platform/instagram",
     staffOnly: true,
     shipped: true,
   },
@@ -77,38 +69,25 @@ export const MENU: readonly MenuEntry[] = [
     minimumRole: "viewer",
     shipped: true,
   },
+  // One entry per channel; contacts, templates, campaigns and health are tabs inside it.
   {
     group: "WhatsApp",
-    label: "WhatsApp contacts",
-    path: "/whatsapp/contacts",
-    minimumRole: "admin",
-    shipped: true,
-  },
-  {
-    group: "WhatsApp",
-    label: "WhatsApp templates",
-    path: "/whatsapp/templates",
-    minimumRole: "admin",
-    shipped: true,
-  },
-  {
-    group: "WhatsApp",
-    label: "WhatsApp campaigns",
-    path: "/whatsapp/campaigns",
-    minimumRole: "admin",
-    shipped: true,
-  },
-  {
-    group: "WhatsApp",
-    label: "WhatsApp health",
-    path: "/whatsapp/health",
+    label: "WhatsApp",
+    path: "/whatsapp",
     minimumRole: "admin",
     shipped: true,
   },
   {
     group: "Facebook",
-    label: "Facebook campaigns",
-    path: "/facebook/campaigns",
+    label: "Facebook",
+    path: "/facebook",
+    minimumRole: "viewer",
+    shipped: true,
+  },
+  {
+    group: "Automations",
+    label: "Automations",
+    path: "/automations",
     minimumRole: "viewer",
     shipped: true,
   },

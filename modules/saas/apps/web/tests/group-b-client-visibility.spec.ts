@@ -260,15 +260,9 @@ for (const role of ["admin", "editor", "viewer", "staff"] as const) {
       "Contacts",
       "Insights",
       "Channels",
-      ...(admin
-        ? [
-            "WhatsApp contacts",
-            "WhatsApp templates",
-            "WhatsApp campaigns",
-            "WhatsApp health",
-          ]
-        : []),
-      "Facebook campaigns",
+      ...(admin ? ["WhatsApp"] : []),
+      "Facebook",
+      "Automations",
       ...(admin ? ["Request a change", "Team", "Tenant data and audit"] : []),
       ...(client ? [] : ["Platform admin"]),
     ];
