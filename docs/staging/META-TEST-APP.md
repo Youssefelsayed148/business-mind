@@ -13,12 +13,14 @@ public repository; it is in the owner's Meta dashboard and the session chat.
 
 Layout decision (owner): ONE app for all three channels, to keep testing simple.
 
-## Open risk: one app instead of two
-Live uses two apps: an Instagram-login app (`META_APP_ID`/`META_APP_SECRET`) and a main app (`FACEBOOK_APP_ID`/`FACEBOOK_APP_SECRET`).
-It is NOT verified whether Instagram webhooks and Instagram login in a combined app are signed or authorised with the same
-secret as Facebook and WhatsApp. In the Instagram use case settings the dashboard may show a separate Instagram app ID and secret.
-If it does, put THAT pair in `META_APP_ID`/`META_APP_SECRET` and the main app pair in `FACEBOOK_APP_ID`/`FACEBOOK_APP_SECRET`.
-First test: an Instagram test message; a 403 on `/webhooks/meta` means the wrong secret.
+## One app, two ID/secret pairs (updated 2026-12-05)
+The live setup also sits in one Meta app (ManyOsirisChat) with the Instagram use case: its `META_APP_ID` in the owner's old env file
+is NOT the app's own ID, which points to the separate Instagram app ID that the Instagram use case carries (inferred, not verified in the dashboard).
+So the new single app maps the same way:
+- `META_APP_ID` / `META_APP_SECRET`: the Instagram app ID and secret, from the Instagram use case settings of the staging app.
+- `FACEBOOK_APP_ID` / `FACEBOOK_APP_SECRET`: the staging app's own ID and its secret from Settings, Basic.
+- `FACEBOOK_LOGIN_CONFIG_ID`: a new Facebook Login for Business configuration created in the staging app.
+First test is still an Instagram message: a 403 on `/webhooks/meta` means the wrong secret was used.
 
 ## Owner steps (the connector cannot do these)
 1. App Dashboard, Settings: copy the app secret (needs re-authentication). Put it only in `.env.many` on the server, never in git or chat.
