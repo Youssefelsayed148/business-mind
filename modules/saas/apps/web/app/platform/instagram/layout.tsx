@@ -18,6 +18,7 @@ export default function InstagramStaffLayout({
       <SectionTabs
         label="Instagram section"
         testId="ig-tabs"
+        channel={{ key: "instagram", name: "Instagram" }}
         tabs={[
           { href: `${base}/accounts`, label: "Accounts" },
           { href: `${base}/campaigns`, label: "Campaigns" },

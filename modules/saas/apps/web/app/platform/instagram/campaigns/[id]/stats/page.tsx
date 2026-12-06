@@ -220,18 +220,42 @@ export default function InstagramCampaignStatsPage() {
             )}
 
             <div className="ig-kpis" data-testid="ig-kpis">
-              <StatCard label="Total triggers" value={stats.total_triggers} />
+              <StatCard
+                label="Total triggers"
+                value={stats.total_triggers}
+                icon="handoff"
+                iconTone="sky"
+              />
               <StatCard
                 label="Successful sends"
                 value={stats.successful_sends}
+                icon="send"
+                iconTone="success"
               />
-              <StatCard label="Failed sends" value={stats.failed_sends} />
-              <StatCard label="New leads" value={stats.new_leads} />
+              <StatCard
+                label="Failed sends"
+                value={stats.failed_sends}
+                icon="alert"
+                iconTone="warning"
+              />
+              <StatCard
+                label="New leads"
+                value={stats.new_leads}
+                icon="user-check"
+                iconTone="teal"
+              />
               <StatCard
                 label="Last triggered"
                 value={formatDateTime(stats.last_triggered_at)}
+                icon="clock"
+                iconTone="indigo"
               />
-              <StatCard label="Cooldowns" value={stats.cooldowns} />
+              <StatCard
+                label="Cooldowns"
+                value={stats.cooldowns}
+                icon="minus"
+                iconTone="human"
+              />
             </div>
 
             <Card title="Recent messages">

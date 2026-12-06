@@ -108,7 +108,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     (tenantId: string): Role | null => {
       if (!me) return null;
       if (me.is_platform_staff) return "admin";
-      const membership = me.memberships.find(
+      const membership = me.memberships?.find(
         (row) => row.tenant_id === tenantId,
       );
       return membership ? membership.role : null;

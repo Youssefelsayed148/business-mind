@@ -3,6 +3,7 @@
 import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
 
+import type { IconName } from "@/lib/icons";
 import { manyRequest } from "@/lib/many";
 import { PageState } from "@/lib/page-state";
 import { useManyData } from "@/lib/use-many";
@@ -29,6 +30,24 @@ import {
 import { actionMessage, useWhatsapp } from "../../whatsapp-shell";
 
 import "@/app/whatsapp-screen.css";
+
+const METRIC_ICON: Record<string, IconName> = {
+  Sent: "send",
+  Delivered: "check",
+  Read: "eye",
+  Failed: "alert",
+  Skipped: "minus",
+};
+const METRIC_TONE: Record<
+  string,
+  "accent" | "warning" | "human" | "success" | "sky" | "teal" | "indigo"
+> = {
+  Sent: "sky",
+  Delivered: "teal",
+  Read: "success",
+  Failed: "warning",
+  Skipped: "human",
+};
 
 const REFRESH_MS = 5000;
 
@@ -152,11 +171,19 @@ function CampaignBody({
       {error && <Notice message={error} tone="error" scope="item" />}
       <div className="wa-metrics" data-testid="wa-metrics">
         {metrics.map(([label, value]) => (
-          <StatCard key={label} label={label} value={value} />
+          <StatCard
+            key={label}
+            label={label}
+            value={value}
+            icon={METRIC_ICON[label] ?? "overview"}
+            iconTone={METRIC_TONE[label] ?? "accent"}
+          />
         ))}
         <StatCard
           label="Unknown outcomes"
           value={unknown}
+          icon="alert"
+          iconTone="warning"
           data-testid="wa-unknown"
         />
       </div>

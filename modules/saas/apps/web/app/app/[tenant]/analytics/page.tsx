@@ -153,7 +153,6 @@ export default function HandoffAnalyticsPage() {
         Measured from conversations created in the last {days} days
         {channel ? ` on ${humanLabel(channel)}` : ""}.
       </p>
-      {me?.is_platform_staff && <RagOperatorPanel tenantId={tenantId} />}
       {failure && <Notice tone="error" message={failure} />}
       {!data ? (
         failure ? null : (
@@ -167,6 +166,8 @@ export default function HandoffAnalyticsPage() {
             <div className="insights-kpis">
               <StatCard
                 label="Conversations"
+                icon="messages"
+                iconTone="indigo"
                 value={formatCount(total)}
                 delta={countDelta(total, previous?.total_conversations, {
                   label: compare,
@@ -174,6 +175,8 @@ export default function HandoffAnalyticsPage() {
               />
               <StatCard
                 label="Handoffs"
+                icon="handoff"
+                iconTone="human"
                 value={formatCount(data.handoff_count ?? 0)}
                 delta={countDelta(
                   data.handoff_count ?? 0,
@@ -186,6 +189,8 @@ export default function HandoffAnalyticsPage() {
               />
               <StatCard
                 label="Handoff rate"
+                icon="insights"
+                iconTone="sky"
                 value={formatPercent(data.handoff_rate)}
                 delta={
                   data.handoff_rate == null
@@ -198,6 +203,8 @@ export default function HandoffAnalyticsPage() {
               />
               <StatCard
                 label="First human reply"
+                icon="clock"
+                iconTone="teal"
                 value={formatDuration(data.average_first_human_reply_seconds)}
                 delta={
                   data.average_first_human_reply_seconds == null
@@ -210,26 +217,42 @@ export default function HandoffAnalyticsPage() {
                 }
               />
             </div>
-            {hasChartData([resolved, open]) && (
-              <DonutChart
-                label="Resolved and open conversations"
-                slices={[
-                  { key: "resolved", label: "Resolved", value: resolved },
-                  { key: "open", label: "Open", value: open },
-                ]}
-                center={{ value: formatCount(total), caption: "Conversations" }}
-              />
-            )}
           </Card>
-          {channels.length > 0 && (
-            <Card title="Conversations by channel">
-              <BarList
-                label="Conversations by channel"
-                items={channels}
-                formatValue={formatCount}
-              />
-            </Card>
-          )}
+          <div className="insights-row insights-row-3">
+            {hasChartData([resolved, open]) && (
+              <Card title="Resolution">
+                <DonutChart
+                  label="Resolved and open conversations"
+                  slices={[
+                    { key: "resolved", label: "Resolved", value: resolved },
+                    { key: "open", label: "Open", value: open },
+                  ]}
+                  center={{
+                    value: formatCount(total),
+                    caption: "Conversations",
+                  }}
+                />
+              </Card>
+            )}
+            {channels.length > 0 && (
+              <Card title="Conversations by channel">
+                <BarList
+                  label="Conversations by channel"
+                  items={channels}
+                  formatValue={formatCount}
+                />
+              </Card>
+            )}
+            {sentiment.length > 0 && (
+              <Card title="Sentiment">
+                <StackedBar
+                  label="Conversation sentiment"
+                  segments={sentiment}
+                  formatValue={formatCount}
+                />
+              </Card>
+            )}
+          </div>
           {hasMessagingChannels && (
             <Card
               title="Channel performance"
@@ -282,42 +305,36 @@ export default function HandoffAnalyticsPage() {
               />
             </Card>
           )}
-          {campaigns.length > 0 && (
-            <Card
-              title="Conversations by campaign"
-              data-testid="insights-campaign-list"
-            >
-              <BarList
-                label="Conversations by campaign"
-                items={campaigns.map((row) => ({
-                  key: row.campaign,
-                  label: row.campaign,
-                  value: row.conversations,
-                }))}
-                formatValue={formatCount}
-              />
-            </Card>
-          )}
-          {workload.length > 0 && (
-            <Card title="Agent workload">
-              <BarList
-                label="Open assignments by team member"
-                items={workload}
-                formatValue={(n) => `${n}`}
-              />
-            </Card>
-          )}
-          {sentiment.length > 0 && (
-            <Card title="Sentiment">
-              <StackedBar
-                label="Conversation sentiment"
-                segments={sentiment}
-                formatValue={formatCount}
-              />
-            </Card>
-          )}
+          <div className="insights-row">
+            {campaigns.length > 0 && (
+              <Card
+                title="Conversations by campaign"
+                data-testid="insights-campaign-list"
+              >
+                <BarList
+                  label="Conversations by campaign"
+                  items={campaigns.map((row) => ({
+                    key: row.campaign,
+                    label: row.campaign,
+                    value: row.conversations,
+                  }))}
+                  formatValue={formatCount}
+                />
+              </Card>
+            )}
+            {workload.length > 0 && (
+              <Card title="Agent workload">
+                <BarList
+                  label="Open assignments by team member"
+                  items={workload}
+                  formatValue={(n) => `${n}`}
+                />
+              </Card>
+            )}
+          </div>
         </div>
       )}
+      {me?.is_platform_staff && <RagOperatorPanel tenantId={tenantId} />}
     </main>
   );
 }

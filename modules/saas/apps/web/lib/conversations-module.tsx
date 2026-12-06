@@ -80,20 +80,22 @@ export function ConversationsShell({ children }: { children: ReactNode }) {
         purpose={
           tab === "history"
             ? "Every saved visitor conversation, with retention and deletion."
-            : undefined
+            : "Reply to visitors, take over from the assistant and resolve conversations."
         }
-      />
-      <Tabs
-        idPrefix={PREFIX}
-        aria-label="Conversations sections"
-        tabs={tabs}
-        value={tab}
-        onChange={(id) =>
-          router.push(
-            id === "inbox"
-              ? `/app/${tenant}/inbox`
-              : `/app/${tenant}/conversations`,
-          )
+        actions={
+          <Tabs
+            idPrefix={PREFIX}
+            aria-label="Conversations sections"
+            tabs={tabs}
+            value={tab}
+            onChange={(id) =>
+              router.push(
+                id === "inbox"
+                  ? `/app/${tenant}/inbox`
+                  : `/app/${tenant}/conversations`,
+              )
+            }
+          />
         }
       />
       {tabs.map((item) => (

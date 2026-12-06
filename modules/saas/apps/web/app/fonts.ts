@@ -24,3 +24,17 @@ export const dashboardFont = localFont({
     "sans-serif",
   ],
 });
+
+/**
+ * Latin display font of the Osiris design system (shared with ManyOsirisChat).
+ * Applied through --font-latin; the body stack is `var(--font-latin), var(--font-dashboard)`
+ * so Latin glyphs render in Inter Tight and Arabic glyphs fall through to Cairo.
+ */
+export const latinFont = localFont({
+  src: "./fonts/inter-tight-latin.woff2",
+  variable: "--font-latin",
+  weight: "100 900",
+  display: "swap",
+  preload: true,
+  adjustFontFallback: false,
+});

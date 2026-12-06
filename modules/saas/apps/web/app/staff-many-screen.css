@@ -30,7 +30,7 @@
   margin-block-start: var(--space-2);
   padding: var(--space-2);
   border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius);
   background: var(--surface-raised);
   font-family: ui-monospace, monospace;
   font-size: var(--text-xs);
@@ -59,7 +59,7 @@
   padding: var(--space-4);
   border: 1px solid var(--border);
   border-inline-start: 4px solid var(--accent);
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius);
   background: var(--surface);
 }
 .staff-many-event[data-severity="success"] {
@@ -217,7 +217,7 @@
 .staff-many-messages li {
   max-inline-size: 85%;
   padding: var(--space-2) var(--space-3);
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius);
   background: var(--surface-raised);
   font-size: var(--text-sm);
 }
@@ -233,4 +233,11 @@
 .staff-many-thread-actions {
   padding-block-start: var(--space-3);
   border-block-start: 1px solid var(--border);
+}
+
+/* Buttons inside a filter grid keep their natural height and sit on the controls' baseline. */
+.staff-many-filter-grid > button,
+.staff-many-filter-grid > a {
+  align-self: end;
+  justify-self: start;
 }
