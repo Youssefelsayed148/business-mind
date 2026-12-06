@@ -5212,3 +5212,13 @@ main.login-shell .ascii-field pre {
   padding-block-end: 0;
   border: 0;
 }
+
+/* Phone width: the fixed sidebar is replaced by the "Open navigation" drawer. The
+ * `.app-shell .sidebar { display: flex }` rule above is more specific than the plain
+ * `.sidebar { display: none }` in the 760px query, so the rail would otherwise stay on screen
+ * and cover the page. */
+@media (max-width: 760px) {
+  .app-shell .sidebar {
+    display: none;
+  }
+}

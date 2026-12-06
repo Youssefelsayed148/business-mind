@@ -109,7 +109,11 @@ test("inbox agent takes over an unanswered widget thread, replies, then returns 
   await expect(page.getByTestId("inbox-status")).toHaveText(
     "Waiting for human",
   );
-  await page.getByRole("button", { name: "Take over", exact: true }).click();
+  // The header action and the composer notice both offer "Take over"; either one works.
+  await page
+    .getByRole("button", { name: "Take over", exact: true })
+    .first()
+    .click();
   await expect(page.getByTestId("inbox-status")).toHaveText("Open");
   await expect(page.getByTestId("inbox-mode")).toHaveText("Human mode");
   await page
