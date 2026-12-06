@@ -36,6 +36,8 @@ import type {
   WhatsappCampaign,
 } from "@/lib/whatsapp-types";
 
+import { ChannelBadge } from "@/lib/section-tabs";
+
 import "@/app/whatsapp-screen.css";
 
 export type WhatsappContextValue = {
@@ -117,27 +119,30 @@ export function WhatsappShell({
     status.kind === "empty" ? { ...status, action: channelsLink } : status;
   return (
     <main className="wa-page" data-testid="whatsapp-shell">
-      <nav
-        className="wa-tabs"
-        aria-label="WhatsApp section"
-        data-testid="wa-tabs"
-      >
-        {SECTIONS.map((section) => {
-          const href = `${base}/${section.segment}`;
-          const active = pathname === href || pathname.startsWith(`${href}/`);
-          return (
-            <Link
-              key={section.segment}
-              href={href}
-              data-active={active ? "true" : "false"}
-              data-testid={`wa-tab-${section.segment}`}
-              aria-current={active ? "page" : undefined}
-            >
-              {section.label}
-            </Link>
-          );
-        })}
-      </nav>
+      <div className="channel-tabbar">
+        <ChannelBadge channel="whatsapp" name="WhatsApp" />
+        <nav
+          className="section-tabs"
+          aria-label="WhatsApp section"
+          data-testid="wa-tabs"
+        >
+          {SECTIONS.map((section) => {
+            const href = `${base}/${section.segment}`;
+            const active = pathname === href || pathname.startsWith(`${href}/`);
+            return (
+              <Link
+                key={section.segment}
+                href={href}
+                data-active={active ? "true" : "false"}
+                data-testid={`wa-tab-${section.segment}`}
+                aria-current={active ? "page" : undefined}
+              >
+                {section.label}
+              </Link>
+            );
+          })}
+        </nav>
+      </div>
       <PageState status={shown} homeHref={`/app/${tenantId}`}>
         {data && (
           <AccountScope

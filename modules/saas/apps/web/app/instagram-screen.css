@@ -24,7 +24,7 @@
   gap: var(--space-3);
   padding: var(--space-4);
   border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius);
   background: var(--surface);
 }
 .ig-row-main p {
@@ -48,7 +48,7 @@
   gap: var(--space-3);
   padding: var(--space-4);
   border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius);
   background: var(--surface-raised);
 }
 .ig-subpanel-head {
@@ -211,7 +211,7 @@ button.ig-chip {
   inline-size: 100%;
   padding: var(--space-2);
   border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius);
   background: var(--surface);
   color: var(--text);
   text-align: start;
@@ -268,7 +268,7 @@ button.ig-media-card[aria-pressed="true"] {
 .ig-feed > li {
   padding: var(--space-3);
   border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius);
 }
 .ig-feed p {
   margin: 0 0 var(--space-2);

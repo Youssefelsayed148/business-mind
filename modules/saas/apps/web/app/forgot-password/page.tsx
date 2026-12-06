@@ -5,6 +5,7 @@ import { useState, type FormEvent } from "react";
 
 import * as api from "@/lib/api";
 import { Button, Field, Notice } from "@/lib/ui";
+import { AuthBrand } from "@/lib/auth-brand";
 import "@/app/auth-screen.css";
 
 /**
@@ -44,6 +45,7 @@ export default function ForgotPasswordPage() {
 
   return (
     <main className="auth-page">
+      <AuthBrand />
       <h1>Reset your password</h1>
       <p className="page-purpose">
         Enter your email address. If an account exists, we send a link that is

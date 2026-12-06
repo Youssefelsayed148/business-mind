@@ -203,7 +203,7 @@ export function WorkspaceSwitcher({
             )}
           </span>
           <span className="workspace-badge-row">
-            {currentPlan && (
+            {currentPlan && !platform && (
               <span className="workspace-plan-pill" data-plan={currentPlan.toLowerCase()}>
                 {currentPlan.toUpperCase()}
               </span>
@@ -239,7 +239,7 @@ export function WorkspaceSwitcher({
       <select
         id={selectId}
         className="sr-only"
-        aria-hidden="true"
+        aria-label="Organization selector"
         tabIndex={-1}
         value={tenantId ?? ""}
         onChange={(event) => selectWorkspace(event.target.value)}
@@ -270,7 +270,7 @@ export function WorkspaceSwitcher({
                 {platform ? "Platform Console" : (organizationName ?? "Workspace")}
               </strong>
               <div className="popover-tags">
-                {currentPlan && (
+                {currentPlan && !platform && (
                   <span className="workspace-plan-pill" data-plan={currentPlan.toLowerCase()}>
                     {currentPlan.toUpperCase()}
                   </span>

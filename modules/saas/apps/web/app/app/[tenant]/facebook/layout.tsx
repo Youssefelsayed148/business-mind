@@ -14,6 +14,7 @@ export default function FacebookLayout({ children }: { children: ReactNode }) {
       <SectionTabs
         label="Facebook section"
         testId="fb-tabs"
+        channel={{ key: "messenger", name: "Facebook" }}
         tabs={[
           { href: `${base}/campaigns`, label: "Campaigns" },
           { href: `${base}/pages`, label: "Pages" },
