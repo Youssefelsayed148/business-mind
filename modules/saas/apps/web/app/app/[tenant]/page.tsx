@@ -4,7 +4,7 @@ import { useParams, useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import "@/app/overview-screen.css";
 import {
-  DonutChart,
+  StackedBar,
   TrendChart,
   countDelta,
   formatCount,
@@ -15,6 +15,8 @@ import {
   rateDelta,
 } from "@/lib/charts";
 import { ConnectedChannelsCard } from "@/lib/channel-card";
+import { ChannelIcon } from "@/lib/channel-icon";
+import { QuickConversationDialog } from "@/lib/quick-conversation-dialog";
 import { humanLabel } from "@/lib/labels";
 import * as api from "@/lib/api";
 import { useSession } from "@/lib/session";
@@ -60,6 +62,62 @@ export default function TenantOverview() {
   } | null>(null);
   const [extras, setExtras] = useState<Extras>(EMPTY_EXTRAS);
   const [error, setError] = useState<string | null>(null);
+  const [quickConvo, setQuickConvo] = useState<api.InboxConversation | null>(
+    null,
+  );
+  const [busyConvoId, setBusyConvoId] = useState<string | null>(null);
+
+  const handleDirectTakeover = useCallback(
+    async (row: api.InboxConversation) => {
+      setBusyConvoId(row.id);
+      try {
+        await api.inboxAction(tenant, row.id, "takeover");
+        const updated: Partial<api.InboxConversation> = {
+          mode: "human",
+          status: row.status === "waiting_human" ? "open" : row.status,
+        };
+        setData((prev) => {
+          if (!prev) return prev;
+          return {
+            ...prev,
+            recent: {
+              ...prev.recent,
+              conversations: prev.recent.conversations.map((c) =>
+                c.id === row.id ? { ...c, ...updated } : c,
+              ),
+            },
+          };
+        });
+        setQuickConvo({ ...row, ...updated });
+      } catch {
+        /* Keep as is */
+      } finally {
+        setBusyConvoId(null);
+      }
+    },
+    [tenant],
+  );
+
+  const handleConversationUpdated = useCallback(
+    (id: string, updated: Partial<api.InboxConversation>) => {
+      setData((prev) => {
+        if (!prev) return prev;
+        return {
+          ...prev,
+          recent: {
+            ...prev.recent,
+            conversations: prev.recent.conversations.map((c) =>
+              c.id === id ? { ...c, ...updated } : c,
+            ),
+          },
+        };
+      });
+      setQuickConvo((prev) =>
+        prev && prev.id === id ? { ...prev, ...updated } : prev,
+      );
+    },
+    [],
+  );
   const load = useCallback(async () => {
     try {
       const [counts, bots, quota, recent] = await Promise.all([
@@ -138,6 +196,8 @@ export default function TenantOverview() {
   const open = analytics?.resolved_vs_open?.open ?? 0;
   const showTrend = hasChartData(days.map((day) => day.conversations));
   const showOutcomes = hasChartData([resolved, open]);
+  const totalOutcomes = resolved + open;
+  const resolutionRate = totalOutcomes > 0 ? resolved / totalOutcomes : 0;
   const visibleKeys = (keys: string[] | undefined) =>
     (Array.isArray(keys) ? keys : []).filter(
       (key) => canReadKnowledge || key !== "bots",
@@ -150,7 +210,6 @@ export default function TenantOverview() {
   return (
     <main className="overview-screen">
       <PageHeader
-        eyebrow="YOUR WORKSPACE AT A GLANCE"
         title="Overview"
         purpose="See what needs attention and keep your assistant ready to help."
         actions={
@@ -185,24 +244,33 @@ export default function TenantOverview() {
           <div className="overview-kpis" aria-label="Inbox counts">
             <StatCard
               label="Waiting for a reply"
+              icon="clock"
+              iconTone={data.counts.waiting_human ? "warning" : "accent"}
               value={formatCount(data.counts.waiting_human)}
             />
             <StatCard
               label="Assigned to me"
+              icon="user-check"
               value={formatCount(data.counts.assigned_to_me)}
             />
             <StatCard
               label="Unread conversations"
+              icon="message-dot"
+              iconTone="sky"
               value={formatCount(data.counts.unread_conversations)}
             />
             <StatCard
               label="Unread messages"
+              icon="mail"
+              iconTone="teal"
               value={formatCount(data.counts.unread_messages)}
             />
             {analytics && (
               <>
                 <StatCard
-                  label="Conversations (last 30 days)"
+                  label="Conversations (30 days)"
+                  icon="messages"
+                  iconTone="indigo"
                   value={formatCount(analytics.total_conversations)}
                   delta={countDelta(
                     analytics.total_conversations,
@@ -212,6 +280,8 @@ export default function TenantOverview() {
                 />
                 <StatCard
                   label="Handoff rate"
+                  icon="handoff"
+                  iconTone="human"
                   value={formatPercent(analytics.handoff_rate)}
                   delta={rateDelta(
                     analytics.handoff_rate,
@@ -222,8 +292,67 @@ export default function TenantOverview() {
               </>
             )}
           </div>
+          {canReadKnowledge && !setupDone && (
+            <section
+              className="overview-setup"
+              aria-labelledby="overview-setup-title"
+            >
+              <div className="setup-intro">
+                <h2 id="overview-setup-title">Your first assistant</h2>
+                <p>
+                  {(data.bots.length ? 1 : 0) + (data.published ? 1 : 0)} of 2
+                  steps done. Finish setup so visitors get answers.
+                </p>
+                <span className="setup-progress" aria-hidden="true">
+                  <i
+                    style={{
+                      inlineSize: `${((data.bots.length ? 1 : 0) + (data.published ? 1 : 0)) * 50}%`,
+                    }}
+                  />
+                </span>
+              </div>
+              <ol className="setup-steps">
+                <li data-done={data.bots.length > 0}>
+                  <Link href={`${base}/bots`}>
+                    <span className="setup-mark" aria-hidden="true">
+                      <Icon
+                        name={data.bots.length ? "check" : "bot"}
+                        size={14}
+                      />
+                    </span>
+                    <span>
+                      {data.bots.length
+                        ? "First bot created"
+                        : "Create your first bot"}
+                    </span>
+                  </Link>
+                </li>
+                {data.bots[0] && (
+                  <li data-done={!!data.published}>
+                    <Link href={`${base}/bots/${data.bots[0].id}/knowledge`}>
+                      <span className="setup-mark" aria-hidden="true">
+                        <Icon
+                          name={data.published ? "check" : "data"}
+                          size={14}
+                        />
+                      </span>
+                      <span className="setup-text">
+                        <span>
+                          {data.published
+                            ? "Knowledge published"
+                            : "Publish knowledge"}
+                        </span>
+                        <small dir="auto">{data.bots[0].name}</small>
+                      </span>
+                      <Icon name="arrow-right" size={14} className="setup-go" />
+                    </Link>
+                  </li>
+                )}
+              </ol>
+            </section>
+          )}
           {(showTrend || showOutcomes) && (
-            <div className="overview-charts">
+            <div className="overview-row overview-charts">
               {showTrend && (
                 <Card title="Conversations over time">
                   <TrendChart
@@ -241,155 +370,192 @@ export default function TenantOverview() {
               )}
               {showOutcomes && (
                 <Card title="Outcomes">
-                  <DonutChart
-                    label="Resolved and open conversations"
-                    slices={[
-                      { key: "resolved", label: "Resolved", value: resolved },
-                      { key: "open", label: "Open", value: open },
-                    ]}
-                    center={{
-                      value: formatCount(resolved + open),
-                      caption: "conversations",
-                    }}
-                  />
+                  <div className="outcomes-summary-card">
+                    <div className="outcomes-metric-header">
+                      <div className="outcomes-rate">
+                        <span className="outcomes-rate-val">
+                          {formatPercent(resolutionRate)}
+                        </span>
+                        <span className="outcomes-rate-label">
+                          Resolution rate
+                        </span>
+                      </div>
+                      <div className="outcomes-total">
+                        <span className="outcomes-total-val">
+                          {formatCount(totalOutcomes)}
+                        </span>
+                        <span className="outcomes-total-label">
+                          Conversations
+                        </span>
+                      </div>
+                    </div>
+                    <div className="outcomes-bar-wrap">
+                      <StackedBar
+                        label="Resolved and open conversations"
+                        segments={[
+                          {
+                            key: "resolved",
+                            label: "Resolved",
+                            value: resolved,
+                            color: 2,
+                          },
+                          {
+                            key: "open",
+                            label: "Open",
+                            value: open,
+                            color: 1,
+                          },
+                        ]}
+                      />
+                    </div>
+                  </div>
                 </Card>
               )}
             </div>
           )}
-          <div className="overview-grid">
-            <Card
-              title="Recent conversations"
-              actions={
-                <LinkButton
-                  variant="ghost"
-                  size="sm"
-                  iconEnd="arrow-right"
-                  href={`${base}/inbox`}
-                >
-                  View inbox
-                </LinkButton>
-              }
-            >
-              {!data.recent.conversations.length ? (
-                <Empty>
-                  No conversations yet. New visitor conversations will appear
-                  here.
-                </Empty>
-              ) : (
-                <ul className="recent-list">
-                  {data.recent.conversations.slice(0, 5).map((row) => (
-                    <li key={row.id}>
-                      <Link href={`${base}/inbox/${row.id}`}>
-                        <span className="recent-main">
+          <Card
+            title="Recent conversations"
+            actions={
+              <LinkButton
+                variant="ghost"
+                size="sm"
+                iconEnd="arrow-right"
+                href={`${base}/inbox`}
+              >
+                View inbox
+              </LinkButton>
+            }
+          >
+            {!data.recent.conversations.length ? (
+              <Empty>
+                No conversations yet. New visitor conversations will appear
+                here.
+              </Empty>
+            ) : (
+              <ul className="recent-list">
+                {data.recent.conversations.slice(0, 5).map((row) => (
+                  <li key={row.id} className="recent-item">
+                    <div className="recent-main-row">
+                      <div className="recent-avatar-wrap">
+                        <span className="recent-avatar" aria-hidden="true">
+                          {(row.contact_name || "Visitor")
+                            .trim()
+                            .charAt(0)
+                            .toUpperCase()}
+                        </span>
+                        <span
+                          className="recent-channel-subbadge"
+                          data-channel={row.channel}
+                          title={humanLabel(row.channel)}
+                        >
+                          <ChannelIcon channel={row.channel} size={11} />
+                        </span>
+                      </div>
+                      <div className="recent-main">
+                        <div className="recent-header-line">
                           <strong dir="auto">
                             {row.contact_name || "Visitor"}
                           </strong>
-                          <span className="recent-preview" dir="auto">
-                            {row.last_message || "New conversation"}
-                          </span>
-                        </span>
-                        <span className="recent-meta">
                           <StatusBadge value={row.status} />
-                          <small>
+                          <small className="recent-time">
                             {formatRelativeTime(row.last_message_at)}
                           </small>
+                        </div>
+                        <span className="recent-preview" dir="auto">
+                          {row.last_message || "New conversation"}
                         </span>
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </Card>
-            <ConnectedChannelsCard items={channels} />
-            {canReadKnowledge && !setupDone && (
-              <Card title="Your first assistant">
-                <p className="eyebrow">GET STARTED</p>
-                <ol className="checklist">
-                  <li>
-                    <span aria-hidden="true">
-                      {data.bots.length ? (
-                        <Icon name="check" />
-                      ) : (
-                        <Icon name="circle" />
-                      )}
-                    </span>
-                    <LinkButton
-                      variant="secondary"
-                      size="sm"
-                      href={`${base}/bots`}
-                    >
-                      {data.bots.length
-                        ? "First bot created"
-                        : "Create your first bot"}
-                    </LinkButton>
-                  </li>
-                  {data.bots[0] && (
-                    <li>
-                      <span aria-hidden="true">
-                        {data.published ? (
-                          <Icon name="check" />
-                        ) : (
-                          <Icon name="circle" />
+                      </div>
+                      <div className="recent-actions">
+                        {row.status !== "resolved" && row.mode !== "human" && (
+                          <button
+                            type="button"
+                            className="recent-btn-takeover"
+                            title="Quick takeover without leaving page"
+                            disabled={busyConvoId === row.id}
+                            onClick={() => void handleDirectTakeover(row)}
+                          >
+                            <Icon name="user-check" size={13} />
+                            <span>Take over</span>
+                          </button>
                         )}
-                      </span>
-                      <LinkButton
-                        variant="secondary"
-                        size="sm"
-                        href={`${base}/bots/${data.bots[0].id}/knowledge`}
-                      >
-                        {data.published
-                          ? "Knowledge published"
-                          : "Publish knowledge"}
-                        <small dir="auto">{data.bots[0].name}</small>
-                      </LinkButton>
-                    </li>
-                  )}
-                </ol>
-              </Card>
-            )}
-          </div>
-          <section className="overview-usage" aria-label="Plan usage">
-            <div className="section-heading">
-              <h2>Plan usage</h2>
-              <span className="badge">{data.quota.plan}</span>
-            </div>
-            <div className="usage-meters">
-              {Object.entries(data.quota.usage)
-                .filter(
-                  ([key]) =>
-                    Number.isFinite(data.quota.limits[key]) &&
-                    (canReadKnowledge || key !== "bots"),
-                )
-                .map(([key, value]) => (
-                  <div key={key} className="usage-item">
-                    <span className="usage-label">{humanLabel(key)}</span>
-                    <Meter
-                      label={humanLabel(key)}
-                      used={value}
-                      limit={data.quota.limits[key]}
-                    />
-                  </div>
+                        <button
+                          type="button"
+                          className="recent-btn-reply"
+                          title="Quick reply without leaving page"
+                          onClick={() => setQuickConvo(row)}
+                        >
+                          <Icon name="messages" size={13} />
+                          <span>Quick reply</span>
+                        </button>
+                        <Link
+                          href={`${base}/inbox/${row.id}`}
+                          className="recent-btn-open"
+                          title="Open full thread in inbox"
+                        >
+                          <Icon name="external" size={13} />
+                        </Link>
+                      </div>
+                    </div>
+                  </li>
                 ))}
-            </div>
-            {atLimit.length > 0 && (
-              <p role="status" className="usage-warning" data-tone="danger">
-                Plan limit reached for {atLimit.map(humanLabel).join(", ")}.
-              </p>
+              </ul>
             )}
-            {approaching.length > 0 && (
-              <p role="status" className="usage-warning" data-tone="warning">
-                Approaching the plan limit for{" "}
-                {approaching.map(humanLabel).join(", ")}.
-              </p>
-            )}
-            {canReadKnowledge && (
-              <p className="usage-footnote">
-                Plan limits are provisional. Chat tokens reported by the
-                provider this month (all bots):{" "}
-                {data.quota.measured_tokens_this_month}
-              </p>
-            )}
-          </section>
+          </Card>
+          <div className="overview-row overview-bottom">
+            <section className="overview-usage" aria-label="Plan usage">
+              <div className="section-heading">
+                <h2>Plan usage</h2>
+                <span className="badge">{data.quota.plan}</span>
+              </div>
+              <div className="usage-meters">
+                {Object.entries(data.quota.usage)
+                  .filter(
+                    ([key]) =>
+                      Number.isFinite(data.quota.limits[key]) &&
+                      (canReadKnowledge || key !== "bots"),
+                  )
+                  .map(([key, value]) => (
+                    <div key={key} className="usage-item">
+                      <span className="usage-label">{humanLabel(key)}</span>
+                      <Meter
+                        label={humanLabel(key)}
+                        used={value}
+                        limit={data.quota.limits[key]}
+                      />
+                    </div>
+                  ))}
+              </div>
+              {atLimit.length > 0 && (
+                <p role="status" className="usage-warning" data-tone="danger">
+                  Plan limit reached for {atLimit.map(humanLabel).join(", ")}.
+                </p>
+              )}
+              {approaching.length > 0 && (
+                <p role="status" className="usage-warning" data-tone="warning">
+                  Approaching the plan limit for{" "}
+                  {approaching.map(humanLabel).join(", ")}.
+                </p>
+              )}
+              {canReadKnowledge && (
+                <p className="usage-footnote">
+                  Plan limits are provisional. Chat tokens reported by the
+                  provider this month (all bots):{" "}
+                  {data.quota.measured_tokens_this_month}
+                </p>
+              )}
+            </section>
+            <ConnectedChannelsCard items={channels} />
+          </div>
+          {quickConvo && (
+            <QuickConversationDialog
+              key={quickConvo.id}
+              tenantId={tenant}
+              conversation={quickConvo}
+              isOpen={!!quickConvo}
+              onClose={() => setQuickConvo(null)}
+              onUpdateConversation={handleConversationUpdated}
+            />
+          )}
         </>
       )}
     </main>

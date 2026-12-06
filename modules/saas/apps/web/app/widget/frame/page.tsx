@@ -11,7 +11,10 @@
  */
 
 import { MessageBody } from "@/lib/message-body";
+import { WidgetAvatar } from "@/lib/widget-avatar";
+import { Icon } from "@/lib/icons";
 import {
+  Fragment,
   useCallback,
   useEffect,
   useRef,
@@ -45,6 +48,7 @@ type CitedSource = {
 
 type WidgetConfig = {
   bot_name: string;
+  avatar?: string;
   assistant_name: string;
   welcome_message: { en: string; ar: string };
   opening_questions: string[];
@@ -58,6 +62,7 @@ type WidgetConfig = {
 
 type LeadFormState = {
   open: boolean;
+  anchorId: string | null;
   name: string;
   email: string;
   phone: string;
@@ -119,6 +124,7 @@ function localized(key: string, lang: string): string {
       ar: "",
     },
     leadSubmit: { en: "Send to our team", ar: "أرسل إلى الفريق" },
+    leadSaving: { en: "Sending…", ar: "جارٍ الإرسال…" },
     leadDone: {
       en: "Thanks — our team will get back to you.",
       ar: "شكراً — سيتواصل معك فريقنا.",
@@ -318,6 +324,7 @@ export default function WidgetFramePage() {
   const [draft, setDraft] = useState("");
   const [lead, setLead] = useState<LeadFormState>({
     open: false,
+    anchorId: null,
     name: "",
     email: "",
     phone: "",
@@ -347,11 +354,26 @@ export default function WidgetFramePage() {
   const lang = config?.default_language ?? "en";
   const dir = config?.dir ?? "ltr";
   const bottomRef = useRef<HTMLDivElement | null>(null);
+  const leadCardRef = useRef<HTMLElement>(null);
+  const leadTriggerRef = useRef<HTMLButtonElement>(null);
+  const leadSavingRef = useRef(false);
+  const sessionRequestRef = useRef<ReturnType<typeof ensureSessionFor> | null>(
+    null,
+  );
+
+  async function getOrCreateSession(locator: string) {
+    if (sessionRef.current) return sessionRef.current;
+    sessionRequestRef.current ??= ensureSessionFor(locator).finally(() => {
+      sessionRequestRef.current = null;
+    });
+    sessionRef.current = await sessionRequestRef.current;
+    return sessionRef.current;
+  }
 
   function greet(configLocal: WidgetConfig | null) {
     if (!configLocal) return;
     const text =
-      lang === "ar"
+      configLocal.default_language === "ar"
         ? configLocal.welcome_message.ar || configLocal.welcome_message.en
         : configLocal.welcome_message.en || configLocal.welcome_message.ar;
     if (text) {
@@ -652,11 +674,11 @@ export default function WidgetFramePage() {
 
   useEffect(() => {
     announceSize();
-  }, [turns, status, typing, error, announceSize]);
+  }, [turns, status, typing, error, lead.open, lead.status, announceSize]);
 
   useEffect(() => {
-    bottomRef.current?.scrollIntoView({ block: "end" });
-  }, [turns, typing]);
+    if (!lead.open) bottomRef.current?.scrollIntoView({ block: "end" });
+  }, [turns, typing, lead.open]);
 
   function stopStream() {
     abortRef.current?.abort();
@@ -857,15 +879,13 @@ export default function WidgetFramePage() {
     const controller = new AbortController();
     abortRef.current = controller;
     try {
-      if (sessionRef.current === null) {
-        sessionRef.current = await ensureSessionFor(locator);
-      }
-      if (!sessionRef.current) {
+      const session = await getOrCreateSession(locator);
+      if (!session) {
         setTyping(false);
         return;
       }
       const outcome = await streamTurn(
-        sessionRef.current,
+        session,
         text,
         localTurn,
         controller.signal,
@@ -881,12 +901,12 @@ export default function WidgetFramePage() {
       if (outcome !== "fallback") return;
       // The stream failed before any text: ONE request to the buffered endpoint.
       const response = await fetch(
-        `/api/public/v1/sessions/${sessionRef.current.id}/messages`,
+        `/api/public/v1/sessions/${session.id}/messages`,
         {
           method: "POST",
           headers: {
             "Content-Type": "application/json",
-            "X-Session-Token": sessionRef.current.token,
+            "X-Session-Token": session.token,
           },
           body: JSON.stringify({ text, language: lang }),
         },
@@ -992,6 +1012,8 @@ export default function WidgetFramePage() {
   }
 
   async function submitLead() {
+    const locator = locatorRef.current;
+    if (!locator || leadSavingRef.current) return;
     if (!lead.consent) {
       setLead((state) => ({
         ...state,
@@ -1016,20 +1038,11 @@ export default function WidgetFramePage() {
       }));
       return;
     }
-    const session = sessionRef.current;
-    if (!session) {
-      const locator = locatorRef.current;
-      if (!locator) return;
-      setLead((state) => ({ ...state, status: "saving" }));
-      sessionRef.current = await ensureSessionFor(locator);
-    }
-    const bound = sessionRef.current;
-    if (!bound) {
-      setLead((state) => ({ ...state, status: "error", error: null }));
-      return;
-    }
+    leadSavingRef.current = true;
     setLead((state) => ({ ...state, status: "saving", error: null }));
     try {
+      const bound = await getOrCreateSession(locator);
+      if (!bound) throw new ApiCodeError("NETWORK");
       const response = await fetch(`/api/public/v1/sessions/${bound.id}/lead`, {
         method: "POST",
         headers: {
@@ -1045,6 +1058,11 @@ export default function WidgetFramePage() {
         }),
       });
       if (response.ok) {
+        if (leadCardRef.current?.contains(document.activeElement)) {
+          document
+            .getElementById("widget-input")
+            ?.focus({ preventScroll: true });
+        }
         setLead((state) => ({
           ...state,
           status: "done",
@@ -1071,29 +1089,186 @@ export default function WidgetFramePage() {
         status: "error",
         error: localized("network", lang),
       }));
+    } finally {
+      leadSavingRef.current = false;
     }
   }
 
-  const leadOpenRef = useRef(false);
+  const dismissLead = useCallback(() => {
+    setLead((state) => ({ ...state, open: false, error: null }));
+    leadTriggerRef.current?.focus({ preventScroll: true });
+  }, []);
+
   useEffect(() => {
-    leadOpenRef.current = lead.open;
+    if (!lead.open) return;
+    leadCardRef.current?.focus({ preventScroll: true });
+    leadCardRef.current
+      ?.querySelector("header")
+      ?.scrollIntoView({ block: "nearest" });
   }, [lead.open]);
 
   useEffect(() => {
     function onKey(event: KeyboardEvent) {
       if (event.key !== "Escape") return;
-      if (leadOpenRef.current) {
-        setLead((state) => ({ ...state, open: false, error: null }));
+      if (lead.open) {
+        dismissLead();
       } else {
         closeWidget();
       }
     }
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
-  }, []);
+  }, [lead.open, dismissLead]);
 
   const blocked =
     reason === "paused" || reason === "notReady" || reason === "unavailable";
+
+  const leadItem =
+    lead.status === "done" ? (
+      <li key="lead-card">
+        <p role="status" className="widget-note" data-testid="widget-lead-done">
+          <span aria-hidden="true" className="widget-done-mark">
+            ✓
+          </span>
+          {localized("leadDone", lang)}
+        </p>
+      </li>
+    ) : lead.open ? (
+      <li key="lead-card">
+        <section
+          className="widget-lead-card"
+          ref={leadCardRef}
+          tabIndex={-1}
+          aria-labelledby="widget-lead-title"
+        >
+          <header className="widget-lead-head">
+            <div>
+              <h2 id="widget-lead-title" dir="auto">
+                {localized("leadTitle", lang)}
+              </h2>
+              <p dir="auto">{localized("leadIntro", lang)}</p>
+            </div>
+            <button
+              type="button"
+              className="widget-lead-close"
+              aria-label={localized("leadClose", lang)}
+              onClick={dismissLead}
+            >
+              ✕
+            </button>
+          </header>
+          <form
+            className="widget-lead-form"
+            data-testid="widget-lead-form"
+            noValidate
+            aria-busy={lead.status === "saving"}
+            onSubmit={(leadEvent) => {
+              leadEvent.preventDefault();
+              void submitLead();
+            }}
+          >
+            <label className="widget-field" dir="auto">
+              <input
+                dir="auto"
+                placeholder=" "
+                autoComplete="name"
+                data-testid="widget-lead-name"
+                maxLength={200}
+                value={lead.name}
+                onChange={(leadEvent) =>
+                  setLead((state) => ({
+                    ...state,
+                    name: leadEvent.target.value,
+                  }))
+                }
+              />
+              <span>{localized("leadName", lang)}</span>
+            </label>
+            <label className="widget-field" dir="auto">
+              <input
+                dir="auto"
+                type="email"
+                placeholder=" "
+                autoComplete="email"
+                aria-invalid={
+                  lead.email.trim() !== "" &&
+                  !EMAIL_SHAPE.test(lead.email.trim())
+                }
+                data-testid="widget-lead-email"
+                maxLength={320}
+                value={lead.email}
+                onChange={(leadEvent) =>
+                  setLead((state) => ({
+                    ...state,
+                    email: leadEvent.target.value,
+                  }))
+                }
+              />
+              <span>{localized("leadEmail", lang)}</span>
+            </label>
+            <label className="widget-field" dir="auto">
+              <input
+                dir="auto"
+                type="tel"
+                placeholder=" "
+                autoComplete="tel"
+                data-testid="widget-lead-phone"
+                maxLength={40}
+                value={lead.phone}
+                onChange={(leadEvent) =>
+                  setLead((state) => ({
+                    ...state,
+                    phone: leadEvent.target.value,
+                  }))
+                }
+              />
+              <span>{localized("leadPhone", lang)}</span>
+            </label>
+            <label dir={dir} className="widget-lead-consent">
+              <input
+                type="checkbox"
+                data-testid="widget-lead-consent"
+                checked={lead.consent}
+                onChange={(leadEvent) =>
+                  setLead((state) => ({
+                    ...state,
+                    consent: leadEvent.target.checked,
+                  }))
+                }
+              />
+              <span dir="auto">
+                {lang === "ar" ? CONSENT_TEXT_AR : CONSENT_TEXT_EN}
+              </span>
+            </label>
+            {lead.error && (
+              <p
+                role="alert"
+                className="widget-note error"
+                data-testid="widget-lead-error"
+              >
+                {lead.error}
+              </p>
+            )}
+            <button
+              type="submit"
+              className="widget-lead-submit"
+              data-testid="widget-lead-submit"
+              disabled={lead.status === "saving"}
+            >
+              {lead.status === "saving" ? (
+                <>
+                  <span className="widget-spinner" aria-hidden="true" />
+                  {localized("leadSaving", lang)}
+                </>
+              ) : (
+                localized("leadSubmit", lang)
+              )}
+            </button>
+          </form>
+        </section>
+      </li>
+    ) : null;
+  const anchoredLead = turns.some((turn) => turn.id === lead.anchorId);
 
   return (
     <div
@@ -1112,9 +1287,7 @@ export default function WidgetFramePage() {
     >
       <style>{widgetStyles}</style>
       <header className="widget-header">
-        <span aria-hidden="true" className="widget-brand-mark">
-          ✧
-        </span>
+        <WidgetAvatar url={config?.avatar} />
         <span className="widget-title" data-testid="widget-title">
           {status === "loading" ? "" : (config?.bot_name ?? "")}
         </span>
@@ -1128,7 +1301,7 @@ export default function WidgetFramePage() {
           aria-label={lang === "ar" ? "إغلاق المحادثة" : "Close chat"}
           onClick={closeWidget}
         >
-          ×
+          <Icon name="close" size={17} />
         </button>
       </header>
 
@@ -1186,65 +1359,68 @@ export default function WidgetFramePage() {
               </p>
             )}
             <ul className="widget-turns">
+              {!anchoredLead && leadItem}
               {turns.map((turn) => (
-                <li
-                  key={turn.id}
-                  className={
-                    turn.role === "visitor"
-                      ? "widget-bubble visitor"
-                      : "widget-bubble"
-                  }
-                  data-testid={
-                    turn.role === "visitor"
-                      ? "widget-visitor-msg"
-                      : "widget-ai-msg"
-                  }
-                  aria-busy={turn.id === STREAMING_TURN_ID ? true : undefined}
-                >
-                  {turn.role === "visitor" ? (
-                    <div dir="auto">{turn.text}</div>
-                  ) : (
-                    <MessageBody text={turn.text} />
-                  )}
-                  {turn.role === "assistant" &&
-                    turn.id !== "welcome" &&
-                    turn.id !== STREAMING_TURN_ID &&
-                    !turn.feedback && (
-                      <span
-                        className="widget-feedback"
-                        aria-label={localized("leadHelpful", lang)}
-                      >
-                        <button
-                          type="button"
-                          aria-label="Thumbs up"
-                          data-testid={`widget-thumbs-up-${turn.id}`}
-                          onClick={() => void giveFeedback(turn, "up")}
+                <Fragment key={turn.id}>
+                  <li
+                    className={
+                      turn.role === "visitor"
+                        ? "widget-bubble visitor"
+                        : "widget-bubble"
+                    }
+                    data-testid={
+                      turn.role === "visitor"
+                        ? "widget-visitor-msg"
+                        : "widget-ai-msg"
+                    }
+                    aria-busy={turn.id === STREAMING_TURN_ID ? true : undefined}
+                  >
+                    {turn.role === "visitor" ? (
+                      <div dir="auto">{turn.text}</div>
+                    ) : (
+                      <MessageBody text={turn.text} />
+                    )}
+                    {turn.role === "assistant" &&
+                      turn.id !== "welcome" &&
+                      turn.id !== STREAMING_TURN_ID &&
+                      !turn.feedback && (
+                        <span
+                          className="widget-feedback"
+                          aria-label={localized("leadHelpful", lang)}
                         >
-                          👍
-                        </button>
-                        <button
-                          type="button"
-                          aria-label="Thumbs down"
-                          data-testid={`widget-thumbs-down-${turn.id}`}
-                          onClick={() => void giveFeedback(turn, "down")}
-                        >
-                          👎
-                        </button>
+                          <button
+                            type="button"
+                            aria-label="Thumbs up"
+                            data-testid={`widget-thumbs-up-${turn.id}`}
+                            onClick={() => void giveFeedback(turn, "up")}
+                          >
+                            👍
+                          </button>
+                          <button
+                            type="button"
+                            aria-label="Thumbs down"
+                            data-testid={`widget-thumbs-down-${turn.id}`}
+                            onClick={() => void giveFeedback(turn, "down")}
+                          >
+                            👎
+                          </button>
+                        </span>
+                      )}
+                    {turn.needsHuman && (
+                      <p className="widget-handoff" role="note">
+                        {lang === "ar"
+                          ? "تم طلب مساعدة الفريق"
+                          : "Team assistance requested"}
+                      </p>
+                    )}
+                    {turn.feedback && (
+                      <span className="widget-feedback-done muted">
+                        {localized("leadHelpful", lang)} ✓
                       </span>
                     )}
-                  {turn.needsHuman && (
-                    <p className="widget-handoff" role="note">
-                      {lang === "ar"
-                        ? "تم طلب مساعدة الفريق"
-                        : "Team assistance requested"}
-                    </p>
-                  )}
-                  {turn.feedback && (
-                    <span className="widget-feedback-done muted">
-                      {localized("leadHelpful", lang)} ✓
-                    </span>
-                  )}
-                </li>
+                  </li>
+                  {turn.id === lead.anchorId && leadItem}
+                </Fragment>
               ))}
             </ul>
             {typing && !streaming && (
@@ -1284,21 +1460,30 @@ export default function WidgetFramePage() {
         )}
       </main>
 
-      {status === "ready" && !blocked && lead.status === "done" && (
-        <p role="status" className="widget-note" data-testid="widget-lead-done">
-          <span aria-hidden="true" className="widget-done-mark">
-            ✓
-          </span>
-          {localized("leadDone", lang)}
-        </p>
-      )}
       {status === "ready" && !blocked && lead.status !== "done" && (
         <div className="widget-contact-bar">
           <button
             type="button"
             className="widget-contact-btn"
             data-testid="widget-lead-open"
-            onClick={() => setLead((state) => ({ ...state, open: true }))}
+            ref={leadTriggerRef}
+            aria-expanded={lead.open}
+            onClick={() => {
+              if (lead.open) {
+                leadCardRef.current?.focus();
+                return;
+              }
+              setLead((state) => ({
+                ...state,
+                open: true,
+                anchorId:
+                  turns.findLast(
+                    (turn) =>
+                      turn.role === "assistant" &&
+                      turn.id !== STREAMING_TURN_ID,
+                  )?.id ?? null,
+              }));
+            }}
           >
             <svg
               aria-hidden="true"
@@ -1316,149 +1501,6 @@ export default function WidgetFramePage() {
             </svg>
             {localized("leadTitle", lang)}
           </button>
-        </div>
-      )}
-      {status === "ready" && !blocked && lead.open && (
-        <div className="widget-sheet-layer">
-          <button
-            type="button"
-            className="widget-sheet-backdrop"
-            aria-label={localized("leadClose", lang)}
-            tabIndex={-1}
-            onClick={() =>
-              setLead((state) => ({ ...state, open: false, error: null }))
-            }
-          />
-          <section
-            className="widget-sheet"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="widget-lead-title"
-          >
-            <header className="widget-sheet-head">
-              <div>
-                <h2 id="widget-lead-title" dir="auto">
-                  {localized("leadTitle", lang)}
-                </h2>
-                <p dir="auto">{localized("leadIntro", lang)}</p>
-              </div>
-              <button
-                type="button"
-                className="widget-sheet-close"
-                aria-label={localized("leadClose", lang)}
-                onClick={() =>
-                  setLead((state) => ({ ...state, open: false, error: null }))
-                }
-              >
-                ✕
-              </button>
-            </header>
-            <form
-              className="widget-lead-form"
-              data-testid="widget-lead-form"
-              noValidate
-              onSubmit={(leadEvent) => {
-                leadEvent.preventDefault();
-                void submitLead();
-              }}
-            >
-              <label className="widget-field" dir="auto">
-                <input
-                  dir="auto"
-                  autoFocus
-                  placeholder=" "
-                  autoComplete="name"
-                  data-testid="widget-lead-name"
-                  maxLength={200}
-                  value={lead.name}
-                  onChange={(leadEvent) =>
-                    setLead((state) => ({
-                      ...state,
-                      name: leadEvent.target.value,
-                    }))
-                  }
-                />
-                <span>{localized("leadName", lang)}</span>
-              </label>
-              <label className="widget-field" dir="auto">
-                <input
-                  dir="auto"
-                  type="email"
-                  placeholder=" "
-                  autoComplete="email"
-                  aria-invalid={
-                    lead.email.trim() !== "" &&
-                    !EMAIL_SHAPE.test(lead.email.trim())
-                  }
-                  data-testid="widget-lead-email"
-                  maxLength={320}
-                  value={lead.email}
-                  onChange={(leadEvent) =>
-                    setLead((state) => ({
-                      ...state,
-                      email: leadEvent.target.value,
-                    }))
-                  }
-                />
-                <span>{localized("leadEmail", lang)}</span>
-              </label>
-              <label className="widget-field" dir="auto">
-                <input
-                  dir="auto"
-                  type="tel"
-                  placeholder=" "
-                  autoComplete="tel"
-                  data-testid="widget-lead-phone"
-                  maxLength={40}
-                  value={lead.phone}
-                  onChange={(leadEvent) =>
-                    setLead((state) => ({
-                      ...state,
-                      phone: leadEvent.target.value,
-                    }))
-                  }
-                />
-                <span>{localized("leadPhone", lang)}</span>
-              </label>
-              <label dir={dir} className="widget-lead-consent">
-                <input
-                  type="checkbox"
-                  data-testid="widget-lead-consent"
-                  checked={lead.consent}
-                  onChange={(leadEvent) =>
-                    setLead((state) => ({
-                      ...state,
-                      consent: leadEvent.target.checked,
-                    }))
-                  }
-                />
-                <span dir="auto">
-                  {lang === "ar" ? CONSENT_TEXT_AR : CONSENT_TEXT_EN}
-                </span>
-              </label>
-              {lead.error && (
-                <p
-                  role="alert"
-                  className="widget-note error"
-                  data-testid="widget-lead-error"
-                >
-                  {lead.error}
-                </p>
-              )}
-              <button
-                type="submit"
-                className="widget-lead-submit"
-                data-testid="widget-lead-submit"
-                disabled={lead.status === "saving"}
-              >
-                {lead.status === "saving" ? (
-                  <span className="widget-spinner" aria-hidden="true" />
-                ) : (
-                  localized("leadSubmit", lang)
-                )}
-              </button>
-            </form>
-          </section>
         </div>
       )}
       {status === "ready" && !blocked && (
@@ -1484,6 +1526,7 @@ export default function WidgetFramePage() {
             disabled={typing || !draft.trim()}
             data-testid="widget-send"
           >
+            {!typing && <Icon name="send" size={15} />}
             {typing ? "…" : localized("send", lang)}
           </button>
           {typing && (

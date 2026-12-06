@@ -119,6 +119,8 @@ test("inbox agent takes over an unanswered widget thread, replies, then returns 
   await expect(page.getByTestId("inbox-thread")).toContainText(
     "An agent is here to help you.",
   );
+  const noteTab = page.getByRole("tab", { name: /note/i });
+  if (await noteTab.count()) await noteTab.click();
   await page
     .getByRole("textbox", { name: "Internal note", exact: true })
     .fill("Follow up about product availability.");

@@ -70,7 +70,7 @@ export default function PageTitle() {
   const label = ROUTES.find(([pattern]) => pattern.test(pathname))?.[1];
   return (
     <title>
-      {label ? `${label} · Website Chatbot SaaS` : "Website Chatbot SaaS"}
+      {label ? `${label} · Business Mind` : "Business Mind"}
     </title>
   );
 }

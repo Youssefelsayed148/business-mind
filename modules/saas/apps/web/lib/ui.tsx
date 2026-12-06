@@ -47,6 +47,11 @@ export function Notice({
       className={`notice ${tone === "info" && /saved|copied|created|updated/i.test(message) ? "success-toast" : ""}`}
       data-tone={tone}
     >
+      <Icon
+        name={tone === "error" ? "alert" : "info"}
+        size={16}
+        className="notice-icon"
+      />
       <p role={tone === "error" ? "alert" : "status"}>{message}</p>
       {tone === "error" && scope === "page" && (
         <button
@@ -298,7 +303,15 @@ export function Card({
   );
 }
 
-export type StatusTone = "neutral" | "success" | "warning" | "danger" | "info";
+/*
+ * Colour means one thing everywhere (Osiris design system, shared with ManyOsirisChat):
+ *   success green  healthy / done          info blue     in motion / automated
+ *   warning amber  needs attention soon     danger red    broken / failed
+ *   human violet   a person is involved     neutral grey  finished or inert
+ *   draft          dashed outline: not started yet
+ */
+export type StatusTone =
+  "neutral" | "success" | "warning" | "danger" | "info" | "human" | "draft";
 const TONES: Record<string, StatusTone> = {
   active: "success",
   published: "success",
@@ -306,13 +319,15 @@ const TONES: Record<string, StatusTone> = {
   resolved: "success",
   ready: "success",
   failed: "danger",
-  archived: "danger",
   error: "danger",
   paused: "warning",
-  pending: "warning",
-  running: "warning",
-  waiting_human: "warning",
-  draft: "info",
+  pending: "info",
+  running: "info",
+  waiting_human: "human",
+  archived: "neutral",
+  draft: "draft",
+  open: "info",
+  closed: "neutral",
 };
 export function StatusBadge({
   value,
@@ -680,12 +695,18 @@ export function StatCard({
   delta,
   spark,
   hint,
+  icon,
+  iconTone,
   className,
   ...rest
 }: Omit<HTMLAttributes<HTMLDivElement>, "children"> & {
   label: ReactNode;
   value: ReactNode;
   delta?: StatDelta;
+  /** Small tinted icon in the top corner. */
+  icon?: IconName;
+  iconTone?:
+    "accent" | "warning" | "human" | "success" | "sky" | "teal" | "indigo";
   /** Slot for a small trend chart. */
   spark?: ReactNode;
   hint?: ReactNode;
@@ -700,7 +721,12 @@ export function StatCard({
         : "bad"
     : undefined;
   return (
-    <div className={cx("stat-card", className)} {...rest}>
+    <div className={cx("stat-card", icon && "has-icon", className)} {...rest}>
+      {icon && (
+        <i className="stat-icon" data-tone={iconTone ?? "accent"}>
+          <Icon name={icon} size={16} />
+        </i>
+      )}
       <span>{text}</span>
       <strong>{value}</strong>
       {delta && (

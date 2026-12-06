@@ -6,12 +6,12 @@ import { Suspense, useEffect, useState } from "react";
 
 import { cleanCode } from "@/lib/identity";
 import { PasswordField } from "@/lib/password-field";
-import { ThemeToggle } from "@/lib/theme";
 import * as api from "@/lib/api";
 import { useSession } from "@/lib/session";
-import { Icon } from "@/lib/icons";
 import { Button, Field, Notice } from "@/lib/ui";
 import "@/app/auth-screen.css";
+import { AsciiField } from "@/lib/ascii-field";
+import { BotMark } from "@/lib/bot-mark";
 
 function LoginForm() {
   const router = useRouter();
@@ -87,25 +87,34 @@ function LoginForm() {
   }
 
   return (
-    <main className="auth-split">
-      <aside className="auth-panel">
-        <span className="brand-mark" aria-hidden="true">
-          <Icon name="sparkle" size={22} />
-        </span>
-        <p className="auth-panel-name">Website Chatbot</p>
-        <p className="auth-panel-copy">
-          Answer visitors instantly, hand off to your team when it matters.
-        </p>
-      </aside>
-      <div className="auth-page">
-        <div className="auth-brand">
-          <ThemeToggle />
+    <main className="login-shell">
+      {/* Brand panel: a framed card with a notch cut from its bottom-right corner. */}
+      <section className="login-panel" aria-hidden="true">
+        <div className="login-panel-card">
+          <span className="panel-notch" />
+          <span className="panel-join panel-join-left" />
+          <span className="panel-join panel-join-top" />
+          <AsciiField className="panel-ascii" />
+          <div className="panel-scene">
+            <div className="panel-halo" />
+            <div className="panel-bot">
+              <div className="panel-float">
+                <BotMark size={132} tone="light" />
+              </div>
+            </div>
+          </div>
+          <h2 className="panel-title">
+            Every customer conversation, <span>one smart workspace.</span>
+          </h2>
         </div>
-        <h1>Sign in</h1>
-        <p className="page-purpose">
-          Welcome back. Continue helping your visitors.
-        </p>
-        <form onSubmit={onSubmit} noValidate>
+      </section>
+
+      <section className="login-form-side">
+        <form onSubmit={onSubmit} noValidate className="login-form">
+          <div className="login-heading">
+            <p className="login-eyebrow">Business Mind</p>
+            <h1>Sign in</h1>
+          </div>
           <Field label="Email" error={emailError}>
             {(control) => (
               <input
@@ -113,6 +122,7 @@ function LoginForm() {
                 type="email"
                 name="email"
                 autoComplete="email"
+                placeholder="you@company.com"
                 required
                 value={email}
                 onChange={(event) => setEmail(event.target.value)}
@@ -126,6 +136,7 @@ function LoginForm() {
                 type="password"
                 name="password"
                 autoComplete="current-password"
+                placeholder="••••••••"
                 required
                 value={password}
                 onChange={(event) => setPassword(event.target.value)}
@@ -157,21 +168,22 @@ function LoginForm() {
           <Button type="submit" disabled={submitting}>
             {submitting ? "Signing in…" : "Sign in"}
           </Button>
+          {identityV2 ? (
+            <p className="login-help">
+              <Link href="/forgot-password">Forgot your password?</Link>
+            </p>
+          ) : (
+            <p className="login-help">
+              Forgot your password? Contact your administrator.
+            </p>
+          )}
+          <p className="login-legal">
+            By signing in you agree to our{" "}
+            <Link href="/terms">Terms of use</Link> and{" "}
+            <Link href="/privacy">Privacy policy</Link>.
+          </p>
         </form>
-        {identityV2 ? (
-          <p className="auth-footer">
-            <Link href="/forgot-password">Forgot your password?</Link>
-          </p>
-        ) : (
-          <p className="auth-footer">
-            Forgot your password? Contact your administrator.
-          </p>
-        )}
-        <p className="auth-footer">
-          <Link href="/privacy">Privacy</Link> |{" "}
-          <Link href="/terms">Terms of use</Link>
-        </p>
-      </div>
+      </section>
     </main>
   );
 }

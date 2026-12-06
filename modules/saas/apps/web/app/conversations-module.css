@@ -20,3 +20,31 @@
   outline: 2px solid var(--focus);
   outline-offset: 2px;
 }
+/* Inbox / History sit on the title row (right), so no empty band under the title. */
+.app-shell .conv-module > .page-header {
+  align-items: center;
+  margin-block-end: var(--space-2);
+}
+/* History filters: one row (search wider, then status, channel, from, to). */
+.app-shell .history-toolbar {
+  display: grid;
+  grid-template-columns: minmax(12rem, 2fr) repeat(4, minmax(8.5rem, 1fr));
+  align-items: end;
+  gap: var(--space-3);
+}
+.app-shell .history-toolbar > * {
+  min-inline-size: 0;
+  margin: 0;
+}
+.app-shell .history-toolbar :is(input, select) {
+  inline-size: 100%;
+}
+@media (max-width: 64rem) {
+  .app-shell .history-toolbar {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+/* Saved conversations table: names and dates stay on one line. */
+.app-shell .conv-module table td:nth-child(-n + 2) {
+  white-space: nowrap;
+}

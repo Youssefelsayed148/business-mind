@@ -67,7 +67,6 @@ export default function BotsListPage() {
   return (
     <main>
       <PageHeader
-        eyebrow="Chatbots"
         title="Bots"
         purpose="Build, train and install the assistants that help your visitors."
         actions={

@@ -10,7 +10,7 @@ body {
   margin: 0;
   background: var(--bg);
   color: var(--text);
-  font-family: var(--font-dashboard, var(--font));
+  font-family: var(--font-latin), var(--font-dashboard, var(--font));
   font-size: var(--text-base);
   line-height: var(--leading-body);
 }
@@ -1169,7 +1169,6 @@ progress::-webkit-progress-value {
 }
 .inbox-row[data-selected="true"] {
   background: var(--accent-soft);
-  box-shadow: inset 3px 0 0 var(--accent);
 }
 .inbox-row-heading {
   display: flex;
@@ -1481,7 +1480,7 @@ progress::-webkit-progress-value {
 }
 .sample-tip {
   padding: 1.2rem;
-  border-inline-start: 3px solid var(--accent);
+  border: 1px solid var(--border);
   background: var(--surface);
   border-radius: var(--radius-sm);
 }
@@ -2174,6 +2173,7 @@ td dialog button {
 .status-pill[data-tone="info"] {
   color: var(--accent);
   border-color: var(--accent);
+}
 /* P6-05 staff channels and client channel surfaces */
 .platform-channels > section {
   margin-block: 2rem;
@@ -2221,4 +2221,2994 @@ td dialog button {
   display: grid;
   gap: 0.2rem;
   padding: 0.7rem 0;
+}
+
+/* ==========================================================================================
+ * Osiris design system layer (shared with ManyOsirisChat)
+ * Flat surfaces with hairline borders, no shadows, no letter-spacing, tight radii,
+ * 32px toolbar controls / 36px form inputs, one blue accent, inset content panel.
+ * Only visual rules: no layout behaviour, markup or logic depends on this block.
+ * ========================================================================================== */
+
+/* Typography: one typeface stack, no tracking. */
+h1:not(.widget-frame *) {
+  font-weight: 500;
+  letter-spacing: 0;
+  line-height: 1.15;
+}
+h2:not(.widget-frame *) {
+  font-size: 0.95rem;
+  font-weight: 600;
+  margin-block-end: 0.75rem;
+}
+h3:not(.widget-frame *) {
+  font-weight: 600;
+}
+.eyebrow,
+.nav-caption,
+.brand small {
+  letter-spacing: 0;
+}
+.eyebrow {
+  color: var(--muted);
+  font-size: 0.6875rem;
+  font-weight: 500;
+  text-transform: uppercase;
+}
+p:not(.widget-frame *) {
+  line-height: 1.6;
+}
+
+/* Controls */
+:focus-visible:not(.widget-frame *) {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+button:not(.widget-frame *) {
+  min-block-size: 32px;
+  padding: 0.35rem 0.8rem;
+  border-radius: var(--radius-sm);
+  font-weight: 500;
+  font-size: 0.8125rem;
+  line-height: 1.2;
+  transition:
+    background var(--ease),
+    border-color var(--ease),
+    color var(--ease);
+}
+.quiet-button {
+  background: var(--surface);
+  color: var(--text);
+  border-color: var(--border-strong);
+}
+.quiet-button:hover:not(:disabled) {
+  background: var(--surface-hover);
+}
+.danger-button {
+  background: var(--surface);
+  color: var(--danger);
+  border-color: var(--border-strong);
+}
+.danger-button:hover:not(:disabled) {
+  background: var(--danger-soft);
+}
+.link-button {
+  min-block-size: 32px;
+  padding: 0.35rem 0.8rem;
+  border-radius: var(--radius-sm);
+  font-weight: 500;
+  font-size: 0.8125rem;
+}
+.link-button[data-size="sm"] {
+  min-block-size: 28px;
+}
+.link-button[data-variant="primary"]:hover {
+  background: var(--button-hover);
+}
+.link-button[data-variant="secondary"] {
+  background: var(--surface);
+  border-color: var(--border-strong);
+}
+.link-button[data-variant="secondary"]:hover {
+  background: var(--surface-hover);
+}
+input:not(.widget-frame *),
+select:not(.widget-frame *),
+textarea:not(.widget-frame *) {
+  min-block-size: 36px;
+  padding: 0.45rem 0.75rem;
+  border-color: var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  font-size: 0.875rem;
+  transition:
+    border-color var(--ease),
+    box-shadow var(--ease);
+}
+input:focus:not(.widget-frame *),
+select:focus:not(.widget-frame *),
+textarea:focus:not(.widget-frame *) {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent);
+}
+label:not(.widget-frame *) {
+  font-size: 0.8125rem;
+  font-weight: 500;
+}
+kbd {
+  padding: 0.05rem 0.35rem;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--surface);
+  color: var(--muted);
+  font-size: 0.6875rem;
+}
+
+/* Surfaces: hairline borders, no shadows. */
+main > section,
+main > form,
+.ui-card,
+.stat-card {
+  border-radius: var(--radius);
+  box-shadow: none;
+}
+dialog {
+  border-radius: var(--radius);
+}
+.stat-card > strong {
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Tables: grey header row, hairline rows, centred cells. */
+th:not(.widget-frame *) {
+  background: var(--surface-raised);
+  color: var(--muted);
+  font-size: 0.6875rem;
+  font-weight: 500;
+  text-transform: uppercase;
+  white-space: nowrap;
+  padding: 0.6rem 0.9rem;
+}
+td:not(.widget-frame *) {
+  padding: 0.7rem 0.9rem;
+}
+tbody tr:hover {
+  background: var(--surface-raised);
+}
+
+/* Status: tinted pill + dot. Colour carries meaning (see StatusTone in lib/ui.tsx). */
+.status-badge,
+.status-pill {
+  min-block-size: 22px;
+  padding: 0 0.5rem;
+  border: 0;
+  border-radius: var(--radius-sm);
+  font-size: 0.75rem;
+  font-weight: 500;
+  text-transform: none;
+  white-space: nowrap;
+  background: var(--surface-hover);
+  color: var(--muted);
+}
+.status-badge::before {
+  content: "";
+  inline-size: 6px;
+  block-size: 6px;
+  border-radius: 999px;
+  background: currentColor;
+  opacity: 0.85;
+  flex-shrink: 0;
+}
+.status-badge[data-tone="success"],
+.status-pill[data-tone="success"] {
+  background: var(--success-soft);
+  color: var(--success);
+}
+.status-badge[data-tone="warning"],
+.status-pill[data-tone="warning"] {
+  background: var(--warning-soft);
+  color: var(--warning);
+}
+.status-badge[data-tone="danger"],
+.status-pill[data-tone="danger"] {
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+.status-badge[data-tone="info"],
+.status-pill[data-tone="info"] {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.status-badge[data-tone="human"],
+.status-pill[data-tone="human"] {
+  background: color-mix(in srgb, #8b5cf6 14%, var(--surface));
+  color: color-mix(in srgb, #7c3aed 80%, var(--text));
+}
+.status-badge[data-tone="draft"],
+.status-pill[data-tone="draft"] {
+  background: transparent;
+  color: var(--muted);
+  outline: 1px dashed var(--border-strong);
+  outline-offset: -1px;
+}
+
+/* Tabs: segmented control, same 32px height as toolbar buttons. */
+.ui-tabs {
+  display: inline-flex;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+}
+.ui-tabs [role="tab"] {
+  min-block-size: 26px;
+  padding: 0.2rem 0.7rem;
+  border-radius: 4px;
+  border: 1px solid transparent;
+  font-weight: 500;
+}
+.ui-tabs [role="tab"]:hover:not(:disabled) {
+  background: transparent;
+  color: var(--text);
+}
+.ui-tabs [role="tab"][aria-selected="true"] {
+  background: var(--surface);
+  color: var(--text);
+  border-color: var(--border);
+}
+
+/* Shell: frame + light sidebar + inset content panel (same layout as ManyOsirisChat). */
+.app-shell {
+  --sidebar-width: 224px;
+  background: var(--bg);
+}
+.app-shell[data-collapsed="true"] {
+  --sidebar-width: 64px;
+}
+.sidebar {
+  padding: 0.9rem 0.6rem 0.6rem;
+  border-inline-end: 0;
+  background: var(--bg);
+}
+.brand {
+  gap: 0.6rem;
+  padding: 0.15rem 0.5rem 1.1rem;
+  font-weight: 600;
+  font-size: 0.9rem;
+}
+.brand small {
+  font-size: 0.6875rem;
+}
+.brand-mark {
+  inline-size: 26px;
+  block-size: 26px;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: var(--accent);
+}
+.brand-mark svg {
+  inline-size: 24px;
+  block-size: 24px;
+}
+.nav-caption {
+  font-size: 0.6875rem;
+  font-weight: 500;
+  margin: 0.4rem 0.6rem 0.35rem;
+}
+.sidebar nav,
+.nav-drawer nav {
+  gap: 2px;
+}
+.sidebar nav a,
+.nav-drawer nav a {
+  gap: 0.6rem;
+  min-block-size: 32px;
+  padding: 0.35rem 0.6rem;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  font-size: 0.84rem;
+  color: var(--muted);
+}
+.sidebar nav a:hover,
+.nav-drawer nav a:hover {
+  background: color-mix(in srgb, var(--text) 5%, transparent);
+}
+.sidebar nav a[aria-current="page"],
+.nav-drawer nav a[aria-current="page"] {
+  background: var(--surface);
+  border-color: var(--border);
+  color: var(--text);
+  font-weight: 500;
+}
+.sidebar nav a[aria-current="page"] .nav-symbol,
+.nav-drawer nav a[aria-current="page"] .nav-symbol {
+  color: var(--accent);
+}
+.nav-symbol {
+  font-size: 1rem;
+  inline-size: 1.1rem;
+}
+.sidebar-bottom {
+  padding-block-start: 1rem;
+}
+.sidebar-bottom p {
+  font-size: 0.6875rem;
+}
+.collapse-button {
+  min-block-size: 28px;
+  padding: 0 0.45rem;
+  border-color: transparent;
+  background: transparent;
+  color: var(--muted);
+}
+.app-header {
+  gap: 0.6rem;
+  padding: 0.55rem 1.25rem;
+  min-block-size: 52px;
+  background: transparent;
+}
+.context-badge {
+  font-size: 0.8rem;
+}
+.search-trigger {
+  min-inline-size: 240px;
+  justify-content: space-between;
+  min-block-size: 32px;
+  background: var(--surface-raised);
+  border-color: var(--border);
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+.search-trigger .search-icon {
+  display: inline-block;
+}
+.account-nav select,
+.account-nav button {
+  min-block-size: 32px;
+}
+.workspace-content {
+  padding: 1.5rem 2rem 3rem;
+}
+.breadcrumbs {
+  font-size: 0.8rem;
+  margin-block-end: 1.25rem;
+}
+@media (min-width: 761px) {
+  /* The page sits on a white panel with a hairline edge, 4px inside the frame. */
+  .workspace-body {
+    min-block-size: calc(100dvh - 8px);
+    margin-block: 4px;
+    margin-inline-end: 4px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--surface);
+    overflow: hidden;
+  }
+}
+@media (max-width: 760px) {
+  .app-header {
+    position: sticky;
+    inset-block-start: 0;
+    z-index: 15;
+    background: color-mix(in srgb, var(--surface) 72%, transparent);
+    backdrop-filter: blur(16px) saturate(1.5);
+  }
+  .search-trigger {
+    min-inline-size: 0;
+  }
+}
+
+/* Website Chatbot mark: eyes blink, the antenna light pulses like an "online" dot,
+ * and the bubble gives a small hop when the brand is hovered. */
+.bot-mark.is-animated .bot-mark-eye {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: bot-mark-blink 4.2s ease-in-out infinite;
+}
+.bot-mark.is-animated .bot-mark-light {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: bot-mark-pulse 2.4s ease-in-out infinite;
+}
+.brand:hover .bot-mark.is-animated {
+  animation: bot-mark-hop 0.6s ease-out;
+}
+@keyframes bot-mark-blink {
+  0%,
+  42%,
+  48%,
+  100% {
+    transform: scaleY(1);
+  }
+  45% {
+    transform: scaleY(0.15);
+  }
+}
+@keyframes bot-mark-pulse {
+  0%,
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.45;
+    transform: scale(0.8);
+  }
+}
+@keyframes bot-mark-hop {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  40% {
+    transform: translateY(-2px) rotate(-4deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .bot-mark.is-animated,
+  .bot-mark.is-animated * {
+    animation: none !important;
+  }
+}
+
+/* --- Osiris layer, part 2: screen-level components ------------------------------------------
+ * Screen stylesheets load after globals.css, so these rules are scoped under .app-shell to win
+ * on specificity instead of editing every screen file. */
+
+/* LabelBadge (.badge): one shape for every label. States get a dot; classifications do not. */
+.app-shell .badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-block-size: 22px;
+  padding: 0 0.5rem;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 0.75rem;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.app-shell
+  .badge:is(
+    [data-value="active"],
+    [data-value="published"],
+    [data-value="succeeded"],
+    [data-value="resolved"],
+    [data-value="failed"],
+    [data-value="archived"],
+    [data-value="waiting_human"],
+    [data-value="paused"],
+    [data-value="pending"],
+    [data-value="running"],
+    [data-value="open"],
+    [data-value="closed"],
+    [data-value="draft"]
+  )::before {
+  content: "";
+  inline-size: 6px;
+  block-size: 6px;
+  border-radius: 999px;
+  background: currentColor;
+  opacity: 0.85;
+}
+.app-shell
+  .badge:is(
+    [data-value="active"],
+    [data-value="published"],
+    [data-value="succeeded"],
+    [data-value="resolved"]
+  ) {
+  background: var(--success-soft);
+  color: var(--success);
+}
+.app-shell .badge[data-value="failed"] {
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+.app-shell .badge:is([data-value="archived"], [data-value="closed"]) {
+  background: var(--surface-hover);
+  color: var(--muted);
+}
+.app-shell
+  .badge:is(
+    [data-value="pending"],
+    [data-value="running"],
+    [data-value="open"]
+  ) {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.app-shell .badge[data-value="paused"] {
+  background: var(--warning-soft);
+  color: var(--warning);
+}
+.app-shell .badge[data-value="waiting_human"] {
+  background: color-mix(in srgb, #8b5cf6 14%, var(--surface));
+  color: color-mix(in srgb, #7c3aed 80%, var(--text));
+}
+.app-shell .badge[data-value="draft"] {
+  background: transparent;
+  color: var(--muted);
+  outline: 1px dashed var(--border-strong);
+  outline-offset: -1px;
+}
+/* Contact stage colours live in the badge palette (part 15). */
+
+/* Segmented controls: knowledge sections and insights periods match .ui-tabs (32px). */
+.app-shell .section-jump,
+.app-shell .insights-period-group {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+  overflow: visible;
+}
+.app-shell .section-jump a,
+.app-shell .section-jump button,
+.app-shell .insights-period-btn {
+  min-block-size: 26px;
+  padding: 0.2rem 0.7rem;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  box-shadow: none;
+}
+.app-shell .section-jump a:hover,
+.app-shell .section-jump button:hover:not(:disabled),
+.app-shell .insights-period-btn:hover {
+  background: transparent;
+  color: var(--text);
+}
+.app-shell .section-jump button.is-active,
+.app-shell .section-jump a[aria-current="page"],
+.app-shell .insights-period-btn[aria-pressed="true"] {
+  background: var(--surface);
+  border-color: var(--border);
+  color: var(--text);
+  font-weight: 500;
+  box-shadow: none;
+}
+
+/* Fieldsets read as a quiet panel instead of the browser default groove. */
+.app-shell fieldset {
+  margin: 0;
+  padding: 0.75rem 1rem 1rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+.app-shell legend {
+  padding: 0 0.35rem;
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-weight: 500;
+}
+.app-shell fieldset label:has(input[type="radio"], input[type="checkbox"]) {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  margin-inline-end: 1rem;
+}
+
+/* --- Osiris layer, part 3: product shell, full-width content, tables ------------------------
+ * Shell: brand + sidebar toggle, workspace switcher, grouped navigation, user card at the bottom.
+ * Header: breadcrumbs and search only. Content fills the panel; tables match ManyOsirisChat. */
+
+/* Shared icon-only control (sidebar toggle, account, sign out, theme). */
+.app-shell .icon-button,
+.app-shell .user-card .theme-toggle,
+.nav-drawer .icon-button,
+.nav-drawer .user-card .theme-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: 30px;
+  min-inline-size: 30px;
+  block-size: 30px;
+  min-block-size: 30px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--muted);
+  text-decoration: none;
+}
+.app-shell .icon-button:hover:not(:disabled),
+.app-shell .user-card .theme-toggle:hover:not(:disabled),
+.nav-drawer .icon-button:hover:not(:disabled),
+.nav-drawer .user-card .theme-toggle:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--text) 6%, transparent);
+  color: var(--text);
+}
+.user-card .theme-toggle span {
+  display: none;
+}
+
+/* Sidebar */
+.app-shell .sidebar {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  padding: 0.7rem 0.6rem 0.6rem;
+}
+.sidebar-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem;
+  padding: 0.1rem 0.15rem 0.75rem 0.35rem;
+}
+.app-shell .brand,
+.nav-drawer .brand {
+  gap: 0.55rem;
+  padding: 0;
+  min-inline-size: 0;
+  font-weight: 600;
+  font-size: 0.9rem;
+}
+.brand-text {
+  display: grid;
+  min-inline-size: 0;
+  line-height: 1.2;
+}
+.brand-text small {
+  color: var(--muted);
+  font-weight: 400;
+  font-size: 0.6875rem;
+}
+.app-shell .brand-mark,
+.nav-drawer .brand-mark {
+  inline-size: 28px;
+  block-size: 28px;
+}
+
+/* Workspace switcher: the whole card is the native select (kept for keyboard and tests). */
+.workspace-switcher-wrapper {
+  position: relative;
+  box-sizing: border-box;
+}
+.workspace-switcher {
+  position: relative;
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr) 16px;
+  align-items: center;
+  gap: 0.55rem;
+  margin: 0;
+  padding: 0.45rem 0.5rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text);
+  font-weight: normal;
+  inline-size: 100%;
+  box-sizing: border-box;
+  min-block-size: 0;
+  text-align: start;
+  cursor: pointer;
+  transition:
+    border-color var(--ease),
+    background var(--ease);
+}
+.workspace-switcher:hover {
+  border-color: var(--border-strong);
+  background: var(--surface-hover);
+}
+.workspace-switcher.is-active,
+.workspace-switcher:focus-visible {
+  border-color: var(--accent);
+  background: var(--surface-hover);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent);
+  outline: none;
+}
+.workspace-avatar {
+  display: inline-grid;
+  place-items: center;
+  inline-size: 28px;
+  block-size: 28px;
+  border-radius: var(--radius-sm);
+  background: linear-gradient(135deg, #1f5eff, #4fb8ff);
+  color: #fff;
+  font-size: 0.8rem;
+  font-weight: 600;
+  flex-shrink: 0;
+}
+.workspace-switcher.is-platform .workspace-avatar {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.workspace-meta {
+  display: grid;
+  min-inline-size: 0;
+  line-height: 1.25;
+}
+.workspace-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.8125rem;
+  font-weight: 550;
+  color: var(--text);
+}
+.workspace-badge-row {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-block-start: 2px;
+  min-inline-size: 0;
+}
+.workspace-badge-row small {
+  color: var(--muted);
+  font-size: 0.6875rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.workspace-plan-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 6px;
+  border-radius: 4px;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  line-height: 1.3;
+  background: var(--accent-soft);
+  color: var(--accent);
+  border: 1px solid color-mix(in srgb, var(--accent) 30%, transparent);
+  flex-shrink: 0;
+}
+:root[data-theme="light"] .workspace-plan-pill {
+  background: #eff4ff;
+  color: #1e56e0;
+  border-color: #bfdbfe;
+}
+:root[data-theme="dark"] .workspace-plan-pill {
+  background: rgba(31, 94, 255, 0.16);
+  color: #8bb1ff;
+  border-color: rgba(106, 144, 255, 0.28);
+}
+.workspace-chevron {
+  color: var(--muted);
+  transition: transform var(--ease);
+}
+.workspace-chevron.is-rotated {
+  transform: rotate(180deg);
+}
+
+/* Linear / Slack style Workspace Popover */
+.workspace-popover {
+  position: absolute;
+  top: calc(100% + 4px);
+  inset-inline-start: 0;
+  inline-size: 268px;
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  box-shadow:
+    0 16px 36px -6px rgba(0, 0, 0, 0.5),
+    0 0 0 1px var(--border);
+  z-index: 1000;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  animation: popoverFadeIn 0.14s cubic-bezier(0.16, 1, 0.3, 1);
+}
+@keyframes popoverFadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+.app-shell[data-collapsed="true"] .workspace-popover,
+.workspace-popover.is-rail {
+  top: 0;
+  inset-inline-start: calc(100% + 8px);
+}
+.workspace-popover-header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 11px 12px;
+  background: var(--surface-raised);
+  border-block-end: 1px solid var(--border);
+}
+.popover-avatar {
+  display: inline-grid;
+  place-items: center;
+  inline-size: 30px;
+  block-size: 30px;
+  border-radius: var(--radius-sm);
+  background: linear-gradient(135deg, var(--button), var(--accent));
+  color: #fff;
+  font-weight: 700;
+  font-size: 13px;
+  flex-shrink: 0;
+}
+.popover-header-meta {
+  display: flex;
+  flex-direction: column;
+  min-inline-size: 0;
+  gap: 2px;
+}
+.popover-title {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.popover-tags {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.popover-role-tag {
+  font-size: 10.5px;
+  color: var(--muted);
+}
+.workspace-popover-search {
+  position: relative;
+  padding: 7px 10px;
+  border-block-end: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+}
+.workspace-popover-search .search-icon {
+  position: absolute;
+  inset-inline-start: 18px;
+  color: var(--muted);
+  pointer-events: none;
+}
+.workspace-popover-search input {
+  inline-size: 100%;
+  min-block-size: 28px;
+  block-size: 28px;
+  padding: 3px 26px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+  color: var(--text);
+  font-size: 12px;
+}
+.workspace-popover-search input:focus {
+  border-color: var(--focus);
+  outline: none;
+}
+.workspace-popover-search .search-clear {
+  position: absolute;
+  inset-inline-end: 16px;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font-size: 13px;
+  cursor: pointer;
+  padding: 0;
+  min-block-size: 0;
+}
+.workspace-popover-list {
+  padding: 5px 6px;
+  max-block-size: 200px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.popover-section-label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 3px 6px 4px;
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+.popover-count {
+  background: var(--surface-raised);
+  padding: 0 4px;
+  border-radius: 999px;
+  font-size: 9.5px;
+}
+.popover-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text);
+  cursor: pointer;
+  text-align: start;
+  min-block-size: 0;
+  inline-size: 100%;
+  transition: background var(--ease);
+}
+.popover-item:hover {
+  background: var(--surface-hover);
+}
+.popover-item.is-selected {
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 550;
+}
+.popover-item-avatar {
+  inline-size: 22px;
+  block-size: 22px;
+  border-radius: 4px;
+  background: var(--surface-raised);
+  border: 1px solid var(--border);
+  display: inline-grid;
+  place-items: center;
+  font-size: 10.5px;
+  font-weight: 600;
+  flex-shrink: 0;
+}
+.popover-item.is-selected .popover-item-avatar {
+  background: var(--accent);
+  color: #fff;
+  border-color: transparent;
+}
+.popover-item-info {
+  display: flex;
+  flex-direction: column;
+  min-inline-size: 0;
+  flex: 1 1 auto;
+  gap: 1px;
+}
+.popover-item-name {
+  font-size: 12px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.popover-item-sub {
+  font-size: 10px;
+  color: var(--muted);
+}
+.popover-check {
+  color: var(--accent);
+  display: inline-flex;
+  flex-shrink: 0;
+  margin-inline-start: auto;
+}
+.popover-empty {
+  margin: 6px;
+  padding: 8px;
+  text-align: center;
+  color: var(--muted);
+  font-size: 11.5px;
+}
+.workspace-popover-footer {
+  border-block-start: 1px solid var(--border);
+  padding: 5px 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  background: var(--surface-raised);
+}
+.popover-action {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 7px;
+  border-radius: var(--radius-sm);
+  color: var(--text);
+  font-size: 11.5px;
+  text-decoration: none;
+  transition:
+    background var(--ease),
+    color var(--ease);
+}
+.popover-action:hover {
+  background: var(--surface-hover);
+  color: var(--accent);
+}
+.popover-action svg {
+  color: var(--muted);
+  flex-shrink: 0;
+}
+.popover-action:hover svg {
+  color: var(--accent);
+}
+.sidebar-alert {
+  margin: -0.5rem 0.25rem 0.75rem;
+  color: var(--danger);
+  font-size: 0.75rem;
+}
+
+/* Grouped navigation */
+.app-shell .sidebar nav {
+  flex: 1;
+  min-block-size: 0;
+  overflow-y: auto;
+  display: block;
+}
+.nav-drawer nav {
+  display: block;
+}
+.nav-section {
+  display: grid;
+  gap: 2px;
+  margin-block-end: 1rem;
+}
+.app-shell .nav-caption,
+.nav-drawer .nav-caption {
+  margin: 0 0 0.25rem;
+  padding-inline: 0.6rem;
+  color: var(--muted);
+  font-size: 0.6875rem;
+  font-weight: 500;
+  text-transform: uppercase;
+}
+
+/* User card */
+.app-shell .sidebar-bottom,
+.nav-drawer .sidebar-bottom {
+  margin-block-start: auto;
+  padding-block-start: 0.5rem;
+}
+.user-card {
+  display: grid;
+  grid-template-columns: 30px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.45rem 0.4rem 0.45rem 0.5rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+.user-avatar {
+  display: inline-grid;
+  place-items: center;
+  inline-size: 30px;
+  block-size: 30px;
+  border-radius: 999px;
+  background: var(--button);
+  color: #fff;
+  font-size: 0.6875rem;
+  font-weight: 600;
+}
+.user-meta {
+  display: grid;
+  min-inline-size: 0;
+  line-height: 1.25;
+}
+.user-email {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.78rem;
+  font-weight: 500;
+}
+.user-meta small {
+  color: var(--muted);
+  font-size: 0.6875rem;
+  text-transform: capitalize;
+}
+.user-actions {
+  display: inline-flex;
+  gap: 0;
+}
+
+/* Collapsed rail */
+.app-shell[data-collapsed="true"] .sidebar-top {
+  flex-direction: column;
+  padding-inline: 0;
+}
+.app-shell[data-collapsed="true"] .workspace-switcher {
+  grid-template-columns: 28px;
+  justify-content: center;
+  padding: 0.35rem;
+}
+.app-shell[data-collapsed="true"]
+  :is(
+    .workspace-meta,
+    .workspace-chevron,
+    .nav-caption,
+    .user-meta,
+    .brand-text
+  ) {
+  display: none;
+}
+.app-shell[data-collapsed="true"] .sidebar nav a {
+  justify-content: center;
+}
+.app-shell[data-collapsed="true"] .user-card {
+  grid-template-columns: 1fr;
+  justify-items: center;
+  padding: 0.4rem 0.2rem;
+}
+.app-shell[data-collapsed="true"] .user-actions {
+  flex-direction: column;
+}
+
+/* Header: breadcrumbs left, search right. */
+.app-shell .app-header {
+  flex-wrap: nowrap;
+  gap: 0.75rem;
+  min-block-size: 48px;
+  padding: 0.45rem 0.9rem 0.45rem 1.25rem;
+  border-block-end: 1px solid var(--border);
+}
+.app-shell .breadcrumbs {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 0.35rem;
+  min-inline-size: 0;
+  margin: 0;
+  overflow: hidden;
+  font-size: 0.8125rem;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.app-shell .breadcrumbs a:hover {
+  color: var(--text);
+}
+.app-shell .breadcrumbs > span:last-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--text);
+  font-weight: 500;
+}
+.crumb-sep {
+  flex-shrink: 0;
+  color: var(--border-strong);
+}
+.app-shell .search-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-shrink: 0;
+  margin-inline-start: auto;
+  min-inline-size: 250px;
+  min-block-size: 32px;
+  padding: 0 0.45rem 0 0.65rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface-raised);
+  color: var(--muted);
+  font-size: 0.8125rem;
+  font-weight: 400;
+}
+.app-shell .search-trigger:hover:not(:disabled) {
+  background: var(--surface-raised);
+  border-color: var(--border-strong);
+  color: var(--text);
+}
+.search-label {
+  flex: 1;
+  text-align: start;
+}
+.app-shell .search-trigger kbd {
+  margin: 0;
+}
+@media (min-width: 761px) {
+  .app-shell .mobile-menu {
+    display: none;
+  }
+}
+@media (max-width: 760px) {
+  .app-shell .search-trigger {
+    min-inline-size: 0;
+  }
+  .app-shell .search-label,
+  .app-shell .search-trigger kbd {
+    display: none;
+  }
+  .app-shell .breadcrumbs > :not(:last-child) {
+    display: none;
+  }
+}
+
+/* Content fills the panel: no capped forms/cards leaving empty space on the right. */
+.app-shell {
+  --form-max: 100%;
+}
+.app-shell .workspace-content {
+  max-inline-size: 1440px;
+  padding: 1.5rem 2rem 3rem;
+}
+.app-shell
+  :is(
+    .readiness-card,
+    .settings-form,
+    .settings-page > .ui-section-nav,
+    .contacts-page > form,
+    .contact-profile > form,
+    .contact-profile > section > form,
+    .install-page,
+    .install-page > *,
+    .form-section > form,
+    .ops-reason
+  ) {
+  max-inline-size: none;
+}
+
+/* Tables: same look as ManyOsirisChat (rounded bordered card, grey header, hairline rows). */
+.app-shell table {
+  border-collapse: separate;
+  border-spacing: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  font-size: 0.84rem;
+}
+.app-shell :is(th, td) {
+  border-block-end: 1px solid var(--border);
+}
+.app-shell tbody tr:last-child > :is(th, td),
+.app-shell table > tr:last-child > td {
+  border-block-end: 0;
+}
+.app-shell thead tr:first-child > :first-child,
+.app-shell table > tr:first-child > :first-child {
+  border-start-start-radius: var(--radius);
+}
+.app-shell thead tr:first-child > :last-child,
+.app-shell table > tr:first-child > :last-child {
+  border-start-end-radius: var(--radius);
+}
+.app-shell tbody tr:last-child > :first-child {
+  border-end-start-radius: var(--radius);
+}
+.app-shell tbody tr:last-child > :last-child {
+  border-end-end-radius: var(--radius);
+}
+.app-shell td {
+  color: var(--text);
+}
+.app-shell tbody tr:hover > td {
+  background: var(--surface-raised);
+}
+.app-shell tbody tr:hover {
+  background: transparent;
+}
+
+/* --- Osiris layer, part 5: spacing rhythm and login frame fixes ---------------------------- */
+
+/* Page header: one 24px gap to the content, no stacked paragraph + header margins. */
+.app-shell .page-header {
+  align-items: flex-end;
+  margin-block-end: 1.5rem;
+}
+.app-shell .page-header p,
+.app-shell .page-header .page-purpose {
+  margin-block-end: 0;
+}
+/* Pages without a .page-header: the purpose line is the last header element. */
+.app-shell main > .page-purpose {
+  margin-block-end: 1.5rem;
+}
+.app-shell .page-header h1 {
+  margin-block-end: 0.35rem;
+}
+.app-shell .page-header .eyebrow {
+  margin-block-end: 0.35rem;
+}
+/* Sections inside pages: consistent 16px gaps instead of mixed 24-48px. */
+.app-shell main > section,
+.app-shell main > form {
+  margin-block: 0 1rem;
+}
+
+/* Logo keeps its intended size inside the brand slot. */
+.app-shell .brand-mark .bot-mark,
+.nav-drawer .brand-mark .bot-mark {
+  inline-size: 28px;
+  block-size: 28px;
+}
+.bot-mark {
+  flex-shrink: 0;
+}
+
+.user-meta small,
+.workspace-meta small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* --- Osiris layer, part 6: user card links to Account (no separate gear) ------------------ */
+.user-card {
+  grid-template-columns: minmax(0, 1fr) auto;
+  padding: 0.35rem 0.35rem 0.35rem 0.35rem;
+}
+.user-link {
+  display: grid;
+  grid-template-columns: 30px minmax(0, 1fr);
+  align-items: center;
+  gap: 0.55rem;
+  min-inline-size: 0;
+  padding: 0.15rem 0.3rem 0.15rem 0.15rem;
+  border-radius: var(--radius-sm);
+  color: var(--text);
+  text-decoration: none;
+  transition: background var(--ease);
+}
+.user-link:hover {
+  background: color-mix(in srgb, var(--text) 5%, transparent);
+}
+.user-link:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.app-shell[data-collapsed="true"] .user-link {
+  grid-template-columns: 30px;
+  padding: 0;
+}
+
+/* --- Osiris layer, part 7: login (brand panel left, form right, ManyOsirisChat form) -------- */
+main.login-shell {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  max-inline-size: none;
+  min-block-size: 100dvh;
+  margin: 0;
+  padding: 0;
+  background: var(--surface);
+}
+main.login-shell > section {
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+main.login-shell > .login-panel {
+  padding: 4px 0 4px 4px;
+}
+.login-panel-card {
+  --notch: 64px;
+  --join: 24px;
+  position: relative;
+  block-size: 100%;
+  min-block-size: 560px;
+  overflow: hidden;
+  border-radius: 28px 28px 0 28px;
+  background: radial-gradient(
+    130% 90% at 70% 105%,
+    #2f6bff 0%,
+    #1f5eff 22%,
+    #12379b 52%,
+    #0b1636 80%,
+    #080c18 100%
+  );
+}
+.login-panel-card::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(
+      circle at 1px 1px,
+      rgb(255 255 255 / 0.14) 1px,
+      transparent 0
+    )
+    0 0 / 22px 22px;
+  mask-image: radial-gradient(ellipse at 50% 42%, #000 20%, transparent 75%);
+}
+/* Notch cut from the bottom-right corner, joined to the card by two concave curves. */
+.panel-notch {
+  position: absolute;
+  inset-inline-end: -1px;
+  inset-block-end: -1px;
+  z-index: 2;
+  inline-size: calc(var(--notch) + 1px);
+  block-size: calc(var(--notch) + 1px);
+  border-start-start-radius: var(--join);
+  background: var(--surface);
+}
+.panel-join {
+  position: absolute;
+  z-index: 2;
+  inline-size: var(--join);
+  block-size: var(--join);
+  background: radial-gradient(
+    circle at 0% 0%,
+    transparent calc(var(--join) - 0.5px),
+    var(--surface) var(--join)
+  );
+}
+.panel-join-left {
+  inset-inline-end: var(--notch);
+  inset-block-end: 0;
+}
+.panel-join-top {
+  inset-inline-end: 0;
+  inset-block-end: var(--notch);
+}
+.panel-scene {
+  position: absolute;
+  inset: 0 0 150px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.panel-halo {
+  position: absolute;
+  inline-size: 380px;
+  block-size: 380px;
+  border-radius: 999px;
+  background: radial-gradient(circle, rgb(106 200 255 / 0.38), transparent 65%);
+  animation: panel-halo 6s ease-in-out infinite;
+}
+.panel-bot {
+  position: relative;
+}
+.panel-float {
+  animation: panel-float 6s ease-in-out infinite;
+}
+.panel-chat {
+  position: absolute;
+  margin: 0;
+  opacity: 0;
+  animation-duration: 8s;
+  animation-iteration-count: infinite;
+  animation-timing-function: cubic-bezier(0.2, 0, 0, 1);
+}
+.panel-visitor {
+  inset-inline-end: calc(100% + 16px);
+  inset-block-start: -18px;
+  padding: 0.6rem 0.9rem;
+  border: 1px solid rgb(255 255 255 / 0.2);
+  border-radius: 16px 16px 4px 16px;
+  background: rgb(255 255 255 / 0.12);
+  backdrop-filter: blur(8px);
+  color: #fff;
+  font-size: 0.875rem;
+  white-space: nowrap;
+  animation-name: panel-visitor;
+}
+.panel-typing {
+  inset-inline-start: calc(100% + 14px);
+  inset-block-start: 18px;
+  display: flex;
+  gap: 4px;
+  padding: 0.65rem 0.85rem;
+  border-radius: 999px;
+  background: #fff;
+  animation-name: panel-typing;
+}
+.panel-typing i {
+  inline-size: 6px;
+  block-size: 6px;
+  border-radius: 999px;
+  background: #1f5eff;
+  animation: panel-dot 1s ease-in-out infinite;
+}
+.panel-typing i:nth-child(2) {
+  animation-delay: 0.15s;
+}
+.panel-typing i:nth-child(3) {
+  animation-delay: 0.3s;
+}
+.panel-answer {
+  inset-inline-start: calc(100% + 14px);
+  inset-block-start: 12px;
+  display: grid;
+  gap: 0.3rem;
+  inline-size: 236px;
+  padding: 0.75rem 0.85rem;
+  border-radius: 16px 16px 16px 4px;
+  background: #fff;
+  color: #141414;
+  font-size: 0.875rem;
+  font-weight: 500;
+  line-height: 1.4;
+  animation-name: panel-answer;
+}
+.panel-answer-meta {
+  color: #6b6b6b;
+  font-size: 0.72rem;
+  font-weight: 400;
+}
+main.login-shell .panel-title {
+  position: absolute;
+  inset-inline: 2.5rem 6rem;
+  inset-block-end: 2.5rem;
+  z-index: 1;
+  max-inline-size: 30rem;
+  margin: 0;
+  color: #fff;
+  font-size: 2.125rem;
+  font-weight: 400;
+  line-height: 1.12;
+}
+main.login-shell .panel-title span {
+  background: linear-gradient(90deg, #fff, #cdebff 45%, #6ac8ff);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+@keyframes panel-float {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-12px);
+  }
+}
+@keyframes panel-halo {
+  0%,
+  100% {
+    transform: scale(1);
+    opacity: 0.6;
+  }
+  50% {
+    transform: scale(1.08);
+    opacity: 0.9;
+  }
+}
+@keyframes panel-visitor {
+  0%,
+  3% {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  8%,
+  88% {
+    opacity: 1;
+    transform: none;
+  }
+  95%,
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes panel-typing {
+  0%,
+  16% {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  20%,
+  38% {
+    opacity: 1;
+    transform: none;
+  }
+  42%,
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes panel-answer {
+  0%,
+  40% {
+    opacity: 0;
+    transform: translateY(10px) scale(0.96);
+  }
+  46%,
+  88% {
+    opacity: 1;
+    transform: none;
+  }
+  95%,
+  100% {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.98);
+  }
+}
+@keyframes panel-dot {
+  0%,
+  100% {
+    opacity: 0.45;
+    transform: translateY(0);
+  }
+  50% {
+    opacity: 1;
+    transform: translateY(-3px);
+  }
+}
+
+/* Form: same build as the ManyOsirisChat sign-in. */
+main.login-shell > .login-form-side {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 3rem 1.5rem;
+}
+.login-form {
+  display: grid;
+  gap: 1.25rem;
+  inline-size: 100%;
+  max-inline-size: 360px;
+}
+.login-heading {
+  margin-block-end: 0.75rem;
+}
+.login-eyebrow {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.8125rem;
+  font-weight: 500;
+}
+.login-heading h1 {
+  margin: 0.375rem 0 0;
+  font-size: 1.875rem;
+  font-weight: 500;
+  line-height: 1.2;
+}
+.login-form :is(input, select) {
+  min-block-size: 42px;
+}
+.login-form button[type="submit"] {
+  inline-size: 100%;
+  min-block-size: 44px;
+  margin-block-start: 0.25rem;
+  font-size: 0.875rem;
+}
+.login-form button[type="submit"]:hover:not(:disabled) {
+  background: var(--button-hover);
+}
+.login-help {
+  margin: -0.25rem 0 0;
+  color: var(--muted);
+  font-size: 0.8125rem;
+  text-align: center;
+}
+.login-legal {
+  margin: 0;
+  padding-block-start: 1.25rem;
+  border-block-start: 1px solid var(--border);
+  color: var(--muted);
+  font-size: 0.75rem;
+  line-height: 1.6;
+}
+.login-legal a {
+  color: var(--text);
+  text-decoration: underline;
+  text-decoration-color: var(--border-strong);
+  text-underline-offset: 2px;
+}
+.login-legal a:hover {
+  text-decoration-color: var(--text);
+}
+@media (max-width: 1100px) {
+  main.login-shell {
+    grid-template-columns: 1fr;
+  }
+  main.login-shell > .login-panel {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .panel-float,
+  .panel-halo,
+  .panel-chat,
+  .panel-typing i {
+    animation: none;
+  }
+  .panel-visitor,
+  .panel-answer {
+    opacity: 1;
+  }
+}
+
+/* --- Osiris layer, part 8: sidebar measured 1:1 against ManyOsirisChat ---------------------
+ * 224px / 60px rail, 56px header, 32px rows (8px radius), 16px icons, 13.5px labels,
+ * captions 11px uppercase, active row = white card with hairline border and blue icon. */
+.app-shell,
+.nav-drawer {
+  --sb-body: #3a3a3a;
+  --sb-subtle: #9a9a9a;
+}
+:root[data-theme="dark"] :is(.app-shell, .nav-drawer) {
+  --sb-body: #c9c9c9;
+  --sb-subtle: #707070;
+}
+.app-shell {
+  --sidebar-width: 224px;
+}
+.app-shell[data-collapsed="true"] {
+  --sidebar-width: 60px;
+}
+.app-shell .sidebar {
+  padding: 0;
+  background: var(--bg);
+}
+:is(.app-shell .sidebar, .nav-drawer) .sidebar-top {
+  flex-shrink: 0;
+  block-size: 56px;
+  padding: 0 10px 0 16px;
+}
+:is(.app-shell .sidebar, .nav-drawer) .brand {
+  gap: 10px;
+  color: var(--text);
+  font-size: 14.5px;
+  font-weight: 600;
+}
+:is(.app-shell .sidebar, .nav-drawer) .brand-text small {
+  display: none;
+}
+:is(.app-shell .sidebar, .nav-drawer) .brand-mark,
+:is(.app-shell .sidebar, .nav-drawer) .brand-mark .bot-mark {
+  inline-size: 22px;
+  block-size: 22px;
+}
+:is(.app-shell .sidebar, .nav-drawer) .sidebar-top .icon-button {
+  inline-size: 32px;
+  min-inline-size: 32px;
+  block-size: 32px;
+  min-block-size: 32px;
+  border-radius: 6px;
+  color: var(--muted);
+}
+:is(.app-shell .sidebar, .nav-drawer) .icon-button:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--text) 5%, transparent);
+  color: var(--text);
+}
+:is(.app-shell .sidebar, .nav-drawer) .sidebar-top .icon-button svg {
+  inline-size: 18px;
+  block-size: 18px;
+}
+
+/* Organization switcher (SaaS only): same card language as the user card. */
+:is(.app-shell .sidebar, .nav-drawer) .workspace-switcher-wrapper {
+  margin: 0 10px 8px;
+  inline-size: auto;
+  align-self: stretch;
+  box-sizing: border-box;
+}
+:is(.app-shell .sidebar, .nav-drawer) .workspace-switcher {
+  grid-template-columns: 28px minmax(0, 1fr) 14px;
+  gap: 8px;
+  margin: 0;
+  padding: 6px 8px;
+  border-color: var(--border);
+  border-radius: 8px;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03);
+  inline-size: 100%;
+  max-inline-size: 100%;
+  box-sizing: border-box;
+  overflow: hidden;
+}
+:is(.app-shell .sidebar, .nav-drawer) .workspace-avatar {
+  inline-size: 28px;
+  block-size: 28px;
+  font-size: 12px;
+  font-weight: 700;
+  border-radius: 6px;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.15);
+}
+:is(.app-shell .sidebar, .nav-drawer) .workspace-meta {
+  min-inline-size: 0;
+  overflow: hidden;
+}
+:is(.app-shell .sidebar, .nav-drawer) .workspace-name {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text);
+  line-height: 1.25;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+:is(.app-shell .sidebar, .nav-drawer) .workspace-name-title {
+  display: inline-block;
+  max-inline-size: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+:is(.app-shell .sidebar, .nav-drawer) .workspace-badge-row {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-block-start: 2px;
+  min-inline-size: 0;
+  overflow: hidden;
+}
+:is(.app-shell .sidebar, .nav-drawer) .workspace-role-text {
+  font-size: 11px;
+  color: var(--muted);
+  font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+:is(.app-shell .sidebar, .nav-drawer) .workspace-chevron {
+  inline-size: 14px;
+  block-size: 14px;
+  opacity: 0.65;
+}
+:is(.app-shell .sidebar, .nav-drawer)
+  .workspace-switcher:hover
+  .workspace-chevron {
+  opacity: 1;
+}
+:is(.app-shell .sidebar, .nav-drawer) .workspace-popover {
+  inset-inline-start: 0;
+  inline-size: max(100%, 260px);
+}
+
+/* Navigation */
+:is(.app-shell .sidebar, .nav-drawer) nav {
+  display: grid;
+  align-content: start;
+  gap: 20px;
+  padding: 8px 10px 16px;
+}
+:is(.app-shell .sidebar, .nav-drawer) .nav-section {
+  gap: 2px;
+  margin: 0;
+}
+:is(.app-shell .sidebar, .nav-drawer) .nav-caption {
+  margin: 0;
+  padding: 0 10px 4px;
+  color: var(--sb-subtle);
+  font-size: 11px;
+  line-height: 16px;
+  font-weight: 500;
+}
+:is(.app-shell .sidebar, .nav-drawer) nav a {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  block-size: 32px;
+  min-block-size: 32px;
+  padding: 0 10px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  color: var(--sb-body);
+  font-size: 13.5px;
+  font-weight: 400;
+  transition:
+    background-color 0.1s,
+    color 0.1s;
+}
+:is(.app-shell .sidebar, .nav-drawer) nav a:hover {
+  background: color-mix(in srgb, var(--text) 4%, transparent);
+  color: var(--text);
+}
+:is(.app-shell .sidebar, .nav-drawer) nav a[aria-current="page"] {
+  border-color: var(--border);
+  background: var(--surface);
+  color: var(--text);
+  font-weight: 500;
+}
+:is(.app-shell .sidebar, .nav-drawer) .nav-symbol {
+  display: inline-flex;
+  flex-shrink: 0;
+  inline-size: 16px;
+  font-size: 0;
+  color: var(--sb-subtle);
+}
+:is(.app-shell .sidebar, .nav-drawer) .nav-symbol svg {
+  inline-size: 16px;
+  block-size: 16px;
+}
+:is(.app-shell .sidebar, .nav-drawer) nav a:hover .nav-symbol {
+  color: var(--text);
+}
+:is(.app-shell .sidebar, .nav-drawer) nav a[aria-current="page"] .nav-symbol {
+  color: var(--accent);
+}
+:is(.app-shell .sidebar, .nav-drawer) nav a > span:last-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* User card */
+:is(.app-shell .sidebar, .nav-drawer) .sidebar-bottom {
+  margin-block-start: auto;
+  padding: 10px;
+}
+:is(.app-shell .sidebar, .nav-drawer) .user-card {
+  gap: 10px;
+  padding: 8px 10px;
+  border-color: var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+}
+:is(.app-shell .sidebar, .nav-drawer) .user-link {
+  grid-template-columns: 28px minmax(0, 1fr);
+  gap: 10px;
+  padding: 0;
+}
+:is(.app-shell .sidebar, .nav-drawer) .user-link:hover {
+  background: transparent;
+}
+:is(.app-shell .sidebar, .nav-drawer) .user-link:hover .user-email {
+  text-decoration: underline;
+  text-decoration-color: var(--border-strong);
+  text-underline-offset: 2px;
+}
+:is(.app-shell .sidebar, .nav-drawer) .user-avatar {
+  inline-size: 28px;
+  block-size: 28px;
+  background: var(--button);
+  font-size: 10.5px;
+}
+:is(.app-shell .sidebar, .nav-drawer) .user-email {
+  font-size: 12.5px;
+  font-weight: 500;
+}
+:is(.app-shell .sidebar, .nav-drawer) .user-meta small {
+  color: var(--muted);
+  font-size: 11px;
+}
+:is(.app-shell .sidebar, .nav-drawer) .user-actions {
+  margin-inline-end: -4px;
+}
+:is(.app-shell .sidebar, .nav-drawer)
+  .user-actions
+  :is(.icon-button, .theme-toggle) {
+  inline-size: 28px;
+  min-inline-size: 28px;
+  block-size: 28px;
+  min-block-size: 28px;
+  border-radius: 6px;
+}
+:is(.app-shell .sidebar, .nav-drawer) .user-actions svg {
+  inline-size: 16px;
+  block-size: 16px;
+}
+
+/* Rail: the logo doubles as the "open sidebar" button; icons centred in 36px squares. */
+.app-shell .collapse-button {
+  position: relative;
+}
+.app-shell .collapse-button :is(.rail-logo, .rail-open) {
+  transition: opacity 0.15s;
+}
+.app-shell .collapse-button .rail-logo {
+  display: inline-flex;
+}
+.app-shell .collapse-button .rail-open {
+  position: absolute;
+  opacity: 0;
+  color: var(--text);
+}
+.app-shell .collapse-button:hover .rail-logo {
+  opacity: 0;
+}
+.app-shell .collapse-button:hover .rail-open {
+  opacity: 1;
+}
+.app-shell[data-collapsed="true"] .sidebar .sidebar-top {
+  flex-direction: row;
+  justify-content: center;
+  padding: 0;
+}
+.app-shell[data-collapsed="true"] .sidebar .brand {
+  display: none;
+}
+.app-shell[data-collapsed="true"] .sidebar .sidebar-top .collapse-button {
+  inline-size: 36px;
+  min-inline-size: 36px;
+  block-size: 36px;
+  min-block-size: 36px;
+}
+.app-shell[data-collapsed="true"] .sidebar .collapse-button .bot-mark {
+  inline-size: 22px;
+  block-size: 22px;
+}
+.app-shell[data-collapsed="true"] .sidebar .workspace-switcher-wrapper {
+  margin: 0 10px 8px;
+  inline-size: auto;
+  align-self: stretch;
+}
+.app-shell[data-collapsed="true"] .sidebar .workspace-switcher {
+  grid-template-columns: 28px;
+  justify-content: center;
+  margin: 0;
+  padding: 5px 0;
+}
+.app-shell[data-collapsed="true"] .sidebar nav {
+  gap: 12px;
+  padding-inline: 12px;
+}
+.app-shell[data-collapsed="true"] .sidebar .nav-section + .nav-section {
+  padding-block-start: 12px;
+  border-block-start: 1px solid
+    color-mix(in srgb, var(--border-strong) 70%, transparent);
+}
+.app-shell[data-collapsed="true"] .sidebar nav a {
+  justify-content: center;
+  inline-size: 36px;
+  padding: 0;
+}
+.app-shell[data-collapsed="true"] .sidebar .sidebar-bottom {
+  padding: 0 0 12px;
+}
+.app-shell[data-collapsed="true"] .sidebar .user-card {
+  grid-template-columns: 1fr;
+  justify-items: center;
+  gap: 4px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+.app-shell[data-collapsed="true"] .sidebar .user-link {
+  grid-template-columns: 28px;
+}
+.app-shell[data-collapsed="true"] .sidebar .user-actions {
+  flex-direction: column;
+  align-items: center;
+  margin: 0;
+}
+
+/* --- Osiris layer, part 9: login panel texture and form details -------------------------- */
+.login-panel-card::before {
+  content: none;
+}
+.ascii-field {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  user-select: none;
+}
+.ascii-field pre {
+  margin: 0;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 10px;
+  line-height: 10px;
+  white-space: pre;
+}
+.panel-ascii {
+  color: rgb(255 255 255 / 0.1);
+  mask-image: radial-gradient(ellipse at 50% 40%, #000 25%, transparent 85%);
+}
+main.login-shell .login-eyebrow {
+  color: #9a9a9a;
+}
+:root[data-theme="dark"] main.login-shell .login-eyebrow {
+  color: #707070;
+}
+main.login-shell .login-help {
+  text-align: start;
+}
+:is(.app-shell .sidebar, .nav-drawer) .sidebar-top {
+  align-items: center;
+}
+:is(.app-shell .sidebar, .nav-drawer) .sidebar-top .brand {
+  padding: 0;
+}
+main.login-shell .ascii-field pre {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: inherit;
+  font-size: 10px;
+  line-height: 10px;
+  overflow: visible;
+}
+:is(.app-shell .sidebar, .nav-drawer) .sidebar-top .collapse-button {
+  align-self: center;
+  margin: 0;
+}
+
+/* --- Osiris layer, part 10: bot mark motion ------------------------------------------------
+ * Every 5s the O's top-right square pops up, flips and lands back in its slot; the square eyes
+ * glance up at it, then blink. Same loop on every size; off for prefers-reduced-motion. */
+.bot-mark.is-animated .bot-mark-light {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: bot-mark-square 5s cubic-bezier(0.3, 0, 0.2, 1) infinite;
+}
+.bot-mark.is-animated .bot-mark-eye {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: bot-mark-glance 5s ease-in-out infinite;
+}
+@keyframes bot-mark-square {
+  0%,
+  56% {
+    transform: none;
+  }
+  64% {
+    transform: translate(5px, -11px) rotate(-90deg);
+  }
+  72% {
+    transform: none;
+  }
+  76% {
+    transform: translateY(-2.5px);
+  }
+  80%,
+  100% {
+    transform: none;
+  }
+}
+@keyframes bot-mark-glance {
+  0%,
+  56% {
+    transform: none;
+  }
+  62%,
+  78% {
+    transform: translate(2.2px, -2.2px);
+  }
+  84% {
+    transform: none;
+  }
+  88% {
+    transform: scaleY(0.12);
+  }
+  92%,
+  100% {
+    transform: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .bot-mark.is-animated .bot-mark-light,
+  .bot-mark.is-animated .bot-mark-eye {
+    animation: none;
+  }
+}
+
+/* Page header: 24px to the content on every screen (staff pages zeroed it), actions centred. */
+.app-shell main > .page-header {
+  align-items: center;
+  margin-block-end: 1.5rem;
+}
+/* Filter bars: the submit button matches the 36px inputs beside it. */
+.app-shell .filter-bar button[type="submit"] {
+  min-block-size: var(--control-height);
+}
+
+/* --- Osiris layer, part 11: one 24px step between a page header and its content -------------
+ * The header owns the gap; whatever follows starts flush. Screens laid out as grid/flex with
+ * their own gap drop the header margin so the two never stack. */
+.app-shell main > .page-header + * {
+  margin-block-start: 0;
+}
+.app-shell :is(.overview-screen, .account-page) > .page-header {
+  margin-block-end: 0;
+}
+.app-shell .conv-module > .page-header {
+  margin-block-end: 0.75rem;
+}
+
+/* --- Osiris layer, part 12: KPI icon tiles (Overview, Insights) --- */
+.stat-icon {
+  display: inline-grid;
+  place-items: center;
+  inline-size: 30px;
+  block-size: 30px;
+  margin-block-end: 0.5rem;
+  border-radius: 8px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-style: normal;
+}
+.stat-icon[data-tone="warning"] {
+  background: var(--warning-soft);
+  color: var(--warning);
+}
+.stat-icon[data-tone="human"] {
+  background: color-mix(in srgb, #7c3aed 12%, transparent);
+  color: #8b5cf6;
+}
+.stat-icon[data-tone="success"] {
+  background: var(--success-soft);
+  color: var(--success);
+}
+
+.stat-icon[data-tone="sky"] {
+  background: color-mix(in srgb, #0ea5e9 12%, transparent);
+  color: #0284c7;
+}
+.stat-icon[data-tone="teal"] {
+  background: color-mix(in srgb, #14b8a6 12%, transparent);
+  color: #0d9488;
+}
+.stat-icon[data-tone="indigo"] {
+  background: color-mix(in srgb, #6366f1 12%, transparent);
+  color: #4f46e5;
+}
+:root[data-theme="dark"] .stat-icon[data-tone="sky"] {
+  color: #38bdf8;
+}
+:root[data-theme="dark"] .stat-icon[data-tone="teal"] {
+  color: #2dd4bf;
+}
+:root[data-theme="dark"] .stat-icon[data-tone="indigo"] {
+  color: #818cf8;
+}
+
+/* --- Osiris layer, part 13: pixel rhythm -------------------------------------------------
+ * Every single-line control is exactly 36px; a button that sits beside fields matches it.
+ * Stacked cards in a page are 16px apart (grid/flex screens keep their own gap). */
+.app-shell
+  :is(
+    input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"]),
+    select
+  ):not(.widget-frame *) {
+  box-sizing: border-box;
+  block-size: var(--control-height);
+}
+.app-shell :is(form > button, .filter-bar button, .form-row > button) {
+  min-block-size: var(--control-height);
+}
+.app-shell
+  main:not(.overview-screen, .account-page, .conv-module, .insights-page)
+  > :not(.page-header)
+  + :is(section, form, .ui-card, .form-section, .table-scroll) {
+  margin-block-start: var(--space-4);
+}
+
+/* Contacts: the create button lines up with the inputs, not the hints under them. */
+.app-shell .contacts-form > button {
+  align-self: start;
+  margin-block-start: calc(20px + var(--space-2));
+}
+.app-shell .contacts-page .field:has([data-testid="contacts-channel-filter"]) {
+  max-inline-size: 16rem;
+}
+/* KPI tiles in one row share a baseline: values sit at the bottom even when a label wraps. */
+.app-shell .stat-card {
+  display: flex;
+  flex-direction: column;
+}
+.app-shell .stat-card > strong {
+  margin-block-start: auto;
+}
+.app-shell .overview-page .overview-grid {
+  align-items: stretch;
+}
+/* Segmented tabs hug their content on every screen. */
+.app-shell .ui-tabs {
+  display: inline-flex;
+  align-self: flex-start;
+  inline-size: fit-content;
+  max-inline-size: 100%;
+}
+/* Inbox filter chips: a tidy 2x2 grid of equal chips instead of a ragged wrap. */
+.app-shell .inbox-filter-chips {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+.app-shell .inbox-filter-chips .inbox-chip {
+  justify-content: space-between;
+  min-block-size: 30px;
+  padding-inline: 0.65rem;
+  font-size: 0.8125rem;
+}
+
+/* --- Osiris layer, part 14: compact notices and 16px checkboxes --------------------------- */
+.app-shell .notice,
+.login-shell .notice {
+  gap: 0.6rem;
+  margin-block: 0;
+  padding: 0.5rem 0.5rem 0.5rem 0.75rem;
+  border-color: color-mix(in srgb, currentColor 22%, transparent);
+  font-size: 0.8125rem;
+  line-height: 1.4;
+}
+.app-shell .notice p,
+.login-shell .notice p {
+  flex: 1;
+}
+.notice-icon {
+  flex-shrink: 0;
+}
+.app-shell .notice button {
+  min-block-size: 28px;
+  padding: 0 0.6rem;
+  border-color: color-mix(in srgb, currentColor 25%, transparent);
+  background: var(--surface);
+  font-size: 0.75rem;
+}
+.app-shell
+  :is(input[type="checkbox"], input[type="radio"]):not(.widget-frame *) {
+  inline-size: 16px;
+  block-size: 16px;
+  min-block-size: 16px;
+  margin: 0;
+  accent-color: var(--button);
+  cursor: pointer;
+}
+.app-shell label:has(> input[type="checkbox"]),
+.app-shell label:has(> input[type="radio"]) {
+  gap: 0.5rem;
+  align-items: center;
+  font-size: 0.8125rem;
+}
+
+/* --- Osiris layer, part 15: badge palette ---------------------------------------------------
+ * One readable palette for every badge (StatusBadge, status pills, LabelBadge, stages).
+ * Light: 100-tint background, 800 text, 200 hairline (text contrast >= 7:1).
+ * Dark: translucent hue on graphite, 300 text. Meaning: success = done/healthy,
+ * warning = paused/attention, danger = failed, info = open/in progress, human = needs a
+ * person, neutral = archived/closed, draft = dashed outline. */
+:root {
+  --b-success-bg: rgb(34 197 94 / 0.16);
+  --b-success-fg: #86efac;
+  --b-success-bd: rgb(34 197 94 / 0.3);
+  --b-warning-bg: rgb(245 158 11 / 0.16);
+  --b-warning-fg: #fcd34d;
+  --b-warning-bd: rgb(245 158 11 / 0.3);
+  --b-danger-bg: rgb(239 68 68 / 0.18);
+  --b-danger-fg: #fca5a5;
+  --b-danger-bd: rgb(239 68 68 / 0.32);
+  --b-info-bg: rgb(59 130 246 / 0.18);
+  --b-info-fg: #93c5fd;
+  --b-info-bd: rgb(59 130 246 / 0.32);
+  --b-human-bg: rgb(139 92 246 / 0.2);
+  --b-human-fg: #c4b5fd;
+  --b-human-bd: rgb(139 92 246 / 0.34);
+  --b-neutral-bg: rgb(148 163 184 / 0.14);
+  --b-neutral-fg: #cbd5e1;
+  --b-neutral-bd: rgb(148 163 184 / 0.26);
+  --b-sky-bg: rgb(14 165 233 / 0.18);
+  --b-sky-fg: #7dd3fc;
+  --b-sky-bd: rgb(14 165 233 / 0.32);
+  --b-indigo-bg: rgb(99 102 241 / 0.2);
+  --b-indigo-fg: #a5b4fc;
+  --b-indigo-bd: rgb(99 102 241 / 0.34);
+  --b-teal-bg: rgb(20 184 166 / 0.18);
+  --b-teal-fg: #5eead4;
+  --b-teal-bd: rgb(20 184 166 / 0.32);
+}
+:root[data-theme="light"] {
+  --b-success-bg: #dcfce7;
+  --b-success-fg: #166534;
+  --b-success-bd: #bbf7d0;
+  --b-warning-bg: #fef3c7;
+  --b-warning-fg: #92400e;
+  --b-warning-bd: #fde68a;
+  --b-danger-bg: #fee2e2;
+  --b-danger-fg: #991b1b;
+  --b-danger-bd: #fecaca;
+  --b-info-bg: #dbeafe;
+  --b-info-fg: #1e40af;
+  --b-info-bd: #bfdbfe;
+  --b-human-bg: #ede9fe;
+  --b-human-fg: #5b21b6;
+  --b-human-bd: #ddd6fe;
+  --b-neutral-bg: #f1f5f9;
+  --b-neutral-fg: #475569;
+  --b-neutral-bd: #e2e8f0;
+  --b-sky-bg: #e0f2fe;
+  --b-sky-fg: #075985;
+  --b-sky-bd: #bae6fd;
+  --b-indigo-bg: #e0e7ff;
+  --b-indigo-fg: #3730a3;
+  --b-indigo-bd: #c7d2fe;
+  --b-teal-bg: #ccfbf1;
+  --b-teal-fg: #115e59;
+  --b-teal-bd: #99f6e4;
+}
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) {
+    --b-success-bg: #dcfce7;
+    --b-success-fg: #166534;
+    --b-success-bd: #bbf7d0;
+    --b-warning-bg: #fef3c7;
+    --b-warning-fg: #92400e;
+    --b-warning-bd: #fde68a;
+    --b-danger-bg: #fee2e2;
+    --b-danger-fg: #991b1b;
+    --b-danger-bd: #fecaca;
+    --b-info-bg: #dbeafe;
+    --b-info-fg: #1e40af;
+    --b-info-bd: #bfdbfe;
+    --b-human-bg: #ede9fe;
+    --b-human-fg: #5b21b6;
+    --b-human-bd: #ddd6fe;
+    --b-neutral-bg: #f1f5f9;
+    --b-neutral-fg: #475569;
+    --b-neutral-bd: #e2e8f0;
+    --b-sky-bg: #e0f2fe;
+    --b-sky-fg: #075985;
+    --b-sky-bd: #bae6fd;
+    --b-indigo-bg: #e0e7ff;
+    --b-indigo-fg: #3730a3;
+    --b-indigo-bd: #c7d2fe;
+    --b-teal-bg: #ccfbf1;
+    --b-teal-fg: #115e59;
+    --b-teal-bd: #99f6e4;
+  }
+}
+
+/* Shared shape: 22px, 12px medium text, hairline in the same hue. */
+.app-shell :is(.status-badge, .status-pill, .badge, .channel-badge) {
+  --tone-bg: var(--b-neutral-bg);
+  --tone-fg: var(--b-neutral-fg);
+  --tone-bd: var(--b-neutral-bd);
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-block-size: 22px;
+  padding: 0 0.5rem;
+  border: 0;
+  border-radius: 6px;
+  background: var(--tone-bg);
+  box-shadow: inset 0 0 0 1px var(--tone-bd);
+  color: var(--tone-fg);
+  font-size: 0.75rem;
+  font-weight: 500;
+  line-height: 1;
+  text-transform: none;
+  white-space: nowrap;
+}
+.app-shell .status-badge::before,
+.app-shell
+  .badge:is(
+    [data-value="active"],
+    [data-value="published"],
+    [data-value="succeeded"],
+    [data-value="resolved"],
+    [data-value="failed"],
+    [data-value="archived"],
+    [data-value="waiting_human"],
+    [data-value="paused"],
+    [data-value="pending"],
+    [data-value="running"],
+    [data-value="open"],
+    [data-value="closed"]
+  )::before {
+  content: "";
+  inline-size: 6px;
+  block-size: 6px;
+  flex-shrink: 0;
+  border-radius: 999px;
+  background: currentColor;
+  opacity: 1;
+}
+
+/* Status tones */
+.app-shell :is(.status-badge, .status-pill)[data-tone="success"],
+.app-shell
+  .badge:is(
+    [data-value="active"],
+    [data-value="published"],
+    [data-value="succeeded"],
+    [data-value="resolved"],
+    [data-value="healthy"]
+  ) {
+  --tone-bg: var(--b-success-bg);
+  --tone-fg: var(--b-success-fg);
+  --tone-bd: var(--b-success-bd);
+}
+.app-shell :is(.status-badge, .status-pill)[data-tone="warning"],
+.app-shell .badge[data-value="paused"] {
+  --tone-bg: var(--b-warning-bg);
+  --tone-fg: var(--b-warning-fg);
+  --tone-bd: var(--b-warning-bd);
+}
+.app-shell :is(.status-badge, .status-pill)[data-tone="danger"],
+.app-shell .badge[data-value="failed"] {
+  --tone-bg: var(--b-danger-bg);
+  --tone-fg: var(--b-danger-fg);
+  --tone-bd: var(--b-danger-bd);
+}
+.app-shell :is(.status-badge, .status-pill)[data-tone="info"],
+.app-shell
+  .badge:is(
+    [data-value="pending"],
+    [data-value="running"],
+    [data-value="open"]
+  ) {
+  --tone-bg: var(--b-info-bg);
+  --tone-fg: var(--b-info-fg);
+  --tone-bd: var(--b-info-bd);
+}
+.app-shell :is(.status-badge, .status-pill)[data-tone="human"],
+.app-shell .badge[data-value="waiting_human"] {
+  --tone-bg: var(--b-human-bg);
+  --tone-fg: var(--b-human-fg);
+  --tone-bd: var(--b-human-bd);
+}
+.app-shell :is(.status-badge, .status-pill)[data-tone="neutral"],
+.app-shell
+  .badge:is(
+    [data-value="archived"],
+    [data-value="closed"],
+    [data-value="lost"],
+    [data-value="churned"]
+  ) {
+  --tone-bg: var(--b-neutral-bg);
+  --tone-fg: var(--b-neutral-fg);
+  --tone-bd: var(--b-neutral-bd);
+}
+.app-shell :is(.status-badge, .status-pill)[data-tone="draft"],
+.app-shell .badge[data-value="draft"] {
+  --tone-bg: transparent;
+  --tone-fg: var(--b-neutral-fg);
+  --tone-bd: transparent;
+  outline: 1px dashed var(--border-strong);
+  outline-offset: -1px;
+}
+
+/* Contact stages: one hue per step of the funnel, no dot. */
+.app-shell .badge[data-value="lead"] {
+  --tone-bg: var(--b-sky-bg);
+  --tone-fg: var(--b-sky-fg);
+  --tone-bd: var(--b-sky-bd);
+}
+.app-shell .badge[data-value="qualified"] {
+  --tone-bg: var(--b-indigo-bg);
+  --tone-fg: var(--b-indigo-fg);
+  --tone-bd: var(--b-indigo-bd);
+}
+.app-shell .badge[data-value="customer"] {
+  --tone-bg: var(--b-teal-bg);
+  --tone-fg: var(--b-teal-fg);
+  --tone-bd: var(--b-teal-bd);
+}
+
+/* Channel names (WhatsApp, Website...) identify, they do not signal: quiet outline. */
+.app-shell .channel-badge {
+  --tone-bg: var(--surface);
+  --tone-fg: var(--text);
+  --tone-bd: var(--border-strong);
+}
+
+/* --- Osiris layer, part 16: one control scale ----------------------------------------------
+ * Default 36px for every input, select, button, link button and segmented tab bar.
+ * Small (data-size="sm", row actions) 30px. Inside a 36px tab bar each tab is 30px. */
+.app-shell
+  button:not(
+    .icon-button,
+    .theme-toggle,
+    .collapse-button,
+    .inbox-chip,
+    .search-trigger,
+    .workspace-switcher,
+    .mobile-menu,
+    [role="tab"],
+    :is(
+        .ui-tabs,
+        .section-jump,
+        .insights-period-group,
+        .recent-actions,
+        .notice
+      )
+      *
+  ):not(.widget-frame *),
+.app-shell .link-button:not([data-size="sm"], [data-variant="icon"]) {
+  min-block-size: var(--control-height);
+  padding-block: 0;
+}
+.app-shell .link-button[data-size="sm"],
+.app-shell button[data-size="sm"] {
+  min-block-size: 30px;
+}
+.app-shell :is(.ui-tabs, .section-jump, .insights-period-group) {
+  box-sizing: border-box;
+  align-items: stretch;
+  min-block-size: var(--control-height);
+  padding: 2px;
+}
+.app-shell :is(.ui-tabs, .section-jump, .insights-period-group) > * {
+  min-block-size: 30px;
+}
+
+/* Overview recent rows: fixed columns so status, time and actions line up row to row. */
+.overview-screen .recent-main-row {
+  grid-template-columns: 36px minmax(0, 1fr) 112px 236px;
+}
+.overview-screen .recent-meta {
+  justify-items: end;
+  gap: 6px;
+}
+.overview-screen .recent-actions {
+  display: grid;
+  grid-template-columns: 104px 90px 30px;
+  justify-content: end;
+  gap: 6px;
+  margin: 0;
+}
+.overview-screen .recent-actions > .recent-btn-takeover {
+  grid-column: 1;
+}
+.overview-screen .recent-actions > .recent-btn-reply {
+  grid-column: 2;
+}
+.overview-screen .recent-actions > .recent-btn-open {
+  grid-column: 3;
+}
+.overview-screen
+  :is(.recent-btn-takeover, .recent-btn-reply, .recent-btn-open) {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  block-size: 30px;
+  min-block-size: 30px;
+  padding: 0 10px;
+  border-radius: 6px;
+  font-size: 0.75rem;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.overview-screen .recent-btn-takeover {
+  border: 1px solid var(--button);
+  background: var(--button);
+  color: #fff;
+}
+.overview-screen .recent-btn-takeover:hover:not(:disabled) {
+  border-color: var(--button-hover);
+  background: var(--button-hover);
+  color: #fff;
+}
+.overview-screen .recent-btn-reply {
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  color: var(--text);
+}
+.overview-screen .recent-btn-reply:hover:not(:disabled) {
+  border-color: var(--text);
+  background: var(--surface);
+  color: var(--text);
+}
+.overview-screen .recent-btn-open {
+  inline-size: 30px;
+  padding: 0;
+  border: 1px solid var(--border);
+  color: var(--muted);
+}
+.overview-screen .recent-btn-open:hover {
+  border-color: var(--border-strong);
+  background: var(--surface-hover);
+  color: var(--text);
+}
+@media (max-width: 64rem) {
+  .overview-screen .recent-main-row {
+    grid-template-columns: 36px minmax(0, 1fr) auto;
+  }
+  .overview-screen .recent-actions {
+    grid-column: 2 / -1;
+    justify-content: start;
+  }
+}
+/* File inputs match the 36px scale: the picker button sits inside at 28px. */
+.app-shell input[type="file"]:not(.widget-frame *) {
+  box-sizing: border-box;
+  block-size: var(--control-height);
+  padding: 3px 4px;
+  font-size: 0.8125rem;
+}
+.app-shell input[type="file"]::file-selector-button {
+  block-size: 28px;
+  margin-inline-end: 0.6rem;
+  padding: 0 0.7rem;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface-raised);
+  color: var(--text);
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+/* Overview recent rows, reading order: who > where > state ... when, then what was said.
+ * Time closes the first line (right-aligned, muted); actions sit in their own column. */
+.overview-screen .recent-main-row {
+  grid-template-columns: 36px minmax(0, 1fr) 236px;
+  gap: 14px;
+}
+.overview-screen .recent-main {
+  gap: 4px;
+}
+.overview-screen .recent-header-line {
+  flex-wrap: nowrap;
+  gap: 8px;
+  min-inline-size: 0;
+}
+.overview-screen .recent-header-line > strong {
+  flex-shrink: 1;
+  min-inline-size: 0;
+  font-size: 0.875rem;
+}
+.overview-screen
+  .recent-header-line
+  > :is(.status-badge, .channel-pill, [class*="channel"]) {
+  flex-shrink: 0;
+}
+.overview-screen .recent-time {
+  margin-inline-start: auto;
+  padding-inline-start: 12px;
+  flex-shrink: 0;
+  color: var(--muted);
+  font-size: 0.75rem;
+  white-space: nowrap;
+}
+.overview-screen .recent-actions {
+  padding-inline-start: 14px;
+  border-inline-start: 1px solid var(--border);
+}
+@media (max-width: 64rem) {
+  .overview-screen .recent-main-row {
+    grid-template-columns: 36px minmax(0, 1fr);
+  }
+  .overview-screen .recent-actions {
+    grid-column: 2;
+    padding-inline-start: 0;
+    border: 0;
+  }
+}
+.overview-screen .recent-actions {
+  padding-inline-start: 0;
+  border-inline-start: 0;
+}
+
+/* --- Osiris layer, part 17: flat, aligned rows -----------------------------------------------
+ * No shadows anywhere (focus rings excepted). Badges use a real 1px border, so every badge
+ * and pill is the same 22px box. Recent rows centre every column on one axis. */
+.app-shell *:not(:focus-visible):not(:focus-within),
+.app-shell *::before,
+.app-shell *::after {
+  box-shadow: none !important;
+}
+.app-shell
+  :is(.status-badge, .status-pill, .badge, .channel-badge, .channel-pill) {
+  box-sizing: border-box;
+  block-size: 22px;
+  min-block-size: 22px;
+  border: 1px solid var(--tone-bd, var(--border));
+}
+/* Channel pills elsewhere: same box as a badge, neutral, the icon carries the brand. */
+.app-shell .channel-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0 0.5rem;
+  border-radius: 6px;
+  background: var(--b-neutral-bg);
+  color: var(--text);
+  font-size: 0.75rem;
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+}
+.app-shell .channel-pill svg {
+  inline-size: 12px;
+  block-size: 12px;
+}
+
+.overview-screen .recent-main-row {
+  grid-template-columns: 36px minmax(0, 1fr) auto 236px;
+  align-items: center;
+  column-gap: 16px;
+}
+.overview-screen .recent-header-line {
+  align-items: center;
+  gap: 8px;
+}
+.overview-screen .recent-time {
+  margin: 0;
+  padding: 0;
+  color: var(--muted);
+  font-size: 0.75rem;
+  text-align: end;
+  white-space: nowrap;
+}
+.overview-screen .recent-actions {
+  align-items: center;
+}
+.overview-screen .recent-channel-subbadge {
+  border: 1px solid var(--border);
+}
+@media (max-width: 64rem) {
+  .overview-screen .recent-main-row {
+    grid-template-columns: 36px minmax(0, 1fr) auto;
+  }
+  .overview-screen .recent-actions {
+    grid-column: 2 / -1;
+  }
+}
+/* Time follows the badge on the name line: small, muted, after a dot. */
+.overview-screen .recent-main-row {
+  grid-template-columns: 36px minmax(0, 1fr) 236px;
+}
+.overview-screen .recent-header-line .recent-time {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--muted);
+  font-size: 0.6875rem;
+  line-height: 1;
+}
+.overview-screen .recent-header-line .recent-time::before {
+  content: "";
+  inline-size: 3px;
+  block-size: 3px;
+  border-radius: 999px;
+  background: var(--border-strong);
+}
+@media (max-width: 64rem) {
+  .overview-screen .recent-main-row {
+    grid-template-columns: 36px minmax(0, 1fr);
+  }
+}
+/* Workspace switcher is a button: keep it out of the 36px control rule, even 8px padding. */
+.app-shell .sidebar .workspace-switcher,
+.nav-drawer .workspace-switcher {
+  box-sizing: border-box;
+  inline-size: calc(100% - 20px);
+  min-block-size: 0;
+  padding: 8px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+  text-align: start;
+  box-shadow: none;
+}
+.app-shell .sidebar .workspace-switcher:hover,
+.nav-drawer .workspace-switcher:hover {
+  border-color: var(--border-strong);
+  background: var(--surface);
+}
+.workspace-meta {
+  gap: 3px;
+}
+.workspace-badge-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  line-height: 1;
+}
+.workspace-plan-pill {
+  display: inline-flex;
+  align-items: center;
+  box-sizing: border-box;
+  block-size: 16px;
+  padding: 0 5px;
+  border: 1px solid var(--b-info-bd);
+  border-radius: 4px;
+  background: var(--b-info-bg);
+  color: var(--b-info-fg);
+  font-size: 0.625rem;
+  font-weight: 600;
+  line-height: 1;
+}
+.workspace-role-text {
+  color: var(--muted);
+  font-size: 0.6875rem;
+  line-height: 1;
+}
+.app-shell[data-collapsed="true"] .sidebar .workspace-switcher {
+  inline-size: 36px;
+  padding: 5px;
+}
+/* The switcher lives in .workspace-switcher-wrapper, which already carries the 10px gutters. */
+.app-shell .sidebar .workspace-switcher-wrapper .workspace-switcher,
+.nav-drawer .workspace-switcher-wrapper .workspace-switcher {
+  inline-size: 100%;
+  margin: 0;
+}
+/* Every badge reads its colours from the palette tokens (beats the older per-value rules). */
+.app-shell .badge[data-value],
+.app-shell :is(.status-badge, .status-pill)[data-tone] {
+  background: var(--tone-bg);
+  color: var(--tone-fg);
+}
+
+/* --- Osiris layer, part 18: channel brand colours, everywhere ------------------------------
+ * Icons keep their brand colour on every screen (they used to live in the Overview sheet only).
+ * Channel pills and labels are tinted badges in the channel's colour, same 22px box. */
+.app-shell .channel-icon.is-whatsapp,
+.app-shell [data-channel="whatsapp"] .channel-icon {
+  color: #25d366;
+}
+.app-shell .channel-icon.is-messenger,
+.app-shell [data-channel="messenger"] .channel-icon {
+  color: #0084ff;
+}
+.app-shell .channel-icon.is-instagram,
+.app-shell [data-channel="instagram"] .channel-icon {
+  color: #e1306c;
+}
+.app-shell .channel-icon.is-website,
+.app-shell [data-channel="website"] .channel-icon {
+  color: #3b82f6;
+}
+.app-shell :is(.channel-pill, .channel-label)[data-channel] {
+  --tone-bg: var(--b-neutral-bg);
+  --tone-fg: var(--b-neutral-fg);
+  --tone-bd: var(--b-neutral-bd);
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  box-sizing: border-box;
+  block-size: 22px;
+  padding: 0 0.5rem;
+  border: 1px solid var(--tone-bd);
+  border-radius: 6px;
+  background: var(--tone-bg);
+  color: var(--tone-fg);
+  font-size: 0.75rem;
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+}
+.app-shell :is(.channel-pill, .channel-label)[data-channel="whatsapp"] {
+  --tone-bg: #dcfce7;
+  --tone-fg: #166534;
+  --tone-bd: #bbf7d0;
+}
+.app-shell :is(.channel-pill, .channel-label)[data-channel="messenger"] {
+  --tone-bg: #e0f2fe;
+  --tone-fg: #075985;
+  --tone-bd: #bae6fd;
+}
+.app-shell :is(.channel-pill, .channel-label)[data-channel="instagram"] {
+  --tone-bg: #fce7f3;
+  --tone-fg: #9d174d;
+  --tone-bd: #fbcfe8;
+}
+.app-shell :is(.channel-pill, .channel-label)[data-channel="website"] {
+  --tone-bg: #dbeafe;
+  --tone-fg: #1e40af;
+  --tone-bd: #bfdbfe;
+}
+:root[data-theme="dark"]
+  .app-shell
+  :is(.channel-pill, .channel-label)[data-channel="whatsapp"] {
+  --tone-bg: rgb(37 211 102 / 0.16);
+  --tone-fg: #86efac;
+  --tone-bd: rgb(37 211 102 / 0.3);
+}
+:root[data-theme="dark"]
+  .app-shell
+  :is(.channel-pill, .channel-label)[data-channel="messenger"] {
+  --tone-bg: rgb(0 132 255 / 0.18);
+  --tone-fg: #7dd3fc;
+  --tone-bd: rgb(0 132 255 / 0.32);
+}
+:root[data-theme="dark"]
+  .app-shell
+  :is(.channel-pill, .channel-label)[data-channel="instagram"] {
+  --tone-bg: rgb(225 48 108 / 0.18);
+  --tone-fg: #f9a8d4;
+  --tone-bd: rgb(225 48 108 / 0.32);
+}
+:root[data-theme="dark"]
+  .app-shell
+  :is(.channel-pill, .channel-label)[data-channel="website"] {
+  --tone-bg: rgb(59 130 246 / 0.18);
+  --tone-fg: #93c5fd;
+  --tone-bd: rgb(59 130 246 / 0.32);
+}
+.app-shell :is(.channel-pill, .channel-label) svg {
+  inline-size: 12px;
+  block-size: 12px;
+}
+/* Recent rows: every child stays on one line; unknown extra blocks get an auto column. */
+.overview-screen .recent-main-row {
+  grid-template-columns: 36px minmax(0, 1fr);
+  grid-auto-flow: column;
+  grid-auto-columns: auto;
+}
+@media (max-width: 64rem) {
+  .overview-screen .recent-main-row {
+    grid-auto-flow: row;
+  }
+}
+/* Outcomes card: content stacks from the top (no stretched gap), no divider inside the card. */
+.overview-screen .outcomes-summary-card {
+  justify-content: flex-start;
+  gap: 20px;
+}
+.overview-screen .outcomes-metric-header {
+  padding-block-end: 0;
+  border: 0;
 }

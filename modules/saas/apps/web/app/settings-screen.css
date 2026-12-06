@@ -1,4 +1,20 @@
 /* Batch E: bot settings layout. Tokens only; logical properties for RTL. */
+.app-shell .workspace-body:has(.settings-page) {
+  /* Keep the shell clipping without making it a sticky scroll container. */
+  overflow: clip;
+}
+.app-shell .workspace-content:has(.settings-page) {
+  overflow: visible;
+}
+@media (max-width: 760px) {
+  .app-shell:has(.settings-page) .sidebar {
+    display: none;
+  }
+  .settings-page > .ui-section-nav {
+    /* The mobile header already sticks and can wrap to multiple lines. */
+    position: static;
+  }
+}
 .settings-page > * + * {
   margin-block-start: var(--space-5);
 }
@@ -16,9 +32,34 @@
 .settings-page .status-card > p {
   margin: var(--space-3) 0 0;
 }
-/* The form is wider than the generic 42rem so the theme editor and preview fit. */
+.settings-page {
+  container-type: inline-size;
+}
+.settings-columns {
+  display: grid;
+  gap: var(--space-5);
+  align-items: start;
+}
+@media (min-width: 761px) {
+  @container (min-width: 42rem) {
+    .settings-columns {
+      grid-template-columns: minmax(0, 1fr) clamp(17rem, 37cqi, 23.5rem);
+    }
+    @media (min-height: 30rem) {
+      .settings-page > .ui-section-nav a[href="#live-preview"] {
+        display: none;
+      }
+      .settings-columns > .widget-preview {
+        /* The app header scrolls away. Leave room for the sticky section nav. */
+        position: sticky;
+        inset-block-start: 5rem;
+        max-block-size: calc(100dvh - 5rem - var(--space-7));
+      }
+    }
+  }
+}
 .settings-form {
-  max-inline-size: 64rem;
+  min-inline-size: 0;
   gap: 0;
   /* Room so the sticky save bar never covers the last section. */
   padding-block-end: var(--space-6);
