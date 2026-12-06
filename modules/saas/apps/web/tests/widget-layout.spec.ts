@@ -137,6 +137,11 @@ for (const layout of LAYOUTS) {
     await mockWidget(page, layout.lang, layout.dir);
     await page.goto(`/widget/sample?locator=${LOCATOR}`);
     await page.getByTestId("widget-bubble").click();
+    // The panel opens with a short scale/slide transition; measure only once it is at rest.
+    await expect(page.getByTestId("widget-frame")).toHaveCSS(
+      "transform",
+      "none",
+    );
     const frame = page.frameLocator("[data-testid=widget-frame]");
     await expect(frame.getByTestId("widget-title")).toHaveText("Layout bot");
     await expect(frame.getByTestId("widget-frame-body")).toHaveAttribute(
