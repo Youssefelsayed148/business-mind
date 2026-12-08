@@ -1,6 +1,6 @@
 # W2 plan note: client-owned bots and knowledge
 
-Status: PLAN ONLY. No code, no migration, no test was written or run for W2. Waiting for the owner's answers to section 3.
+Status: BUILT 2026-12-08 (W2.2 to W2.5), behind `CLIENT_OWNED_BOTS_ENABLED` (default off), waiting for the owner's review and "continue". Owner answered "Yes go for w until finishing it"; D1 to D8 taken as recommended. See section 11.
 Part of `docs/WATI-PARITY-PLAN.md` (W2), ADR-026. Follows W1 (draft PR #48, not merged).
 Paths are relative to `modules/saas/apps/api/app` (API) or `modules/saas/apps/web` (web).
 "OBSERVED" = read in code on 2026-12-08. "UNVERIFIED" = not read or not run.
@@ -124,3 +124,25 @@ Helpers may split W2.4 screens (separate files) after W2.2 and W2.3 are merged; 
 ## 10. Not in W2
 
 Channels (W3), automations (W4), plan upgrades and billing (W5, ADR-008), AI assistant (W6), trimming the admin area (W7), an in-app website crawler.
+
+## 11. Build result (2026-12-08)
+
+Branch `claude/admiring-bell-4kpymy`, draft PR #48. No migration. Flag `CLIENT_OWNED_BOTS_ENABLED`; daily playground cap `CLIENT_PLAYGROUND_DAILY_LIMIT` (placeholder 50).
+
+**Done**
+- Permissions in both systems: legacy `platform_staff_only` routes and identity v2 `bots.configure`; `rag.settings` and `org.delete` stay staff only. No new permission name (playground, feedback, readiness reuse `knowledge.write`).
+- Client bot view and trimming; publish gate (409 `BOT_NOT_READY`, verified email); playground daily cap counted in the rate limiter; wizard steps unlock with the flag.
+- New `GET /api/v1/capabilities/{tenant_id}` (outside the tenant route matrix).
+- Web: capabilities hook, role-gated layout, nav, settings, knowledge, playground (traces and inspection hidden for non-staff), install, create-bot form with quota-reached reason, website-import note (D6).
+
+**Gates (APP_ENV=test, throwaway DB 127.0.0.1/w1_scratch_test)**
+- Full API suite, flag off: 10 failed, 1693 passed (the 10 are the known pgvector 0.6.0 ones). That run started before the capabilities module and its tests were last edited.
+- After the last edits: `test_client_owned_bots`, `test_role_matrix`, `test_tenant_route_matrix`, `test_onboarding`: 53 passed.
+- ruff check and format clean; mypy 166 files clean.
+- Web: eslint, tsc, `check:logical-css` clean; Playwright (mocked API, `playwright.w2.config.ts`): 6 passed.
+- `scripts/check_instagram_frozen.py`: 5 files identical to origin/main.
+
+**Not done / limits**
+- Legacy mode has no Manager role: only Owner and Admin get client rights there; identity v2 gives the full role set.
+- No Playwright test of playground or knowledge pages (needs large API mocks); no test against a real browser session with the real API; right-to-left screenshot not taken.
+- Daily cap number is a placeholder; the owner sets it.
