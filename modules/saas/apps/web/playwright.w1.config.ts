@@ -10,7 +10,16 @@ export default defineConfig({
   timeout: 30000,
   workers: 1,
   use: { baseURL: `http://127.0.0.1:${PORT}` },
-  projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
+  projects: [
+    {
+      name: "chromium",
+      use: {
+        ...devices["Desktop Chrome"],
+        // The sandbox ships its own Chromium build; W1_CHROMIUM overrides the path.
+        launchOptions: { executablePath: process.env.W1_CHROMIUM ?? "/opt/pw-browsers/chromium" },
+      },
+    },
+  ],
   webServer: {
     command: `npm run build && npm run start -- --port ${PORT}`,
     url: `http://127.0.0.1:${PORT}`,
