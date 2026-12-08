@@ -65,3 +65,24 @@ export function formatWhen(value: string | null | undefined): string {
   const time = new Date(value);
   return Number.isNaN(time.getTime()) ? "Not available" : time.toLocaleString();
 }
+
+/** One account in the unified Meta channels answer (`org-channels/accounts`), any platform. */
+export type OrgChannelHealth =
+  "healthy" | "needs_reconnect" | "disconnected" | "erasing";
+
+export interface OrgChannelAccount {
+  id: string;
+  platform: "instagram" | "facebook" | "whatsapp";
+  name: string | null;
+  status: string | null;
+  health: OrgChannelHealth;
+  ai: {
+    enabled: boolean;
+    cold_dm_enabled: boolean;
+    daily_message_cap: number | null;
+    messages_sent_today: number | null;
+    handoff_after_turns: number | null;
+  };
+  token_expires_at: string | null;
+  updated_at: string | null;
+}

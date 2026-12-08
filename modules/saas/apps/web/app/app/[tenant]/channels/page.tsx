@@ -9,8 +9,13 @@ import {
   WhatsappConnect,
   type ChannelNote,
 } from "@/lib/many-channels/connect-buttons";
-import type { FacebookPage, WhatsappAccount } from "@/lib/many-channels/types";
-import { manyRequest, type ManyScope } from "@/lib/many";
+import { InstagramSection } from "@/lib/many-channels/instagram-section";
+import type {
+  FacebookPage,
+  OrgChannelAccount,
+  WhatsappAccount,
+} from "@/lib/many-channels/types";
+import { manyFailureKind, manyRequest, type ManyScope } from "@/lib/many";
 import { orgRoleSatisfies } from "@/lib/org-role";
 import { PageState } from "@/lib/page-state";
 import { Notice, PageHeader } from "@/lib/ui";
@@ -22,12 +27,14 @@ import "@/app/channels-screen-many.css";
 interface Accounts {
   whatsapp: WhatsappAccount[];
   facebook: FacebookPage[];
+  /** Null while the organization-wide Meta view is not switched on in Many (it answers 404). */
+  instagram: OrgChannelAccount[] | null;
 }
 
 /**
  * Facebook Pages and WhatsApp numbers of one organization, through the SaaS proxy.
  * Everyone with channel access reads. Admin connects and disconnects and edits AI and
- * delegation; Owner may delete for good. Instagram is a staff page, not shown here.
+ * delegation; Owner may delete for good. Instagram shows once Many's organization-wide Meta view is on; it is read from the same account list.
  */
 export default function ChannelsPage() {
   const params = useParams<{ tenant: string }>();
@@ -42,18 +49,28 @@ export default function ChannelsPage() {
   const [note, setNote] = useState<ChannelNote | null>(null);
 
   const { data, status, reload } = useManyData<Accounts>(async () => {
-    const [whatsapp, facebook] = await Promise.all([
+    const [whatsapp, facebook, unified] = await Promise.all([
       manyRequest<WhatsappAccount[]>(scope, "GET", "whatsapp/accounts"),
       manyRequest<FacebookPage[]>(scope, "GET", "facebook/accounts"),
+      manyRequest<OrgChannelAccount[]>(scope, "GET", "org-channels/accounts").catch(
+        (caught: unknown) => {
+          if (manyFailureKind(caught) === "not_available") return null;
+          throw caught;
+        },
+      ),
     ]);
-    return { whatsapp, facebook };
+    return {
+      whatsapp,
+      facebook,
+      instagram: unified?.filter((a) => a.platform === "instagram") ?? null,
+    };
   }, tenantId);
 
   return (
     <>
       <PageHeader
         title="Channels"
-        purpose="Facebook Pages and WhatsApp numbers connected to this organization."
+        purpose="Instagram accounts, Facebook Pages and WhatsApp numbers connected to this organization."
       />
       {note && (
         <div data-testid="channels-note">
@@ -63,6 +80,16 @@ export default function ChannelsPage() {
       <PageState status={status} homeHref={`/app/${tenantId}`}>
         {data && (
           <div className="mc-sections" data-testid="channels-page">
+            {data.instagram && (
+              <InstagramSection
+                scope={scope}
+                accounts={data.instagram}
+                canConnect={canConnect}
+                canDisconnect={canConnect}
+                onChanged={reload}
+                onNote={setNote}
+              />
+            )}
             <AccountSection
               scope={scope}
               platform="facebook"

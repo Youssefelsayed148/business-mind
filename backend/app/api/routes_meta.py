@@ -3,14 +3,19 @@ import json
 import uuid
 from datetime import datetime, timedelta
 
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, Header, HTTPException, Request
 from fastapi.responses import RedirectResponse
 from redis import Redis
 from redis.exceptions import RedisError
 from sqlalchemy.orm import Session
 
 from app.api.routes_auth import get_current_user
-from app.authz import WorkspaceContext, require_workspace_permission, require_permission
+from app.authz import (
+    WorkspaceContext,
+    _resolve_workspace_context,
+    require_permission,
+    require_workspace_permission,
+)
 from app.core.config import settings
 from app.db.session import get_db
 from app.integrations.meta.accounts import fetch_instagram_account_metadata
@@ -178,9 +183,19 @@ if settings.APP_ENV == "development":
         body: MockConnectBody,
         db: Session = Depends(get_db),
         current_user: User = Depends(require_permission("manage_accounts")),
+        x_workspace_id: str | None = Header(default=None, alias="X-Workspace-Id"),
     ):
         _limit_account_mutation(current_user)
-        workspace = db.query(Workspace).filter(Workspace.slug == "default").first()
+        workspace = None
+        if settings.INSTAGRAM_WORKSPACE_SCOPING and x_workspace_id:
+            workspace = db.get(
+                Workspace,
+                _resolve_workspace_context(
+                    x_workspace_id, current_user, db, permission="manage_accounts"
+                ).workspace_id,
+            )
+        else:
+            workspace = db.query(Workspace).filter(Workspace.slug == "default").first()
         if not workspace:
             raise HTTPException(status_code=404, detail="Default workspace not found")
 
