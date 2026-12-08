@@ -50,6 +50,8 @@ class TenantContext:
     location_ids: frozenset[UUID] | None = None  # None = unrestricted
     via_agency: UUID | None = None
     via_agency_name: str | None = None
+    # The request's settings (set by the dependency), so flag checks follow the app's overrides.
+    settings: Settings | None = None
 
     @property
     def role(self) -> str:
@@ -95,6 +97,12 @@ class TenantContext:
         if not self.user.is_platform_staff:
             raise ApiError(403, "FORBIDDEN", "Only platform staff can control the bot.")
 
+    def require_verified_email(self) -> None:
+        """W1.2: an unverified user cannot start a costly action. Off unless the flag is on."""
+        from app.identity.email_verification import require_verified
+
+        require_verified(self.settings or get_settings(), self.user)
+
     def require_every_location(self) -> None:
         """Organization-wide data and changes are closed to location-limited access."""
         if self.location_ids is not None:
@@ -104,10 +112,12 @@ class TenantContext:
         """Staff only while identity v2 is off; with it on, ``knowledge.write`` (D5)."""
         if self.permissions is None:
             self.require_operator()
+            self.require_verified_email()
             return
         self.require_permission("knowledge.write")
         # Uploads, ingestion and publishing change the bot's knowledge for every location.
         self.require_every_location()
+        self.require_verified_email()
 
     # Convenience for services that need ids as primitives.
     @property
@@ -135,11 +145,13 @@ def get_tenant_context(
         .one_or_none()
     )
     if settings.identity_v2_enabled:
-        return _identity_v2_context(request, db, user, tenant, membership)
+        return _identity_v2_context(request, db, user, tenant, membership, settings)
     if membership is None and not user.is_platform_staff:
         # Do not reveal the tenant exists: a hidden resource looks like a 404.
         raise ApiError(404, "NOT_FOUND", "Resource not found.")
-    context = TenantContext(db=db, user=user, tenant=tenant, membership=membership)
+    context = TenantContext(
+        db=db, user=user, tenant=tenant, membership=membership, settings=settings
+    )
     minimum = request.scope["route"].openapi_extra["x-minimum-role"]
     route = request.scope["route"]
     inbox_action = request.method != "GET" and (
@@ -161,6 +173,7 @@ def _identity_v2_context(
     user: User,
     tenant: Tenant,
     membership: Membership | None,
+    settings: Settings,
 ) -> TenantContext:
     """Permission-table authorization (design section 5); only reached with the flag on."""
     access = resolve_access(db, user=user, tenant=tenant, membership=membership)
@@ -176,6 +189,7 @@ def _identity_v2_context(
         location_ids=access.location_ids,
         via_agency=access.via_agency,
         via_agency_name=access.via_agency_name,
+        settings=settings,
     )
     route = request.scope["route"]
     permission = TENANT_ROUTE_PERMISSIONS.get((request.method, route.path))

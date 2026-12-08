@@ -5,7 +5,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Request, Response
 from sqlalchemy.orm import Session as OrmSession
 
-from app.auth import cookies
+from app.auth import cookies, signup_guards
 from app.auth.schemas import (
     ChangePasswordRequest,
     LoginRequest,
@@ -13,6 +13,7 @@ from app.auth.schemas import (
     MeResponse,
     OkResponse,
     RegisterRequest,
+    VerifyEmailRequest,
 )
 from app.auth.service import AuthService
 from app.core.audit import record_audit
@@ -21,6 +22,7 @@ from app.core.errors import ApiError
 from app.core.ratelimit import client_ip, rate_limit
 from app.db.models import User
 from app.db.session import get_session
+from app.identity import email_verification
 from app.identity import login as identity_login
 from app.identity.sessions import session_owner
 
@@ -42,6 +44,12 @@ def auth_config(settings: CurrentSettings) -> dict[str, bool]:
     if settings.data_unification_enabled:
         # Phase 5B: the web app shows the cross-channel people view only while this is on.
         config["data_unification"] = True
+    if settings.email_verification_enabled:
+        # W1.2: the web app shows the verify-email screens only while this is on.
+        config["email_verification"] = True
+    if settings.onboarding_wizard_enabled:
+        # W1.4: the web app shows the setup wizard only while this is on.
+        config["onboarding_wizard"] = True
     return config
 
 
@@ -63,7 +71,9 @@ def _login_rate_limited(db: OrmSession, request: Request, settings: Settings) ->
         raise ApiError(429, "RATE_LIMITED", "Too many login attempts. Try again later.")
 
 
-@router.post("/register", response_model=MeResponse, status_code=201)
+@router.post(
+    "/register", response_model=MeResponse, response_model_exclude_none=True, status_code=201
+)
 def register(
     body: RegisterRequest,
     response: Response,
@@ -72,15 +82,20 @@ def register(
     settings: CurrentSettings,
 ) -> MeResponse:
     service = AuthService(db, settings)
+    if settings.self_serve_signup and not body.invite_token:
+        signup_guards.refuse_disposable(settings, body.email)
+        signup_guards.enforce_register_limits(db, settings, email=body.email, ip=client_ip(request))
     user, token = service.register(body.email, body.password, invite_token=body.invite_token)
+    if settings.email_verification_enabled and not email_verification.is_verified(user):
+        email_verification.send_verification(db, settings, user, ip=client_ip(request))
     cookies.set_session_cookie(
         response, settings, token=token, max_age_seconds=settings.session_lifetime_seconds
     )
     cookies.ensure_csrf_cookie(request, response, settings)
-    return _me_response(service, user)
+    return _me_response(service, user, settings)
 
 
-@router.post("/login", response_model=MeResponse)
+@router.post("/login", response_model=MeResponse, response_model_exclude_none=True)
 def login(
     body: LoginRequest,
     response: Response,
@@ -109,7 +124,7 @@ def login(
         response, settings, token=token, max_age_seconds=settings.session_lifetime_seconds
     )
     cookies.ensure_csrf_cookie(request, response, settings)
-    return _me_response(service, user)
+    return _me_response(service, user, settings)
 
 
 @router.post("/change-password", response_model=OkResponse)
@@ -168,7 +183,7 @@ def logout(
     return OkResponse()
 
 
-@router.get("/me", response_model=MeResponse)
+@router.get("/me", response_model=MeResponse, response_model_exclude_none=True)
 def me(
     response: Response,
     request: Request,
@@ -178,10 +193,10 @@ def me(
 ) -> MeResponse:
     cookies.ensure_csrf_cookie(request, response, settings)
     service = AuthService(db, settings)
-    return _me_response(service, user)
+    return _me_response(service, user, settings)
 
 
-def _me_response(service: AuthService, user: User) -> MeResponse:
+def _me_response(service: AuthService, user: User, settings: Settings) -> MeResponse:
     memberships = [
         MembershipOut(
             tenant_id=tenant.id,
@@ -196,4 +211,32 @@ def _me_response(service: AuthService, user: User) -> MeResponse:
         email=user.email,
         is_platform_staff=user.is_platform_staff,
         memberships=memberships,
+        email_verified=(
+            email_verification.is_verified(user) if settings.email_verification_enabled else None
+        ),
     )
+
+
+@router.post("/verify-email", response_model=OkResponse)
+def verify_email(
+    body: VerifyEmailRequest, request: Request, db: DbSession, settings: CurrentSettings
+) -> OkResponse:
+    """Consume a verification token (POST, never GET: mail scanners prefetch links)."""
+    _verification_enabled(settings)
+    email_verification.confirm(db, settings, token=body.token, ip=client_ip(request))
+    return OkResponse()
+
+
+@router.post("/verify-email/resend")
+def resend_verification(
+    request: Request, db: DbSession, settings: CurrentSettings, user: CurrentUser, _: CsrfOk
+) -> dict[str, str]:
+    """Resend for the signed-in user only; limited per user and per IP."""
+    _verification_enabled(settings)
+    message = email_verification.resend(db, settings, user, ip=client_ip(request))
+    return {"message": message}
+
+
+def _verification_enabled(settings: Settings) -> None:
+    if not settings.email_verification_enabled:
+        raise ApiError(404, "NOT_FOUND", "Resource not found.")

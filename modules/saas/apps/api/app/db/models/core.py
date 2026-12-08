@@ -59,6 +59,8 @@ class User(Base):
     locked_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     legacy_many_user_id: Mapped[UUID | None] = mapped_column()
     last_login_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # W1.2: when the owner of the address proved control of it (NULL = not verified).
+    email_verified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
     __table_args__ = (
         UniqueConstraint("legacy_many_user_id", name="uq_users_legacy_many_user_id"),

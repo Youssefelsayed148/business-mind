@@ -46,6 +46,13 @@ class MeResponse(BaseModel):
     email: str
     is_platform_staff: bool
     memberships: list[MembershipOut]
+    # W1.2: only present while email verification is enabled (None is dropped from the JSON,
+    # so the flag-off answer is byte-for-byte what it was).
+    email_verified: bool | None = None
+
+
+class VerifyEmailRequest(BaseModel):
+    token: str = Field(min_length=10, max_length=256)
 
 
 class UserOut(BaseModel):

@@ -60,7 +60,8 @@ class AuthService:
         trade-off per docs/05 409-conflict contract (no email verification in MVP).
         """
         email = email.strip()
-        if not self.settings.self_serve_signup:
+        invitation = None
+        if not self.settings.self_serve_signup or invite_token:
             invitation = self.db.scalar(
                 select(Invitation)
                 .join(Tenant)
@@ -74,10 +75,10 @@ class AuthService:
                 )
                 .with_for_update()
             )
-            if invitation is None:
-                raise ApiError(
-                    403, "INVITATION_REQUIRED", "A valid invitation for this email is required."
-                )
+        if invitation is None and not self.settings.self_serve_signup:
+            raise ApiError(
+                403, "INVITATION_REQUIRED", "A valid invitation for this email is required."
+            )
         if self.get_user_by_email(email) is not None:
             raise ApiError(409, "EMAIL_TAKEN", "An account with this email already exists.")
         user = User(
@@ -86,6 +87,9 @@ class AuthService:
             password_hash=hash_password(password),
             is_platform_staff=False,
         )
+        if invitation is not None:
+            # The invitation link went to this address, so control of it is already proven.
+            user.email_verified_at = datetime.now(UTC)
         self.db.add(user)
         self.db.flush()
         session_row, token = self._create_session(user)

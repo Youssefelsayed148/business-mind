@@ -77,6 +77,7 @@ def playground_turn(
 ) -> PlaygroundTurnResponse:
     """One dashboard playground turn (editor+: it runs the pipeline)."""
     context.require_operator()
+    context.require_verified_email()
     from app.chat.models import model_from_settings
     from app.knowledge.service import get_bot as get_bot_scoped
 
@@ -140,6 +141,7 @@ def playground_turn_stream(
     """The playground turn as Server-Sent Events: the website widget's stream
     (same wrapper model, reconciliation and ``done`` authority) for staff."""
     context.require_operator()
+    context.require_verified_email()
     from app.knowledge.service import get_bot as get_bot_scoped
 
     bot = get_bot_scoped(context, bot_id)
@@ -188,6 +190,7 @@ def playground_new_session(
 ) -> PlaygroundConversationResponse:
     """Close this user's playground thread and start an empty one."""
     context.require_operator()
+    context.require_verified_email()
     from app.knowledge.service import get_bot as get_bot_scoped
 
     get_bot_scoped(context, bot_id)
