@@ -19,7 +19,7 @@ from app.chat.conversations import (
     visitor_chat_turn,
 )
 from app.core.config import Settings, get_settings
-from app.core.tenancy import TenantContextDep
+from app.core.tenancy import TenantContext, TenantContextDep
 from app.db.models import Conversation
 
 router = APIRouter(prefix="/api/v1/tenants/{tenant_id}/bots/{bot_id}")
@@ -62,6 +62,29 @@ class PlaygroundConversationResponse(BaseModel):
     messages: list[MessageOut]
 
 
+def _require_playground(
+    context: TenantContext, bot_id: UUID, settings: Settings, *, count: bool
+) -> None:
+    """Staff always; a client Owner, Admin or Manager only with CLIENT_OWNED_BOTS_ENABLED on.
+    A client turn needs a verified email and counts against a per-bot daily cap (W2-D4)."""
+    context.require_client_permission("knowledge.write")
+    context.require_verified_email()
+    if count and not context.user.is_platform_staff:
+        from datetime import UTC, datetime
+
+        from app.core.ratelimit import enforce_or_429
+
+        day = datetime.now(UTC).strftime("%Y%m%d")
+        enforce_or_429(
+            context.db,
+            key=f"playground:{bot_id}:{day}",
+            limit=settings.client_playground_daily_limit,
+            window_seconds=86400,
+            message="The daily test limit for this bot is reached. Try again tomorrow.",
+        )
+        context.db.commit()
+
+
 class FeedbackRequest(BaseModel):
     rating: str = Field(pattern="^(up|down)$")
 
@@ -75,9 +98,8 @@ def playground_turn(
     _: CsrfOk,
     settings: Annotated[Settings, Depends(get_settings)],
 ) -> PlaygroundTurnResponse:
-    """One dashboard playground turn (editor+: it runs the pipeline)."""
-    context.require_operator()
-    context.require_verified_email()
+    """One dashboard playground turn (it runs the pipeline)."""
+    _require_playground(context, bot_id, settings, count=True)
     from app.chat.models import model_from_settings
     from app.knowledge.service import get_bot as get_bot_scoped
 
@@ -140,8 +162,7 @@ def playground_turn_stream(
 ) -> StreamingResponse:
     """The playground turn as Server-Sent Events: the website widget's stream
     (same wrapper model, reconciliation and ``done`` authority) for staff."""
-    context.require_operator()
-    context.require_verified_email()
+    _require_playground(context, bot_id, settings, count=True)
     from app.knowledge.service import get_bot as get_bot_scoped
 
     bot = get_bot_scoped(context, bot_id)
@@ -189,8 +210,7 @@ def playground_new_session(
     settings: Annotated[Settings, Depends(get_settings)],
 ) -> PlaygroundConversationResponse:
     """Close this user's playground thread and start an empty one."""
-    context.require_operator()
-    context.require_verified_email()
+    _require_playground(context, bot_id, settings, count=False)
     from app.knowledge.service import get_bot as get_bot_scoped
 
     get_bot_scoped(context, bot_id)
@@ -233,7 +253,7 @@ def message_feedback(
     _: CsrfOk,
 ) -> dict[str, object]:
     """Thumbs up/down on one AI message; idempotent per rater+rating (§7)."""
-    context.require_operator()
+    context.require_client_permission("knowledge.write")
     record_feedback(
         context.db,
         tenant_id=context.tenant_id,

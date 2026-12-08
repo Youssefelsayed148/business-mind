@@ -50,6 +50,9 @@ def auth_config(settings: CurrentSettings) -> dict[str, bool]:
     if settings.onboarding_wizard_enabled:
         # W1.4: the web app shows the setup wizard only while this is on.
         config["onboarding_wizard"] = True
+    if settings.client_owned_bots_enabled:
+        # W2: the web app opens the bot, knowledge and playground screens to Owner and Admin.
+        config["client_owned_bots"] = True
     return config
 
 

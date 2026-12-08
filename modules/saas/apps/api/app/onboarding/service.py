@@ -86,7 +86,7 @@ def _lock(key: str, tenant: Tenant, settings: Settings, user: User) -> str | Non
             return "not_available_yet"
         return "email_unverified" if unverified else None
     if key in ("documents", "test"):
-        if not CLIENT_KNOWLEDGE_AVAILABLE:
+        if not (CLIENT_KNOWLEDGE_AVAILABLE or settings.client_owned_bots_enabled):
             return "not_available_yet"
         return "email_unverified" if unverified else None
     return None

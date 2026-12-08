@@ -290,6 +290,8 @@ export function authConfig(): Promise<{
   identity_v2?: boolean;
   /** Present (true) only while the Phase 5 people-across-channels view is on. */
   data_unification?: boolean;
+  /** Present (true) only while client-owned bots are on (W2). */
+  client_owned_bots?: boolean;
 }> {
   return api<{
     self_serve_signup: boolean;
@@ -297,6 +299,7 @@ export function authConfig(): Promise<{
     onboarding_wizard?: boolean;
     identity_v2?: boolean;
     data_unification?: boolean;
+    client_owned_bots?: boolean;
   }>("auth/config");
 }
 
@@ -1299,6 +1302,19 @@ export async function listBots(
   return api<Bot[]>(
     `tenants/${tenantId}/bots${includeArchived ? "?include_archived=true" : ""}`,
   );
+}
+
+/** What the caller may do on the bot screens of one organization (W2). Display only. */
+export interface Capabilities {
+  client_owned: boolean;
+  manage_bots: boolean;
+  view_tone: boolean;
+  edit_knowledge: boolean;
+  use_playground: boolean;
+  view_readiness: boolean;
+}
+export async function capabilities(tenantId: string): Promise<Capabilities> {
+  return api<Capabilities>(`capabilities/${tenantId}`);
 }
 
 export async function createBot(tenantId: string, name: string): Promise<Bot> {

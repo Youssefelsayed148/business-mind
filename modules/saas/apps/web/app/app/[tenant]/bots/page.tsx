@@ -4,10 +4,14 @@ import { useParams, useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 
 import * as api from "@/lib/api";
+import { useCapabilities } from "@/lib/capabilities";
+import { CLIENT_BOTS_TEXT } from "@/lib/client-bots-copy";
 import { roleSatisfies, useSession } from "@/lib/session";
 import { humanLabel } from "@/lib/labels";
 import {
+  Button,
   Card,
+  Field,
   Empty,
   LinkButton,
   Loading,
@@ -34,6 +38,11 @@ export default function BotsListPage() {
   const [showArchived, setShowArchived] = useState(false);
   const [quota, setQuota] = useState<api.TenantQuotaStatus | null>(null);
 
+  const { caps } = useCapabilities(tenantId);
+  const [newName, setNewName] = useState("");
+  const [creating, setCreating] = useState(false);
+  const [createError, setCreateError] = useState<string | null>(null);
+
   const role = roleIn(tenantId);
   const canAdmin = roleSatisfies(role, "admin");
 
@@ -59,6 +68,29 @@ export default function BotsListPage() {
     }, 0);
     return () => clearTimeout(timer);
   }, [me, load]);
+
+  const botLimit = quota?.limits.bots;
+  const quotaFull =
+    !!quota && botLimit !== undefined && quota.usage.bots >= botLimit;
+
+  async function onCreate(event: React.FormEvent) {
+    event.preventDefault();
+    const name = newName.trim();
+    if (!name || creating) return;
+    setCreating(true);
+    setCreateError(null);
+    try {
+      const created = await api.createBot(tenantId, name);
+      setNewName("");
+      router.push(`/app/${tenantId}/bots/${created.id}/settings`);
+    } catch (caught) {
+      setCreateError(
+        caught instanceof Error ? caught.message : "Could not create the bot.",
+      );
+    } finally {
+      setCreating(false);
+    }
+  }
 
   useEffect(() => {
     if (!sessionLoading && !me) router.replace("/login");
@@ -124,6 +156,42 @@ export default function BotsListPage() {
             Plan limits are provisional. Measured provider tokens this month:{" "}
             {quota.measured_tokens_this_month}.
           </p>
+        </Card>
+      )}
+      {caps.client_owned && (
+        <Card
+          aria-label={CLIENT_BOTS_TEXT.createBot}
+          title={CLIENT_BOTS_TEXT.createBot}
+        >
+          {caps.manage_bots ? (
+            <form onSubmit={onCreate} data-testid="create-bot-form">
+              <Field label={CLIENT_BOTS_TEXT.createBotName} required>
+                {(control) => (
+                  <input
+                    {...control}
+                    value={newName}
+                    maxLength={100}
+                    disabled={quotaFull || creating}
+                    onChange={(event) => setNewName(event.target.value)}
+                  />
+                )}
+              </Field>
+              {quotaFull && (
+                <p role="status" data-testid="create-bot-quota">
+                  {CLIENT_BOTS_TEXT.quotaReached}
+                </p>
+              )}
+              {createError && <Notice message={createError} tone="error" />}
+              <Button
+                type="submit"
+                disabled={quotaFull || creating || !newName.trim()}
+              >
+                {CLIENT_BOTS_TEXT.createBotSubmit}
+              </Button>
+            </form>
+          ) : (
+            <p className="muted">{CLIENT_BOTS_TEXT.needsManager}</p>
+          )}
         </Card>
       )}
       {bots === null && !sessionLoading && <Loading label="Loading bots…" />}

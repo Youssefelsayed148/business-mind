@@ -6,6 +6,7 @@
  * secret (docs/05) — it only names the bot; sessions carry the authority.
  */
 
+import { useCapabilities } from "@/lib/capabilities";
 import { useSession } from "@/lib/session";
 import Link from "next/link";
 import { useParams } from "next/navigation";
@@ -42,12 +43,15 @@ export default function InstallPage() {
   const botId = params.botId;
   const role = roleIn(tenantId);
 
+  const { caps } = useCapabilities(tenantId);
+  const canManage = !!me?.is_platform_staff || caps.manage_bots;
+
   const [bot, setBot] = useState<api.Bot | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
 
   useEffect(() => {
-    if (!me?.is_platform_staff) return;
+    if (!canManage) return;
     const timer = setTimeout(() => {
       void (async () => {
         try {
@@ -63,9 +67,9 @@ export default function InstallPage() {
       })();
     }, 0);
     return () => clearTimeout(timer);
-  }, [tenantId, botId, me?.is_platform_staff]);
+  }, [tenantId, botId, canManage]);
 
-  if (!me?.is_platform_staff) return null;
+  if (!canManage) return null;
 
   if (loadError) {
     return (

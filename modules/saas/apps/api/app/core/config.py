@@ -90,6 +90,11 @@ class Settings(BaseSettings):
     signup_block_disposable: bool = False
     # W1.4: the setup wizard API (GET/POST /api/v1/onboarding/...). Off: those routes answer 404.
     onboarding_wizard_enabled: bool = False
+    # W2: a client Owner or Admin owns the bot, its knowledge and the playground (ADR-026).
+    # Off: every route answers exactly as before (platform staff only). One flag for both the
+    # legacy role map and identity v2. Playground limit = turns per bot per UTC day (placeholder).
+    client_owned_bots_enabled: bool = False
+    client_playground_daily_limit: int = Field(default=50, ge=1, le=100000)
     public_base_url: str = "http://localhost:3000"
     # Identity-v2 credentials and sessions (design 6.3 to 6.6, D9). Only read with the flag on.
     # Fernet keys, newest first (same pattern as channel secrets); TOTP stays off without them.

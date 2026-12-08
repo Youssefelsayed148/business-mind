@@ -6,6 +6,7 @@ from app.analytics.handoff import router as handoff_analytics_router
 from app.analytics.router import router as analytics_router
 from app.api.health import router as health_router
 from app.auth.router import router as auth_router
+from app.bots.capabilities import router as capabilities_router
 from app.bots.router import router as bots_router
 from app.channels.events import router as channel_events_router
 from app.channels.router import router as channels_router
@@ -134,6 +135,7 @@ def create_app() -> FastAPI:
     application.include_router(platform_bots_router)
     application.include_router(provisioning_router)
     application.include_router(onboarding_router)
+    application.include_router(capabilities_router)
     install_error_handlers(application)
     return application
 
