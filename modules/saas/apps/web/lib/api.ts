@@ -276,10 +276,16 @@ export interface Me {
   email: string;
   is_platform_staff: boolean;
   memberships: Membership[];
+  /** Present only while email verification is on (W1.2). */
+  email_verified?: boolean;
 }
 
 export function authConfig(): Promise<{
   self_serve_signup: boolean;
+  /** Present (true) only while email verification is on (W1.2). */
+  email_verification?: boolean;
+  /** Present (true) only while the setup wizard is on (W1.4). */
+  onboarding_wizard?: boolean;
   /** Present (true) only while identity v2 is on: reset, two-step verification, team screens. */
   identity_v2?: boolean;
   /** Present (true) only while the Phase 5 people-across-channels view is on. */
@@ -287,6 +293,8 @@ export function authConfig(): Promise<{
 }> {
   return api<{
     self_serve_signup: boolean;
+    email_verification?: boolean;
+    onboarding_wizard?: boolean;
     identity_v2?: boolean;
     data_unification?: boolean;
   }>("auth/config");
@@ -2561,3 +2569,53 @@ export const acceptInviteNewAccount = (token: string, password: string) =>
     method: "POST",
     body: { token, password },
   });
+
+// --- W1: email verification and setup wizard -------------------------------
+
+export function verifyEmail(token: string): Promise<{ email_verified: boolean }> {
+  return api("auth/verify-email", { method: "POST", body: { token } });
+}
+
+export function resendVerification(): Promise<{ message: string }> {
+  return api("auth/verify-email/resend", { method: "POST", body: {} });
+}
+
+export type SetupStepKey =
+  | "profile"
+  | "channels"
+  | "documents"
+  | "bot"
+  | "test";
+export type SetupLock =
+  | "workspace_pending"
+  | "not_available_yet"
+  | "email_unverified";
+export interface SetupStep {
+  key: SetupStepKey;
+  status: "done" | "todo" | "skipped";
+  lock: SetupLock | null;
+}
+export interface SetupState {
+  enabled: boolean;
+  dismissed: boolean;
+  completed: boolean;
+  email: { verified: boolean; required: boolean };
+  steps: SetupStep[];
+  progress: { done: number; total: number };
+}
+
+export function setupState(tenantId: string): Promise<SetupState> {
+  return api(`onboarding/${tenantId}`);
+}
+export function setupSkip(tenantId: string, step: SetupStepKey): Promise<SetupState> {
+  return api(`onboarding/${tenantId}/steps/${step}/skip`, { method: "POST", body: {} });
+}
+export function setupUnskip(tenantId: string, step: SetupStepKey): Promise<SetupState> {
+  return api(`onboarding/${tenantId}/steps/${step}/skip`, { method: "DELETE" });
+}
+export function setupDismiss(tenantId: string): Promise<SetupState> {
+  return api(`onboarding/${tenantId}/dismiss`, { method: "POST", body: {} });
+}
+export function setupReopen(tenantId: string): Promise<SetupState> {
+  return api(`onboarding/${tenantId}/reopen`, { method: "POST", body: {} });
+}

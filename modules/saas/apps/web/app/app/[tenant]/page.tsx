@@ -32,6 +32,7 @@ import {
   StatusBadge,
 } from "@/lib/ui";
 import { Icon } from "@/lib/icons";
+import { SetupCard } from "@/lib/setup-guide";
 
 type Extras = {
   days: api.ConversationTimeseriesDay[];
@@ -222,6 +223,7 @@ export default function TenantOverview() {
           </LinkButton>
         }
       />
+      <SetupCard tenant={tenant} />
       {error && (
         <Notice message={error} tone="error" onRetry={() => void load()} />
       )}
