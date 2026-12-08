@@ -27,6 +27,9 @@ Change a decision only by adding a dated entry below with rationale, alternative
 | ADR-022 | UI polish track: Recharts (exact 3.10.1) as the chart dependency; Inbox and Conversations merge into one module with Inbox and History tabs; small read-only tenant-scoped analytics endpoints for charts; registration stays off in UI and API | Approved 2026-10-25 (owner chat) |
 | ADR-023 | Channel contract v1.1 adopted (delta A1-A13: channel must match connection, status duty and `unconfirmed`, Meta error-code table, byte-aware splitting, forwarding scope, ordering, flood guard, mandatory health endpoint, clock clamp, campaign origin, rotation, delegation off). Spec in docs/17 section 11 | Approved 2026-10-26 (owner, by issuing SAAS-REBUILD-PROMPT) |
 | ADR-024 | Contract A15: a 401 from the receiver is retryable for the sender (secret rotation skews the two sides); SaaS-local `many_auth_rejected` after the budget | Owner-assumed default 2026-10-27 (close-out prompt) |
+| ADR-025 | Self-service signup becomes the model; reverses ADR-021. Flag `self_serve_signup` stays off until W1 (email verification, abuse limits, quotas) is built and tested | Approved by owner 2026-12-08; dated entry below |
+| ADR-026 | A client admin owns bots, knowledge and playground; reverses the staff-only part of ADR-009. `users.is_platform_staff` stays for supervision and for the actions W2.1 leaves staff-only | Approved by owner 2026-12-08; dated entry below |
+| ADR-027 | Instagram joins Facebook and WhatsApp under one organization (workspace) model, Option A: new org-scoped endpoints in a new file; no edit to frozen Instagram files | Approved by owner 2026-12-08; dated entry below |
 
 ## 2026-10-12 — ADR-003 approval
 Approver: product owner. Rationale: one standalone deployment with clear module boundaries and tenant isolation, minimal infrastructure. Alternatives: historical multi-service control plane and cross-product architecture rejected for MVP. Impact: `apps/web`, `apps/api`, local Compose PostgreSQL.
@@ -146,3 +149,15 @@ hosting decision does not select a new object-storage provider, change retention
 periods, assert a VPS region, or decide data residency; those facts require
 separate operator evidence/owner decisions. Historical entries above describing
 ADR-007 as OPEN predate and are superseded by this hosting decision only.
+
+## 2026-12-08 - ADR-025, ADR-026, ADR-027: Wati-style self-serve platform
+
+Approver: product owner (conversation 2026-12-08; plan in `docs/WATI-PARITY-PLAN.md`).
+
+ADR-025 (supersedes ADR-021 for the target model). Customers sign up themselves. Registration stays OFF in code until W1 ships email verification, signup and cost limits and plan quotas. ADR-021 stays as the record of the staff-managed MVP.
+
+ADR-026 (supersedes the staff-only bot rule of ADR-009; the admin/editor/viewer roles are unchanged). A client admin creates and edits bots, uploads knowledge and uses the playground. Behind flag `client_owned_bots` (off = staff-only as today). Organization deletion, data purge and anything W2.1 leaves staff-only stay with staff. Website import stays staff-run (ADR-006) until a guarded crawler is designed and reviewed.
+
+ADR-027. Instagram, Facebook and WhatsApp are managed as one Meta organization per workspace. Option A: add new organization-scoped Instagram endpoints in a new file and move `routes_campaigns.py` (not frozen) to the caller's workspace behind `INSTAGRAM_WORKSPACE_SCOPING`; do not edit `routes_instagram.py`, `routes_webhooks.py`, `instagram_account.py` or the token tasks. Any later need to edit a frozen file is a stop-and-ask item (CLAUDE.md rule 3). Instagram is cut over last (MERGE-PLAN Phase 0 policy unchanged).
+
+Rationale: the product moves from staff-onboarded clients to self-serve like Wati; the Instagram routes were never moved to the organization scope that Facebook and WhatsApp use. Alternatives: Option B, small edits in frozen `routes_instagram.py` (rejected for now: frozen code); keep staff-run (rejected by owner). Impact: `docs/06`, `11`, `12` need updating when W1 and W2 are built; ADR-008 (billing) and the email provider remain open and gate real launch, not the flagged build. Nothing here authorizes a deployment, a flag change in any live system, or a live Meta call.
