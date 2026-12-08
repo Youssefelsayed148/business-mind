@@ -208,6 +208,9 @@ class Settings(BaseSettings):
     retrieval_rrf_k: int = Field(default=60, ge=1)
     retrieval_hnsw_max_scan_tuples: int = Field(default=20_000, ge=1)
     rag_plan_limits: dict[str, RagLimits] = Field(default_factory=dict)
+    # W1.5 (off): when on, a "free" organization without an explicit rag_plan_limits["free"]
+    # gets the PLACEHOLDER ceilings in app/quotas/rag.py (tokens, embeddings, OCR, storage).
+    free_plan_rag_ceiling_enabled: bool = False
     # UNTUNED, pending owner calibration. No implicit transfer to other models.
     retrieval_vector_floors: dict[str, float] = Field(
         default_factory=lambda: {"openai:text-embedding-3-large": 0.30, "ollama:bge-m3": 0.50}

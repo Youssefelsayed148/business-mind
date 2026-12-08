@@ -13,6 +13,16 @@ from app.core.errors import ApiError
 from app.db.models import Bot, Chunk, Document, Source, Tenant, UsageEvent
 from app.quotas.rag_contracts import RagLimits
 
+# PLACEHOLDER (W1.5, D4): numbers to be confirmed with the owner before any real launch.
+FREE_PLAN_RAG_CEILING = RagLimits(
+    documents=25,
+    chunks=2_000,
+    storage_bytes=50 * 1024 * 1024,
+    monthly_tokens=200_000,
+    monthly_embedding_tokens=200_000,
+    monthly_ocr_pages=20,
+)
+
 
 def scope(
     db: Session, tenant_id: UUID, bot_id: UUID, settings: Settings, *, lock: bool = False
@@ -33,7 +43,10 @@ def scope(
     if row is None:
         raise ApiError(404, "NOT_FOUND", "Resource not found.")
     bot, plan = row
-    base = settings.rag_plan_limits.get(plan, RagLimits()).model_dump()
+    configured = settings.rag_plan_limits.get(plan)
+    if configured is None and plan == "free" and settings.free_plan_rag_ceiling_enabled:
+        configured = FREE_PLAN_RAG_CEILING
+    base = (configured or RagLimits()).model_dump()
     base.update(bot.rag_limits or {})
     return bot, RagLimits.model_validate(base)
 
