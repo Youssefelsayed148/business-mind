@@ -63,6 +63,12 @@ On the server (`.env.many`, `.env.saas`, never in chat or git):
 3. `FACEBOOK_LOGIN_CONFIG_ID`: a Facebook Login for Business configuration in the staging app (new variable, add the line).
 4. `OPENAI_API_KEY` (`.env.many`), `CHAT_OPENAI_API_KEY` and `CHAT_OPENAI_MODEL` (`.env.saas`): a key with a spend limit.
 At Meta (staging app, names from `docs/staging/6B-shared-vm-caddy.md`; `MANY_HOST` is `many.business-mind.theosirislabs.com`):
-5. Privacy policy `https://<MANY_HOST>/privacy`, terms `https://<MANY_HOST>/terms`, data deletion `https://<MANY_HOST>/data-deletion`, app domain `<MANY_HOST>`, contact email verified.
+5. Privacy policy `https://<MANY_HOST>/privacy`, terms `https://<MANY_HOST>/terms`, data deletion `https://<SAAS_WEB_HOST>/data-deletion` (that page lives in the SaaS web app; `/privacy` and `/terms` exist on both hosts, the live app uses the Many ones), app domains `<MANY_HOST>` and `<SAAS_WEB_HOST>`, contact email verified.
 6. OAuth redirect `https://<MANY_HOST>/meta/connect/callback`; deauthorize `https://<MANY_HOST>/meta/compliance/facebook/deauthorize` (Instagram: `/meta/compliance/instagram/deauthorize` and `/data-deletion`); JS SDK host `https://<MANY_HOST>/`.
 7. Webhooks only after Phase 3 answers over HTTPS: `https://<MANY_HOST>/webhooks/meta` with the new `META_WEBHOOK_VERIFY_TOKEN`; same fields as the live app's `page` and `whatsapp_business_account` rows above, plus Instagram `comments`, `messages`, `messaging_postbacks`.
+
+### How the live app is set up (read-only, same day)
+- Settings pattern to copy: privacy and terms on the Many host, base domain and JS SDK domain the Many host, one OAuth redirect `/meta/connect/callback`, Facebook deauthorize `/meta/compliance/facebook/deauthorize`, no data deletion URL set (the staging app should set one: `<SAAS_WEB_HOST>/data-deletion`). The routes exist in `backend/app/api/routes_meta_compliance.py` (POST, signed request) and `routes_meta.py`.
+- Live app permissions: only `openid` and `instagram_basic` are live with advanced access; every other requested permission (messaging, WhatsApp, Instagram business) shows REJECTED with no reason text. Staging does not need review: development mode with role holders as testers works without advanced access.
+- Webhooks on the live app: `page` and `whatsapp_business_account` only, both to `https://<live host>/webhooks/meta`. No Instagram subscription is listed through the connector.
+- The connector has no tool that writes app settings (privacy, redirect, domains, deauthorize); only webhooks, use cases, business link and App Review items can be changed. Those settings are dashboard steps for the owner.
