@@ -391,3 +391,26 @@ test("WhatsApp pages without a number lead to the connect button on Channels", a
       .getByTestId("meta-connect-whatsapp"),
   ).toBeVisible();
 });
+
+// --- Shell: duplicate React keys --------------------------------------------------------------
+
+test("command palette lists Conversations and Inbox once each, no duplicate-key warning", async ({
+  page,
+}) => {
+  // React reports duplicate keys only in development builds; the list check below holds
+  // in both. Verified by hand under `next dev` too (see docs/MERGE-PROGRESS.md).
+  const warnings: string[] = [];
+  page.on("console", (message) => {
+    if (/same key/.test(message.text())) warnings.push(message.text());
+  });
+  await setupWhatsapp(page, { numbers: [NUMBER] });
+  await page.goto(URL_CHANNELS);
+  await expect(page.getByTestId("meta-whatsapp-numbers")).toBeVisible();
+  await page.getByRole("button", { name: "Open command palette" }).click();
+  const options = page.getByRole("listbox", { name: "Pages" }).getByRole("option");
+  await expect(options.filter({ hasText: /^\s*Conversations\s*$/ })).toHaveCount(1);
+  await expect(options.filter({ hasText: /^\s*Inbox\s*$/ })).toHaveCount(1);
+  const ids = await options.evaluateAll((nodes) => nodes.map((node) => node.id));
+  expect(new Set(ids).size).toBe(ids.length);
+  expect(warnings).toEqual([]);
+});
