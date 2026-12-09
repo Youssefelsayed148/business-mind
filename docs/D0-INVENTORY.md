@@ -1,6 +1,6 @@
 # D0: Many inventory, Business Mind homes, UI map, jobs ADR
 
-Status: DRAFT for owner review (2026-12-09). Read-only work: no code, no test, no server, no external call. Part of Phase D in `docs/BUSINESS-MIND-STANDALONE-PLAN.md` (decisions D7 to D9).
+Status: APPROVED by the owner on 2026-12-09 with the five recommendations in section 7 (ADR-028 option A recorded in `modules/saas/DECISIONS.md`). Full step plan: `docs/PHASE-D-PLAN.md`. Read-only work: no code, no test, no server, no external call. Part of Phase D in `docs/BUSINESS-MIND-STANDALONE-PLAN.md` (decisions D7 to D9).
 Method: three read-only helper reads (routes and services; models and data; workers and UI), then key facts re-checked by hand (route count, global unique columns, beat schedules, `tasks.py` size, `jobs.bot_id` NOT NULL). Paths: Many = `backend/app/...`, Business Mind API = `modules/saas/apps/api/app/...` (written `api/...`), web = `modules/saas/apps/web/...` (written `web/...`). UNVERIFIED = not read.
 
 ## 1. Size of the job
@@ -62,7 +62,7 @@ Redis replacements needed: OAuth state (600 s), rate limits (per user, per IP, w
 
 Business Mind today (ADR-011, `api/jobs/queue.py`, `api/worker/__main__.py`): Postgres `jobs` table, claim with `FOR UPDATE SKIP LOCKED`, lease, exponential backoff, `SendRetry(delay)`, cooperative cancel; one job at a time per process, scale by processes. Gaps: `tenant_id` and `bot_id` NOT NULL with a composite FK to bots (`db/models/knowledge.py:62-63`); every new job type needs a migration on `ck_jobs_type`; no wall-clock schedule (only per-process interval timers in the worker loop, which run in every replica); no Postgres equivalent yet of the token bucket or locks (rate limits exist as `rate_limit_counters`).
 
-### ADR-028 (PROPOSED): background jobs for the ported channel engine
+### ADR-028 (ACCEPTED 2026-12-09, option A): background jobs for the ported channel engine
 Decision proposed: **stay on Postgres, no Celery and no Redis in Business Mind** (keeps ADR-011).
 1. `jobs.bot_id` becomes nullable, with a per-type check that requires it only for bot work (ingest, embeddings). New job types per channel task.
 2. New `scheduled_tasks` table (name, cron or interval, `next_run_at`, lease): claimed with `SKIP LOCKED`, so a schedule runs once across all worker replicas. Replaces Celery beat (health poll, template sync, reaper, roll-up, webhook recovery, token refresh).
