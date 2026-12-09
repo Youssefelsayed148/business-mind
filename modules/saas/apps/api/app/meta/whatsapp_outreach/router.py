@@ -1,14 +1,15 @@
 """Client routes: WhatsApp contacts and consent, templates, QR codes and the opt-in link (D2b).
 
 Ported from Many `routes_whatsapp_outreach.py` (those parts), tenant-scoped with Business
-Mind roles: reads need `campaigns.read` (viewer), contact/QR/opt-in changes `campaigns.run`
-(admin), template changes `templates.manage` (admin). Every route answers a plain 404 while
-META_NATIVE_ENABLED is off (before authentication). Another tenant's ids answer 404. Tokens
-are never returned or logged; phone numbers are logged masked only.
+Mind roles: like Many, every route needs Admin, reads included (contact lists carry phone
+numbers); contacts, QR codes and the opt-in link use `campaigns.run`, templates
+`templates.manage` (app/core/permissions.py `_WA_OUTREACH_ROUTES`). Every route answers a
+plain 404 while META_NATIVE_ENABLED is off (before authentication). Another tenant's ids
+answer 404. Tokens are never returned or logged; phone numbers are logged masked only.
 """
 
 import logging
-from datetime import UTC, date, datetime
+from datetime import UTC, datetime
 from typing import Annotated, Any, Literal, cast
 from uuid import UUID
 
@@ -776,7 +777,7 @@ def test_send_whatsapp_template(
 ) -> TestSendOut:
     """One template to one contact with a manual, proven grant. Capped per organization
     per day (counted before any check, so refused attempts count too)."""
-    today = date.today().isoformat()
+    today = datetime.now(UTC).date().isoformat()
     count, _ = rate_limit(
         context.db,
         key=f"meta-whatsapp:test-send:{context.tenant_id}:{today}",

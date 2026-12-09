@@ -24,7 +24,7 @@ EDITABLE_STATUSES = frozenset({"draft", "rejected"})
 MAX_COMPONENTS = 10
 MAX_COMPONENT_TEXT = 1024
 
-Variables = Sequence[object] | Mapping[str, object]
+Variables = Sequence[object] | Mapping[Any, object]
 
 # Campaign lanes register a check "is this template used by an unfinished campaign?"
 # (D2c owns campaigns); without one, nothing blocks a delete.
