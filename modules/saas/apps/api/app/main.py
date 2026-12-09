@@ -31,6 +31,7 @@ from app.linking.router import router as linking_router
 from app.meta.automations.router import router as meta_automations_router
 from app.meta.compliance.router import router as meta_compliance_router
 from app.meta.facebook.router import router as meta_facebook_router
+from app.meta.instagram.router import router as meta_instagram_router
 from app.meta.webhooks.router import router as meta_webhook_router
 from app.meta.whatsapp.router import router as meta_whatsapp_router
 from app.assistant.router import router as assistant_router
@@ -93,6 +94,7 @@ def create_app() -> FastAPI:
         meta_facebook_router,
         meta_automations_router,
         meta_overview_router,
+        meta_instagram_router,
     )
     tenant_routers = (
         changes_router,
