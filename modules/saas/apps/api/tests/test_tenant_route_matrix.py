@@ -91,6 +91,20 @@ FLAG_ON_ONLY_ROUTES = {
     ("GET", "/api/v1/tenants/{tenant_id}/meta/accounts"),
     # Phase D2b native WhatsApp outreach (same flag).
     *((method, _WA_OUTREACH + suffix) for method, suffix, _ in _WA_OUTREACH_ROUTES),
+    # Phase D2c WhatsApp campaigns and outreach health: same flag.
+    ("GET", "/api/v1/tenants/{tenant_id}/meta/whatsapp/campaigns"),
+    ("POST", "/api/v1/tenants/{tenant_id}/meta/whatsapp/campaigns"),
+    ("GET", "/api/v1/tenants/{tenant_id}/meta/whatsapp/campaigns/{campaign_id}"),
+    ("PATCH", "/api/v1/tenants/{tenant_id}/meta/whatsapp/campaigns/{campaign_id}"),
+    ("POST", "/api/v1/tenants/{tenant_id}/meta/whatsapp/campaigns/{campaign_id}/dry-run"),
+    ("POST", "/api/v1/tenants/{tenant_id}/meta/whatsapp/campaigns/{campaign_id}/start"),
+    ("POST", "/api/v1/tenants/{tenant_id}/meta/whatsapp/campaigns/{campaign_id}/pause"),
+    ("POST", "/api/v1/tenants/{tenant_id}/meta/whatsapp/campaigns/{campaign_id}/resume"),
+    ("POST", "/api/v1/tenants/{tenant_id}/meta/whatsapp/campaigns/{campaign_id}/cancel"),
+    ("GET", "/api/v1/tenants/{tenant_id}/meta/whatsapp/campaigns/{campaign_id}/stats"),
+    ("GET", "/api/v1/tenants/{tenant_id}/meta/whatsapp/health"),
+    ("POST", "/api/v1/tenants/{tenant_id}/meta/whatsapp/health/{account_id}/refresh"),
+    ("PATCH", "/api/v1/tenants/{tenant_id}/meta/whatsapp/outreach-settings/{account_id}"),
     # Phase D3a native Facebook Pages: 404 while META_NATIVE_ENABLED is off.
     ("GET", "/api/v1/tenants/{tenant_id}/meta/facebook/connect/start"),
     ("POST", "/api/v1/tenants/{tenant_id}/meta/facebook/connect/callback"),
@@ -212,6 +226,7 @@ def test_every_openapi_route_role_and_cross_tenant(
         account_id=uuid4(),
         template_id=uuid4(),
         qr_id=uuid4(),
+        campaign_id=uuid4(),
     )
     extra, extra_payload = logged_in(app, "matrix-target@example.com")
     db.add(Membership(tenant_id=tid, user_id=UUID(extra_payload["id"]), role="viewer"))
@@ -473,7 +488,7 @@ def test_exact_route_contract_and_operator_knowledge(app: Any) -> None:
         for method, operation in methods.items()
         if method.upper() in {"GET", "POST", "PUT", "PATCH", "DELETE"}
     }
-    assert len(actual) == len(TENANT_ROUTE_ROLES) == 142
+    assert len(actual) == len(TENANT_ROUTE_ROLES) == 155
     assert actual == TENANT_ROUTE_ROLES
     base = "/api/v1/tenants/{tenant_id}/bots/{bot_id}"
     for suffix in (

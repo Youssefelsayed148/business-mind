@@ -1,8 +1,11 @@
 "use client";
 
 import Link from "next/link";
+import { useParams } from "next/navigation";
 
 import { manyRequest } from "@/lib/many";
+import { useMetaNative } from "@/lib/meta";
+import { MetaLoading, WhatsappCampaignsPanel } from "@/lib/meta/components";
 import { PageState } from "@/lib/page-state";
 import { useManyData } from "@/lib/use-many";
 import {
@@ -24,7 +27,7 @@ import { useWhatsapp } from "../whatsapp-shell";
 
 import "@/app/whatsapp-screen.css";
 
-export default function WhatsappCampaignsPage() {
+function ManyWhatsappCampaigns() {
   const { tenantId, account, outreachDisabled } = useWhatsapp();
   const base = `/app/${tenantId}/whatsapp`;
   const { data, status } = useManyData<{
@@ -140,4 +143,16 @@ export default function WhatsappCampaignsPage() {
       </PageState>
     </>
   );
+}
+
+/**
+ * With `meta_native` on the page is served by Business Mind (D2c, lib/meta); otherwise the
+ * Many-backed page above (inside the WhatsApp frame's number picker) is kept.
+ */
+export default function WhatsappCampaignsPage() {
+  const { tenant } = useParams<{ tenant: string }>();
+  const flag = useMetaNative();
+  if (flag.loading) return <MetaLoading />;
+  if (flag.enabled) return <WhatsappCampaignsPanel tenantId={tenant} />;
+  return <ManyWhatsappCampaigns />;
 }

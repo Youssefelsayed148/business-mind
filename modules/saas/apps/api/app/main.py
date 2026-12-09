@@ -80,11 +80,13 @@ def create_app() -> FastAPI:
     from app.meta.accounts import router as meta_accounts_router
     from app.meta.whatsapp_outreach.public import router as meta_wa_opt_in_router
     from app.meta.whatsapp_outreach.router import router as meta_wa_outreach_router
+    from app.meta.whatsapp_campaigns.router import router as meta_whatsapp_campaigns_router
 
     meta_tenant_routers = (
         meta_accounts_router,
         meta_whatsapp_router,
         meta_wa_outreach_router,
+        meta_whatsapp_campaigns_router,
         meta_facebook_router,
     )
     tenant_routers = (

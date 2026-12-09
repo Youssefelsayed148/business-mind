@@ -1,9 +1,11 @@
 "use client";
 
-import { useRouter } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 
 import { manyRequest } from "@/lib/many";
+import { useMetaNative } from "@/lib/meta";
+import { MetaLoading, WhatsappCampaignForm } from "@/lib/meta/components";
 import { PageState } from "@/lib/page-state";
 import { useManyData } from "@/lib/use-many";
 import {
@@ -40,7 +42,7 @@ type Prepared = {
   contactCount: number;
 };
 
-export default function NewWhatsappCampaignPage() {
+function ManyWhatsappCampaignNew() {
   const { tenantId, account } = useWhatsapp();
   const { data, status } = useManyData<Prepared>(async () => {
     const scope = { kind: "org", tenantId } as const;
@@ -453,4 +455,16 @@ function ReasonList({
       )}
     </div>
   );
+}
+
+/**
+ * With `meta_native` on the page is served by Business Mind (D2c, lib/meta); otherwise the
+ * Many-backed page above (inside the WhatsApp frame's number picker) is kept.
+ */
+export default function NewWhatsappCampaignPage() {
+  const { tenant } = useParams<{ tenant: string }>();
+  const flag = useMetaNative();
+  if (flag.loading) return <MetaLoading />;
+  if (flag.enabled) return <WhatsappCampaignForm tenantId={tenant} />;
+  return <ManyWhatsappCampaignNew />;
 }
