@@ -72,6 +72,14 @@ class Settings(BaseSettings):
     meta_public_base_url: str = ""
     whatsapp_embedded_signup_config_id: str = ""
     facebook_login_config_id: str = ""
+    # Instagram (D5a). Unified Login = Facebook Login for Business with this config id on the
+    # Meta app above; Instagram Login (legacy) uses the Instagram app id/secret below (blank
+    # falls back to META_APP_ID / the first META_APP_SECRETS entry). The redirect URI is the
+    # web page Meta sends the browser back to; it must be registered in the Meta app.
+    instagram_unified_config_id: str = ""
+    instagram_app_id: str = ""
+    instagram_app_secret: SecretStr | None = Field(default=None, repr=False)
+    instagram_oauth_redirect_uri: str = ""
     # Seconds between scheduler checks in the worker loop.
     scheduler_poll_seconds: float = Field(default=5.0, ge=0.5, le=300)
     scheduler_lease_seconds: int = Field(default=600, ge=30, le=7200)

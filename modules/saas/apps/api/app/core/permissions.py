@@ -186,6 +186,22 @@ TENANT_ROUTE_ROLES: dict[tuple[str, str], str] = {
         "DELETE",
         "/api/v1/tenants/{tenant_id}/meta/facebook/pages/{account_id}/hard",
     ): "platform_staff_only",
+    # Phase D5a native Instagram accounts (404 while META_NATIVE_ENABLED is off).
+    ("GET", "/api/v1/tenants/{tenant_id}/meta/instagram/connect/start"): "admin",
+    ("POST", "/api/v1/tenants/{tenant_id}/meta/instagram/connect/callback"): "admin",
+    ("GET", "/api/v1/tenants/{tenant_id}/meta/instagram/accounts"): "viewer",
+    ("GET", "/api/v1/tenants/{tenant_id}/meta/instagram/accounts/{account_id}"): "viewer",
+    (
+        "PATCH",
+        "/api/v1/tenants/{tenant_id}/meta/instagram/accounts/{account_id}/ai-settings",
+    ): "admin",
+    ("DELETE", "/api/v1/tenants/{tenant_id}/meta/instagram/accounts/{account_id}"): "admin",
+    ("GET", "/api/v1/tenants/{tenant_id}/meta/instagram/accounts/{account_id}/media"): "viewer",
+    # Legacy roles have no Owner: hard delete is staff-only there, Owner with identity v2.
+    (
+        "DELETE",
+        "/api/v1/tenants/{tenant_id}/meta/instagram/accounts/{account_id}/hard",
+    ): "platform_staff_only",
 }
 
 
@@ -324,6 +340,14 @@ TENANT_ROUTE_PERMISSIONS: dict[tuple[str, str], str] = {
     ("PATCH", _T + "/meta/facebook/pages/{account_id}/ai-settings"): "channels.connect",
     ("DELETE", _T + "/meta/facebook/pages/{account_id}"): "channels.disconnect",
     ("DELETE", _T + "/meta/facebook/pages/{account_id}/hard"): "channels.hard_delete",
+    ("GET", _T + "/meta/instagram/connect/start"): "channels.connect",
+    ("POST", _T + "/meta/instagram/connect/callback"): "channels.connect",
+    ("GET", _T + "/meta/instagram/accounts"): "channels.read",
+    ("GET", _T + "/meta/instagram/accounts/{account_id}"): "channels.read",
+    ("PATCH", _T + "/meta/instagram/accounts/{account_id}/ai-settings"): "channels.connect",
+    ("DELETE", _T + "/meta/instagram/accounts/{account_id}"): "channels.disconnect",
+    ("DELETE", _T + "/meta/instagram/accounts/{account_id}/hard"): "channels.hard_delete",
+    ("GET", _T + "/meta/instagram/accounts/{account_id}/media"): "channels.read",
 }
 
 
