@@ -154,6 +154,7 @@ function settingsKey(health: OutreachHealth): string {
     health.transactional_utility_attested,
     health.opt_in_keywords,
     health.opt_out_keywords,
+    health.opt_in_welcome_message,
     health.outreach_daily_cap,
   ]);
 }
@@ -172,6 +173,7 @@ function SettingsForm({
   const [optOut, setOptOut] = useState(
     (health.opt_out_keywords || []).join(", "),
   );
+  const [welcome, setWelcome] = useState(health.opt_in_welcome_message ?? "");
   const [cap, setCap] = useState(String(health.outreach_daily_cap));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -189,6 +191,7 @@ function SettingsForm({
           transactional_utility_attested: utility,
           opt_in_keywords: parseKeywords(optIn),
           opt_out_keywords: parseKeywords(optOut),
+          opt_in_welcome_message: welcome.trim() || null,
           outreach_daily_cap: Number(cap),
         },
       );
@@ -250,6 +253,23 @@ function SettingsForm({
             )}
           </Field>
         </div>
+        <Field
+          label="Welcome message after opt-in"
+          hint="Sent once per customer per 24 hours when they send an opt-in keyword (for example after scanning a QR code). Leave empty to send nothing."
+        >
+          {(control) => (
+            <textarea
+              {...control}
+              dir="auto"
+              rows={3}
+              maxLength={1000}
+              data-testid="wa-welcome"
+              value={welcome}
+              placeholder="Thanks for joining! Reply here any time."
+              onChange={(event) => setWelcome(event.target.value)}
+            />
+          )}
+        </Field>
         <Field label="Daily outreach cap">
           {(control) => (
             <input
