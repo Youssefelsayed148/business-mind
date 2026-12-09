@@ -72,3 +72,23 @@ At Meta (staging app, names from `docs/staging/6B-shared-vm-caddy.md`; `MANY_HOS
 - Live app permissions: only `openid` and `instagram_basic` are live with advanced access; every other requested permission (messaging, WhatsApp, Instagram business) shows REJECTED with no reason text. Staging does not need review: development mode with role holders as testers works without advanced access.
 - Webhooks on the live app: `page` and `whatsapp_business_account` only, both to `https://<live host>/webhooks/meta`. No Instagram subscription is listed through the connector.
 - The connector has no tool that writes app settings (privacy, redirect, domains, deauthorize); only webhooks, use cases, business link and App Review items can be changed. Those settings are dashboard steps for the owner.
+
+## Launch checklist (from the connector, 2026-12-09)
+### A. Staging works (development mode, role holders only, no App Review)
+| # | Item | Who | State |
+|---|---|---|---|
+| 1 | Server secrets: `.env.many` (`META_APP_SECRET`, `FACEBOOK_APP_SECRET`, `OPENAI_API_KEY`, new `FACEBOOK_LOGIN_CONFIG_ID`, new `WHATSAPP_EMBEDDED_SIGNUP_CONFIG_ID`), `.env.saas` (`CHAT_OPENAI_API_KEY`, `CHAT_OPENAI_MODEL`) | owner | open |
+| 2 | Instagram: the staging app only has "API setup with Unified login" (no Instagram app ID exists). Needs the flagged Unified path in code (`INSTAGRAM_UNIFIED_LOGIN`, branch `claude/instagram-unified-login-2026-12-09`), then `META_APP_ID`/`META_APP_SECRET` = the Meta app's own ID and secret | Claude (code), owner (dashboard) | in progress |
+| 3 | Dashboard, Instagram use case, Unified login: Create new configuration, Use this configuration, redirect URL `https://many.business-mind.theosirislabs.com/meta/connect/callback`, add the test Instagram professional account as Instagram Tester | owner | open |
+| 4 | Dashboard, Facebook Login for Business: configuration with the Page permissions (gives `FACEBOOK_LOGIN_CONFIG_ID`) | owner | open |
+| 5 | Dashboard, WhatsApp: test number and Embedded Signup configuration (gives `WHATSAPP_EMBEDDED_SIGNUP_CONFIG_ID`) | owner | open |
+| 6 | Dashboard, Messenger use case: customise, test Page with the owner as role holder | owner | open |
+| 7 | Settings, Basic: privacy, terms, data deletion, app domains, verified contact email (values above) | owner | open |
+| 8 | Phase 2 rebuild so `/data-deletion` exists and the new env is read | Claude, after 1 | blocked on 1 |
+| 9 | Webhooks through the connector: `page` (`messages`, `messaging_postbacks`, `feed`), `whatsapp_business_account` (the live app's 10 fields), `instagram` (`comments`, `messages`, `messaging_postbacks`, `message_reactions`). Meta calls `/webhooks/meta` with the verify token, so the new stack must already be running with that token | Claude, after 8 | blocked on 8 |
+| 10 | Staging smoke test (docs/LOCAL-UI-TEST.md rows) and the test messages of docs/staging/6E | both | after 9 |
+
+### B. Going live later (not for staging)
+Read from the connector for "Business Mind Test": App Review is UNSUBMITTED and `can_submit` is false; the privacy policy is missing; business verification passes; compliance is clean. Requested permissions and their open steps (all still open): `pages_show_list` (use case, screencast, data use checkup), `pages_manage_metadata`, `pages_messaging` (also a test Page), `business_management`, `whatsapp_business_messaging`, `whatsapp_business_management` (each also an API pre-check) and `public_profile` (data use checkup).
+Not yet in the request: Unified Instagram uses `instagram_basic`, `instagram_manage_messages`, `instagram_manage_comments` (not the `instagram_business_*` names the old flow used) and the Human Agent feature for replies after 24 hours. Add them with the connector's `add_to_app_review` (a draft, never submits) only when the owner decides to go for review.
+Then: screencasts per permission, data use checkup, app icon and category, live mode. The live ManyOsirisChat app shows the same REJECTED labels with no reasons, so those labels look like the default for permissions that were never granted, not a verdict.
