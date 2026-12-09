@@ -33,3 +33,62 @@ First test is still an Instagram message: a 403 on `/webhooks/meta` means the wr
 
 ## Server side
 Follow `docs/staging/6B-shared-vm-caddy.md`. The Meta values go in `.env.many` (see `.env.many.staging.example`). Staging must never receive live customer traffic.
+
+## Read-only check 2026-12-09 (developer tools connector, nothing changed)
+App "Business Mind Test" (ID in the owner's dashboard, not recorded here), compared with the live ManyOsirisChat app.
+
+| Setting | Business Mind Test | Live ManyOsirisChat (reference) |
+|---|---|---|
+| Mode | development, not live | live |
+| Use cases | Messenger, Instagram, WhatsApp | (not read) |
+| Privacy policy / terms URL | **not set** | set (`/privacy`, `/terms` on the live host) |
+| Data deletion URL | **not set** | not set |
+| App domains | **not set** | the live host |
+| OAuth redirect URIs | **none** | `https://<live host>/meta/connect/callback` |
+| Deauthorize callback | **not set** | `https://<live host>/meta/compliance/facebook/deauthorize` |
+| JS SDK host domains | **none** | the live host |
+| Webhook subscriptions | **none** | `page`: `messages`, `messaging_postbacks`, `feed`; `whatsapp_business_account`: `account_alerts`, `account_review_update`, `account_update`, `calls`, `message_template_quality_update`, `message_template_status_update`, `messages`, `phone_number_name_update`, `phone_number_quality_update`, `security` |
+| Require app secret / 2FA | off / off | not read |
+| Contact email verified | no | no |
+| Compliance | compliant, 0 violations, 0 required actions | not read |
+| App Review | UNSUBMITTED; every requested permission (`pages_show_list`, `pages_manage_metadata`, `pages_messaging`, `business_management`, `whatsapp_business_messaging`, `whatsapp_business_management`, `public_profile`) still has steps open; business verification passes | not read |
+
+Not exposed by the connector (owner reads them in the dashboard): the app secret, the Instagram app ID and secret from the Instagram use case, `FACEBOOK_LOGIN_CONFIG_ID`, and the Instagram webhook fields (the live app has no `instagram` subscription listed; add one for `comments`, `messages`, `messaging_postbacks` on the staging app only after HTTPS answers).
+The review status call reported both "UNSUBMITTED" and "cannot submit while a previous submission is in review"; unexplained, not acted on.
+
+### Exact values still to set (owner)
+On the server (`.env.many`, `.env.saas`, never in chat or git):
+1. `META_APP_ID` and `META_APP_SECRET`: the **Instagram** app ID and secret (Instagram use case, API setup). On the VM `META_APP_ID` currently equals the Facebook app ID, which is wrong.
+2. `FACEBOOK_APP_SECRET`: Settings, Basic, "App secret" (`FACEBOOK_APP_ID` already matches the staging app).
+3. `FACEBOOK_LOGIN_CONFIG_ID`: a Facebook Login for Business configuration in the staging app (new variable, add the line).
+4. `OPENAI_API_KEY` (`.env.many`), `CHAT_OPENAI_API_KEY` and `CHAT_OPENAI_MODEL` (`.env.saas`): a key with a spend limit.
+At Meta (staging app, names from `docs/staging/6B-shared-vm-caddy.md`; `MANY_HOST` is `many.business-mind.theosirislabs.com`):
+5. Privacy policy `https://<MANY_HOST>/privacy`, terms `https://<MANY_HOST>/terms`, data deletion `https://<SAAS_WEB_HOST>/data-deletion` (that page lives in the SaaS web app; `/privacy` and `/terms` exist on both hosts, the live app uses the Many ones), app domains `<MANY_HOST>` and `<SAAS_WEB_HOST>`, contact email verified.
+6. OAuth redirect `https://<MANY_HOST>/meta/connect/callback`; deauthorize `https://<MANY_HOST>/meta/compliance/facebook/deauthorize` (Instagram: `/meta/compliance/instagram/deauthorize` and `/data-deletion`); JS SDK host `https://<MANY_HOST>/`.
+7. Webhooks only after Phase 3 answers over HTTPS: `https://<MANY_HOST>/webhooks/meta` with the new `META_WEBHOOK_VERIFY_TOKEN`; same fields as the live app's `page` and `whatsapp_business_account` rows above, plus Instagram `comments`, `messages`, `messaging_postbacks`.
+
+### How the live app is set up (read-only, same day)
+- Settings pattern to copy: privacy and terms on the Many host, base domain and JS SDK domain the Many host, one OAuth redirect `/meta/connect/callback`, Facebook deauthorize `/meta/compliance/facebook/deauthorize`, no data deletion URL set (the staging app should set one: `<SAAS_WEB_HOST>/data-deletion`). The routes exist in `backend/app/api/routes_meta_compliance.py` (POST, signed request) and `routes_meta.py`.
+- Live app permissions: only `openid` and `instagram_basic` are live with advanced access; every other requested permission (messaging, WhatsApp, Instagram business) shows REJECTED with no reason text. Staging does not need review: development mode with role holders as testers works without advanced access.
+- Webhooks on the live app: `page` and `whatsapp_business_account` only, both to `https://<live host>/webhooks/meta`. No Instagram subscription is listed through the connector.
+- The connector has no tool that writes app settings (privacy, redirect, domains, deauthorize); only webhooks, use cases, business link and App Review items can be changed. Those settings are dashboard steps for the owner.
+
+## Launch checklist (from the connector, 2026-12-09)
+### A. Staging works (development mode, role holders only, no App Review)
+| # | Item | Who | State |
+|---|---|---|---|
+| 1 | Server secrets: `.env.many` (`META_APP_SECRET`, `FACEBOOK_APP_SECRET`, `OPENAI_API_KEY`, new `FACEBOOK_LOGIN_CONFIG_ID`, new `WHATSAPP_EMBEDDED_SIGNUP_CONFIG_ID`), `.env.saas` (`CHAT_OPENAI_API_KEY`, `CHAT_OPENAI_MODEL`) | owner | open |
+| 2 | Instagram: the staging app only has "API setup with Unified login" (no Instagram app ID exists). Needs the flagged Unified path in code (`INSTAGRAM_UNIFIED_LOGIN`, branch `claude/instagram-unified-login-2026-12-09`), then `META_APP_ID`/`META_APP_SECRET` = the Meta app's own ID and secret | Claude (code), owner (dashboard) | in progress |
+| 3 | Dashboard, Instagram use case, Unified login: Create new configuration, Use this configuration, redirect URL `https://many.business-mind.theosirislabs.com/meta/connect/callback`, add the test Instagram professional account as Instagram Tester | owner | open |
+| 4 | Dashboard, Facebook Login for Business: configuration with the Page permissions (gives `FACEBOOK_LOGIN_CONFIG_ID`) | owner | open |
+| 5 | Dashboard, WhatsApp: test number and Embedded Signup configuration (gives `WHATSAPP_EMBEDDED_SIGNUP_CONFIG_ID`) | owner | open |
+| 6 | Dashboard, Messenger use case: customise, test Page with the owner as role holder | owner | open |
+| 7 | Settings, Basic: privacy, terms, data deletion, app domains, verified contact email (values above) | owner | open |
+| 8 | Phase 2 rebuild so `/data-deletion` exists and the new env is read | Claude, after 1 | blocked on 1 |
+| 9 | Webhooks through the connector: `page` (`messages`, `messaging_postbacks`, `feed`), `whatsapp_business_account` (the live app's 10 fields), `instagram` (`comments`, `messages`, `messaging_postbacks`, `message_reactions`). Meta calls `/webhooks/meta` with the verify token, so the new stack must already be running with that token | Claude, after 8 | blocked on 8 |
+| 10 | Staging smoke test (docs/LOCAL-UI-TEST.md rows) and the test messages of docs/staging/6E | both | after 9 |
+
+### B. Going live later (not for staging)
+Read from the connector for "Business Mind Test": App Review is UNSUBMITTED and `can_submit` is false; the privacy policy is missing; business verification passes; compliance is clean. Requested permissions and their open steps (all still open): `pages_show_list` (use case, screencast, data use checkup), `pages_manage_metadata`, `pages_messaging` (also a test Page), `business_management`, `whatsapp_business_messaging`, `whatsapp_business_management` (each also an API pre-check) and `public_profile` (data use checkup).
+Not yet in the request: Unified Instagram uses `instagram_basic`, `instagram_manage_messages`, `instagram_manage_comments` (not the `instagram_business_*` names the old flow used) and the Human Agent feature for replies after 24 hours. Add them with the connector's `add_to_app_review` (a draft, never submits) only when the owner decides to go for review.
+Then: screencasts per permission, data use checkup, app icon and category, live mode. The live ManyOsirisChat app shows the same REJECTED labels with no reasons, so those labels look like the default for permissions that were never granted, not a verdict.
