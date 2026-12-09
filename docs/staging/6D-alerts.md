@@ -22,6 +22,7 @@ A check runs only when its variable is set (disk always runs, default path `/`).
 | Disk | `ALERT_DISK_PATHS` (comma list), `ALERT_DISK_MAX_PERCENT` | `/`, 85 | Percent used above the limit |
 | Redis | `ALERT_REDIS_CMD` | none | Command fails or output lacks `PONG`. Example (Redis has a password in the production overlay; the container already holds it): `docker compose -f docker-compose.unified.yml -f docker-compose.unified.prod.yml --env-file .env.unified exec -T redis sh -c 'REDISCLI_AUTH="$REDIS_PASSWORD" redis-cli ping'` |
 | Queue length | `ALERT_QUEUE_CMD`, `ALERT_QUEUE_MAX` | none, 500 | Last word of the output (an integer) is above the limit. Example: the same command with `redis-cli llen celery` in place of `redis-cli ping`. **UNVERIFIED:** the Celery queue name(s) in use; check the worker config before choosing the key |
+| Business Mind signals (Phase E) | `ALERT_SIGNALS_CMD` | none | Command exits non-zero. Example, inside the API container: `python -m scripts.ops_signals` (exit 1 when a signal is over its limit: jobs pending/age/failed, scheduler lag, webhook failed/unrouted/stuck, failed sends; see docs/PHASE-E-HARDENING.md) |
 | Repeat control | `ALERT_STATE_FILE`, `ALERT_REPEAT_HOURS` | none, 6 | With a state file: the same failures are mailed again only after the repeat time; a "RECOVERED" mail follows when all is ok again. Without it: one mail every run while failing |
 
 Commands run without a shell (split with `shlex`), as the user that runs the script; that user needs Docker access for the Docker examples.
