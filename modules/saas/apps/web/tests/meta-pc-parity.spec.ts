@@ -401,13 +401,13 @@ test("the leftover /channels/native shell page is removed; Channels is in the me
   await setupWhatsapp(page, { numbers: [NUMBER] });
   const response = await page.goto(`${URL_CHANNELS}/native`);
   expect(response?.status()).toBe(404);
-  await page.goto(`/app/${META_TENANT}`);
-  await expect(
-    page
-      .getByRole("navigation", { name: "Workspace navigation" })
-      .first()
-      .getByRole("link", { name: "Channels", exact: true }),
-  ).toHaveAttribute("href", URL_CHANNELS);
+  await page.goto(URL_CHANNELS);
+  const menuLink = page
+    .getByRole("navigation", { name: "Workspace navigation" })
+    .first()
+    .getByRole("link", { name: "Channels", exact: true });
+  await expect(menuLink).toHaveAttribute("href", URL_CHANNELS);
+  await expect(menuLink).toHaveAttribute("aria-current", "page");
 });
 
 test("Channels WhatsApp: 403 shows the forbidden state", async ({ page }) => {
