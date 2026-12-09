@@ -391,6 +391,7 @@ def test_delete_marks_all_languages_deleted_and_failure_or_use_changes_nothing(
     )
     assert untouched.status == "approved"
 
+    saved_checks = list(template_service.in_use_checks)
     template_service.in_use_checks.append(lambda _db, row: row.name == "failed_delete")
     try:
         with pytest.raises(template_service.TemplateInUseError):
@@ -398,7 +399,7 @@ def test_delete_marks_all_languages_deleted_and_failure_or_use_changes_nothing(
                 db, account=account, template=untouched, access_token="t", client=ok
             )
     finally:
-        template_service.in_use_checks.clear()
+        template_service.in_use_checks[:] = saved_checks
     assert len(ok.delete_calls) == 1
 
 
@@ -406,10 +407,14 @@ def test_delete_marks_all_languages_deleted_and_failure_or_use_changes_nothing(
 
 
 def test_send_template_message_has_no_unapproved_application_callers() -> None:
-    """Only the Graph client defines it and only the test send (D2b) calls it; D2c's
-    campaign sender will be the one other approved caller."""
+    """Only the Graph client defines it; the test send (D2b) and the campaign sender (D2c)
+    are the only approved callers."""
     app_root = Path(__file__).resolve().parents[1] / "app"
-    allowed = {"meta/graph/whatsapp_client.py", "meta/whatsapp_outreach/template_send.py"}
+    allowed = {
+        "meta/graph/whatsapp_client.py",
+        "meta/whatsapp_outreach/template_send.py",
+        "meta/whatsapp_campaigns/engine.py",
+    }
     violations = []
     for path in app_root.rglob("*.py"):
         relative = path.relative_to(app_root).as_posix()

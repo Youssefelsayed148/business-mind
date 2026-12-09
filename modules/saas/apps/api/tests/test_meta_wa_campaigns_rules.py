@@ -750,7 +750,8 @@ def test_manual_refresh_polls_one_account_only(
 # --- invariants (Many test_whatsapp_outreach_invariants.py) ---------------------------------
 
 
-def test_template_send_has_exactly_one_production_caller() -> None:
+def test_template_send_has_only_the_approved_production_callers() -> None:
+    """The campaign sender (D2c) and the admin test send (D2b); nothing else sends templates."""
     callers: list[str] = []
     for path in sorted((API_DIR / "app").rglob("*.py")):
         tree = ast.parse(path.read_text(encoding="utf-8"))
@@ -761,7 +762,10 @@ def test_template_send_has_exactly_one_production_caller() -> None:
                 and node.func.attr == "send_template_message"
             ):
                 callers.append(str(path.relative_to(API_DIR)))
-    assert callers == ["app/meta/whatsapp_campaigns/engine.py"]
+    assert callers == [
+        "app/meta/whatsapp_campaigns/engine.py",
+        "app/meta/whatsapp_outreach/template_send.py",
+    ]
 
 
 def test_every_campaign_route_declares_role_and_permission() -> None:
@@ -789,3 +793,33 @@ def test_jobs_skip_a_delegated_connection(
     run_job(db, settings, engine.HEALTH_JOB, account)
     run_job(db, settings, engine.TEMPLATE_JOB, account)
     assert not graph.calls
+
+
+def test_template_used_by_an_unfinished_campaign_cannot_be_deleted(
+    app: Any, db: Session, settings: Settings
+) -> None:
+    from app.meta.whatsapp_campaigns.template_use import template_used_by_unfinished_campaign
+    from app.meta.whatsapp_outreach import template_service
+    from app.meta.whatsapp_outreach.models import WhatsappTemplate
+
+    load_meta_engine()
+    assert template_used_by_unfinished_campaign in template_service.in_use_checks
+    _, connection, account = setup(app, db, settings, "war-tuse")
+    _, other_connection, other_account = native_whatsapp(
+        app, db, prefix="war-tuse-b", phone="100200399", settings=settings
+    )
+
+    def template(conn: ChannelConnection, tenant_id: Any, name: str) -> WhatsappTemplate:
+        return WhatsappTemplate(tenant_id=tenant_id, connection_id=conn.id, name=name)
+
+    campaign = make_campaign(db, account, status="paused", template_name="spring_offer")
+    mine = template(connection, account.tenant_id, "spring_offer")
+    assert template_service.template_in_use(db, mine)  # any language of the name counts
+    assert not template_service.template_in_use(db, template(connection, account.tenant_id, "x"))
+    # Same name on tenant B's number is not blocked by tenant A's campaign.
+    theirs = template(other_connection, other_account.tenant_id, "spring_offer")
+    assert not template_service.template_in_use(db, theirs)
+    for finished in ("completed", "cancelled", "failed"):
+        campaign.status = finished
+        db.commit()
+        assert not template_service.template_in_use(db, mine)
