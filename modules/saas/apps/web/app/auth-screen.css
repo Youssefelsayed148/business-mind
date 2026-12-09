@@ -231,3 +231,13 @@
     padding: var(--space-5);
   }
 }
+
+/* A6 sign-up honeypot: off-screen (not display:none, which simple bots skip), never focusable. */
+.signup-hp {
+  position: absolute;
+  left: -10000px;
+  top: auto;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}

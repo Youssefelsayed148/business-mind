@@ -41,6 +41,10 @@ SESSION_SETTINGS = {
     # The API suite exercises existing tenant creation flows; feature-gate
     # behavior has explicit tests with the flag disabled.
     "self_serve_signup": True,
+    # Shared fixtures (seeded_tenant, create_tenant) model an admin-led organization, so the
+    # suite keeps the creator as plain Admin. The production default (creator is Owner,
+    # decision D3) is covered explicitly in tests/test_signup_owner.py.
+    "signup_creator_owner": False,
 }
 
 

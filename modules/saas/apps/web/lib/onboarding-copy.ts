@@ -84,5 +84,6 @@ export const SIGNUP = {
   taken: "An account with this email already exists. Try signing in.",
   busy: "Too many sign-ups right now. Please try again in a while.",
   disposable: "Please use a permanent email address.",
+  weakPassword: "Choose a less common password that is not your email address.",
   generic: "We could not create your account. Try again.",
 };

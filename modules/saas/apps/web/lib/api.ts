@@ -1198,10 +1198,17 @@ export async function register(
   email: string,
   password: string,
   inviteToken?: string,
+  website?: string,
 ): Promise<Me> {
   return api<Me>("auth/register", {
     method: "POST",
-    body: { email, password, invite_token: inviteToken },
+    // `website` is the A6 honeypot: sent only when something filled the hidden field.
+    body: {
+      email,
+      password,
+      invite_token: inviteToken,
+      ...(website ? { website } : {}),
+    },
   });
 }
 
