@@ -79,6 +79,14 @@ FLAG_ON_ONLY_ROUTES = {
     ("POST", "/api/v1/tenants/{tenant_id}/team/members/{user_id}/mfa-reset"),
     ("POST", "/api/v1/tenants/{tenant_id}/agency/grants"),
     ("DELETE", "/api/v1/tenants/{tenant_id}/agency/grants/{grant_id}"),
+    # Phase D2a native WhatsApp: 404 while META_NATIVE_ENABLED is off (the test default).
+    ("GET", "/api/v1/tenants/{tenant_id}/meta/whatsapp/connect/start"),
+    ("POST", "/api/v1/tenants/{tenant_id}/meta/whatsapp/connect/callback"),
+    ("GET", "/api/v1/tenants/{tenant_id}/meta/whatsapp/accounts"),
+    ("GET", "/api/v1/tenants/{tenant_id}/meta/whatsapp/accounts/{account_id}"),
+    ("PATCH", "/api/v1/tenants/{tenant_id}/meta/whatsapp/accounts/{account_id}/ai-settings"),
+    ("DELETE", "/api/v1/tenants/{tenant_id}/meta/whatsapp/accounts/{account_id}"),
+    ("DELETE", "/api/v1/tenants/{tenant_id}/meta/whatsapp/accounts/{account_id}/hard"),
 }
 
 
@@ -189,6 +197,7 @@ def test_every_openapi_route_role_and_cross_tenant(
         grant_id=uuid4(),
         link_id=uuid4(),
         case_id=uuid4(),
+        account_id=uuid4(),
     )
     extra, extra_payload = logged_in(app, "matrix-target@example.com")
     db.add(Membership(tenant_id=tid, user_id=UUID(extra_payload["id"]), role="viewer"))
@@ -450,7 +459,7 @@ def test_exact_route_contract_and_operator_knowledge(app: Any) -> None:
         for method, operation in methods.items()
         if method.upper() in {"GET", "POST", "PUT", "PATCH", "DELETE"}
     }
-    assert len(actual) == len(TENANT_ROUTE_ROLES) == 108
+    assert len(actual) == len(TENANT_ROUTE_ROLES) == 115
     assert actual == TENANT_ROUTE_ROLES
     base = "/api/v1/tenants/{tenant_id}/bots/{bot_id}"
     for suffix in (
