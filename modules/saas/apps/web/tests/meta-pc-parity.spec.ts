@@ -392,6 +392,53 @@ test("WhatsApp pages without a number lead to the connect button on Channels", a
   ).toBeVisible();
 });
 
+// --- One Channels page: the D-web shell page is gone ----------------------------------------
+// (Its state checks moved here, against the Channels page that replaced it.)
+
+test("the leftover /channels/native shell page is removed; Channels is in the menu", async ({
+  page,
+}) => {
+  await setupWhatsapp(page, { numbers: [NUMBER] });
+  const response = await page.goto(`${URL_CHANNELS}/native`);
+  expect(response?.status()).toBe(404);
+  await page.goto(`/app/${META_TENANT}`);
+  await expect(
+    page
+      .getByRole("navigation", { name: "Workspace navigation" })
+      .first()
+      .getByRole("link", { name: "Channels", exact: true }),
+  ).toHaveAttribute("href", URL_CHANNELS);
+});
+
+test("Channels WhatsApp: 403 shows the forbidden state", async ({ page }) => {
+  await setupWhatsapp(page, { failFirst: 403 });
+  await page.goto(URL_CHANNELS);
+  await expect(
+    page.getByTestId("meta-whatsapp-numbers").getByTestId("meta-state-forbidden"),
+  ).toContainText("Your role cannot open this page.");
+});
+
+test("Channels at phone width: cards fit without sideways scrolling, also right-to-left", async ({
+  page,
+}) => {
+  await setupWhatsapp(page, { role: "owner", numbers: [NUMBER] });
+  await page.setViewportSize({ width: 375, height: 760 });
+  await page.goto(URL_CHANNELS);
+  await expect(page.getByTestId(`meta-account-${NUMBER.id}`)).toBeVisible();
+  for (const dir of ["ltr", "rtl"]) {
+    await page.evaluate(
+      (value) => document.documentElement.setAttribute("dir", value),
+      dir,
+    );
+    const overflow = await page.evaluate(
+      () =>
+        document.documentElement.scrollWidth -
+        document.documentElement.clientWidth,
+    );
+    expect(overflow, `horizontal overflow in ${dir}`).toBeLessThanOrEqual(0);
+  }
+});
+
 // --- Shell: duplicate React keys --------------------------------------------------------------
 
 test("command palette lists Conversations and Inbox once each, no duplicate-key warning", async ({
