@@ -7,6 +7,7 @@ import { useState } from "react";
 import type { CampaignPage, FacebookCampaign } from "@/lib/many-facebook/types";
 import { manyRequest } from "@/lib/many";
 import { orgRoleSatisfies } from "@/lib/org-role";
+import { AutomationsUnified } from "@/lib/many-channels/automations-unified";
 import { PageState } from "@/lib/page-state";
 import { useSession } from "@/lib/session";
 import { DataTable, Notice, PageHeader, StatusBadge } from "@/lib/ui";
@@ -39,7 +40,7 @@ interface Loaded {
  */
 import "@/app/section-tabs.css";
 
-export default function AutomationsPage() {
+function LegacyAutomations() {
   const params = useParams<{ tenant: string }>();
   const tenantId = params.tenant;
   const { role, loading } = useOrgRole(tenantId);
@@ -202,6 +203,33 @@ export default function AutomationsPage() {
           <Link href="/platform/logs">Automation log</Link>
         </p>
       )}
+    </>
+  );
+}
+
+/**
+ * W4: with Many's organization-wide view on, the unified list (all three channels, counts, on/off,
+ * run log); otherwise the read-only list above, exactly as before.
+ */
+export default function AutomationsPage() {
+  const params = useParams<{ tenant: string }>();
+  const tenantId = params.tenant;
+  const { role, loading } = useOrgRole(tenantId);
+  if (loading) return null;
+  return (
+    <>
+      <AutomationsUnified
+        header={
+          <PageHeader
+            title="Automations"
+            purpose="Every campaign that runs on its own, across your channels."
+          />
+        }
+        scope={{ kind: "org", tenantId }}
+        tenantId={tenantId}
+        role={role}
+        fallback={<LegacyAutomations />}
+      />
     </>
   );
 }

@@ -126,6 +126,13 @@ ROUTES: Final[tuple[ManyRoute, ...]] = (
     _r("DELETE", "/org-channels/instagram/accounts/{account_id}", "channels.disconnect"),
     _r("GET", "/org-channels/instagram/connect/start", "channels.connect"),
     _r("POST", "/org-channels/instagram/accounts/{account_id}/reconnect", "channels.connect"),
+    # --- Unified Automations (W4): same flag as W3; Instagram campaigns of this workspace.
+    _r("GET", "/org-channels/automations", "campaigns.read"),
+    _r("POST", "/org-channels/automations/instagram", "campaigns.manage"),
+    _r("PATCH", "/org-channels/automations/instagram/{campaign_id}", "campaigns.manage"),
+    _r("POST", "/org-channels/automations/instagram/{campaign_id}/activate", "campaigns.manage"),
+    _r("POST", "/org-channels/automations/instagram/{campaign_id}/pause", "campaigns.manage"),
+    _r("GET", "/org-channels/automations/{platform}/{automation_id}/log", "campaigns.read"),
     # --- Instagram routes that are workspace-scoped in Many: staff only ---------------------
     _r("GET", "/meta/connect/start", "channels.connect", staff=True),
     _r("POST", "/instagram/accounts/{account_id}/reconnect", "channels.connect", staff=True),

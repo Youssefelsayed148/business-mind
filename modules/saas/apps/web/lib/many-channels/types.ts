@@ -86,3 +86,26 @@ export interface OrgChannelAccount {
   token_expires_at: string | null;
   updated_at: string | null;
 }
+
+/** One row of the unified Automations list (`org-channels/automations`). */
+export interface OrgAutomation {
+  id: string;
+  platform: "instagram" | "facebook" | "whatsapp";
+  kind: "comment_to_dm" | "outreach";
+  name: string;
+  account_id: string | null;
+  account_name: string | null;
+  status: string;
+  enabled: boolean;
+  triggers: number;
+  sent: number;
+  failed: number;
+  updated_at: string | null;
+}
+
+export interface AutomationLogEntry {
+  id: string;
+  action: string;
+  created_at: string;
+  details: Record<string, unknown> | null;
+}
