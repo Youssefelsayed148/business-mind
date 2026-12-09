@@ -157,13 +157,11 @@ test("theme preset drives the preview and is saved with the form", async ({
 }) => {
   const { patches } = await openSettings(page);
   await page.getByRole("radio", { name: /Midnight glass/ }).check();
-  const preview = page.getByTestId("widget-preview-frame");
-  await expect(preview).toHaveAttribute("srcdoc", /--w-header:#1e1b4b/);
-  await expect(preview).toHaveAttribute(
-    "srcdoc",
-    /data-widget-variant="glass"/,
-  );
   const inner = page.frameLocator('[data-testid="widget-preview-frame"]');
+  await expect(inner.locator(".widget-frame")).toHaveAttribute(
+    "data-widget-variant",
+    "glass",
+  );
   await expect(inner.locator(".widget-header")).toHaveCSS(
     "background-color",
     "rgb(30, 27, 75)",
@@ -197,14 +195,107 @@ test("an untouched bot sends no theme and the default preview keeps today's look
   page,
 }) => {
   const { patches } = await openSettings(page);
-  await expect(page.getByTestId("widget-preview-frame")).not.toHaveAttribute(
-    "srcdoc",
+  const inner = page.frameLocator('[data-testid="widget-preview-frame"]');
+  await expect(inner.locator(".widget-frame")).not.toHaveAttribute(
+    "style",
     /--w-header:/,
   );
   await save(page);
   await expect.poll(() => patches.length).toBe(1);
   expect((patches[0].config as Record<string, unknown>).theme).toBeUndefined();
 });
+
+for (const viewport of [
+  { width: 1440, height: 700, sticky: true },
+  { width: 1024, height: 600, sticky: true },
+  { width: 375, height: 667, sticky: false },
+]) {
+  test(`preview stays accessible and interactive at ${viewport.width}px`, async ({
+    page,
+  }) => {
+    await page.setViewportSize(viewport);
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    const { patches } = await openSettings(page, {
+      config: { opening_questions: ["Preview question"] },
+    });
+    const preview = page.getByTestId("widget-preview");
+    const inner = page.frameLocator('[data-testid="widget-preview-frame"]');
+    await expect(preview).toHaveCount(1);
+    await expect(inner.locator(".widget-brand-mark .bot-mark")).toBeVisible();
+    await expect(preview).toHaveCSS(
+      "position",
+      viewport.sticky ? "sticky" : "static",
+    );
+    const navigation = page.getByRole("navigation", {
+      name: "Settings sections",
+    });
+    if (viewport.sticky) {
+      for (const name of [
+        "Identity",
+        "Appearance",
+        "Messages",
+        "Handoff",
+        "Access",
+        "AI",
+      ]) {
+        await navigation.getByRole("link", { name, exact: true }).click();
+        await expect(preview).toBeInViewport({ ratio: 0.99 });
+      }
+    } else {
+      await navigation.getByRole("link", { name: "Live preview" }).click();
+      await expect(preview).toBeInViewport({ ratio: 0.99 });
+    }
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+    ).toBe(viewport.width);
+
+    await page.getByLabel("Assistant name").fill("Live assistant");
+    await page.locator('[name="welcome_en"]').fill("A live welcome");
+    await expect(inner.locator(".widget-title")).toHaveText("Live assistant");
+    await expect(inner.getByText("A live welcome")).toBeVisible();
+    const avatar = new URL("/preview-avatar.svg", page.url()).href;
+    await page.route(avatar, (route) =>
+      route.fulfill({
+        contentType: "image/svg+xml",
+        body: '<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32"><circle cx="16" cy="16" r="16"/></svg>',
+      }),
+    );
+    await page
+      .getByLabel("Widget avatar (public http(s) image URL)")
+      .fill(avatar);
+    await expect(inner.locator(".widget-brand-mark img")).toHaveAttribute(
+      "src",
+      avatar,
+    );
+    await expect(patches).toHaveLength(0);
+    await inner.getByRole("button", { name: "Preview question" }).click();
+    await expect(inner.locator(".widget-bubble.visitor")).toHaveText(
+      "Preview question",
+    );
+    await inner.getByRole("textbox").fill("Unsent preview draft");
+    await page.getByLabel("Widget position").selectOption("left");
+    await page.getByRole("button", { name: "Dark page" }).click();
+    await expect(inner.getByRole("textbox")).toHaveValue(
+      "Unsent preview draft",
+    );
+    await expect(preview.locator("[data-position]")).toHaveAttribute(
+      "data-position",
+      "left",
+    );
+    await inner.getByRole("button", { name: "Close chat" }).click();
+    await page.getByRole("button", { name: "Open preview chat" }).click();
+    await expect(inner.getByRole("textbox")).toHaveValue(
+      "Unsent preview draft",
+    );
+    await inner.getByRole("button", { name: "Send", exact: true }).click();
+    await expect(
+      inner.getByText("Unsent preview draft", { exact: true }),
+    ).toBeVisible();
+    await expect(inner.getByRole("textbox")).toHaveValue("");
+    await save(page);
+    await expect.poll(() => patches.length).toBe(1);
+  });
+}
 
 test("per-slot palette and picker; low contrast warns and can be fixed", async ({
   page,
@@ -392,17 +483,22 @@ test("widget frame applies the saved theme through CSS variables", async ({
   expect(brand.at(-1)?.colour).toBe("#c2410c");
 });
 
-test("widget frame without a theme keeps today's look", async ({ page }) => {
+test("widget frame without a theme uses a neutral header and preserves the brand accents", async ({
+  page,
+}) => {
   await captureBrand(page);
   await page.route("**/api/public/v1/widgets/plain/config", (route) =>
     route.fulfill({ json: frameConfig({}) }),
   );
   await page.goto("/widget/frame?locator=plain");
   await expect(page.getByTestId("widget-title")).toHaveText("Theme check");
-  await expect(page.locator(".widget-header")).toHaveCSS(
-    "background-color",
-    "rgb(18, 52, 86)",
-  );
+  const surface = await page
+    .getByTestId("widget-frame-body")
+    .evaluate((frame) => getComputedStyle(frame).backgroundColor);
+  const header = page.locator(".widget-header");
+  await expect(header).toHaveCSS("background-color", surface);
+  await expect(header).toHaveCSS("box-shadow", /rgb\(18, 52, 86\)/);
+  await expect(header.locator(".widget-brand-mark .bot-mark")).toBeVisible();
   await expect(page.getByTestId("widget-send")).toHaveCSS(
     "background-color",
     "rgb(18, 52, 86)",

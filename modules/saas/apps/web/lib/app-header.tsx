@@ -5,12 +5,37 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import * as api from "./api";
 import { roleSatisfies, useSession } from "./session";
 import { Icon } from "./icons";
-import { LinkButton } from "./ui";
 import { ThemeToggle } from "./theme";
-import { visibleMenu } from "./menu";
+import { BotMark } from "./bot-mark";
+import { WorkspaceSwitcher } from "./workspace-switcher";
+import { ChannelIcon } from "./channel-icon";
+import { visibleMenu, type MenuEntry } from "./menu";
 import { ORG_ROLE_LABEL } from "./org-role";
-import { switchTarget } from "./org-switch";
 import { useOrgRole } from "./use-org-role";
+
+/** Icon for a Business Mind channel menu entry (menu.ts is data only). */
+function menuSymbol(entry: MenuEntry) {
+  switch (entry.label) {
+    case "WhatsApp":
+      return <ChannelIcon channel="whatsapp" size={18} />;
+    case "Facebook":
+      return <ChannelIcon channel="messenger" size={18} />;
+    case "Instagram":
+      return <ChannelIcon channel="instagram" size={18} />;
+    case "Many overview":
+      return <Icon name="operations" />;
+    case "Leads":
+      return <Icon name="contacts" />;
+    case "Messages":
+      return <Icon name="messages" />;
+    case "Logs":
+      return <Icon name="file-text" />;
+    case "Automations":
+      return <Icon name="sparkle" />;
+    default:
+      return <Icon name="conversations" />;
+  }
+}
 
 type Destination = {
   label: string;
@@ -22,6 +47,8 @@ type Destination = {
   except?: (pathname: string) => boolean;
   /** Command-palette entry only: not shown in the sidebar. */
   paletteOnly?: boolean;
+  /** Sidebar section override (Business Mind channel pages). */
+  group?: string;
 };
 export function AppShell({
   tenantId,
@@ -42,16 +69,13 @@ export function AppShell({
   const palette = useRef<HTMLDialogElement>(null);
   const drawer = useRef<HTMLDialogElement>(null);
   const trigger = useRef<HTMLElement | null>(null);
-  const membership = me?.memberships.find((m) => m.tenant_id === tenantId);
+  const membership = me?.memberships?.find((m) => m.tenant_id === tenantId);
   const organizations = me?.is_platform_staff
     ? (staffOrganizations ?? []).map((org) => ({
         tenant_id: org.id,
         tenant_name: org.name,
       }))
     : (me?.memberships ?? []);
-  // One organization and no staff flag: nothing to switch, so no switcher (12.3).
-  const showSwitcher =
-    Boolean(me?.is_platform_staff) || organizations.length > 1;
   const organizationName =
     organizations.find((org) => org.tenant_id === tenantId)?.tenant_name ??
     membership?.tenant_name;
@@ -73,7 +97,7 @@ export function AppShell({
         {
           label: "Bots",
           href: "/platform/bots",
-          symbol: <Icon name="sparkle" />,
+          symbol: <Icon name="bot" />,
         },
         {
           label: "Organizations",
@@ -95,13 +119,12 @@ export function AppShell({
           href: "/platform/operations",
           symbol: <Icon name="operations" />,
         },
-        ...visibleMenu({ isStaff: true, role: null }).map(
-          ({ entry, href }) => ({
-            label: entry.label,
-            href,
-            symbol: <Icon name="external" />,
-          }),
-        ),
+        ...visibleMenu({ isStaff: true, role: null }).map(({ entry, href }) => ({
+          label: entry.label,
+          href,
+          symbol: menuSymbol(entry),
+          group: "Many and channels",
+        })),
         {
           label: "Organization workspaces",
           href: "/app",
@@ -116,7 +139,7 @@ export function AppShell({
                 {
                   label: "Bots",
                   href: `${base}/bots`,
-                  symbol: <Icon name="sparkle" />,
+                  symbol: <Icon name="bot" />,
                   except: inConversations,
                 },
               ]
@@ -137,7 +160,7 @@ export function AppShell({
             href: `${base}/analytics`,
             symbol: <Icon name="insights" />,
           },
-          // Many channel pages (Phase 4C): shown by role; the API still decides.
+          // Channel pages: shown by role; the API still decides.
           ...visibleMenu({
             isStaff: false,
             role: orgRole,
@@ -145,7 +168,8 @@ export function AppShell({
           }).map(({ entry, href }) => ({
             label: entry.label,
             href,
-            symbol: <Icon name="conversations" />,
+            symbol: menuSymbol(entry),
+            group: "Channels",
           })),
           ...(roleSatisfies(role, "admin")
             ? [
@@ -239,48 +263,142 @@ export function AppShell({
         pathname.startsWith(`${href}/`))
     );
   }
-  const navigation = (
-    <>
-      <Link className="brand" href={platform ? "/platform" : "/app"}>
-        <span className="brand-mark" aria-hidden="true">
-          <Icon name="sparkle" size={20} />
-        </span>
-        <span>
-          Website Chatbot
-          <small>{platform ? "Platform administration" : "AI workspace"}</small>
-        </span>
-      </Link>
-      <p className="nav-caption">{platform ? "ADMINISTRATION" : "WORKSPACE"}</p>
-      <nav
-        aria-label={platform ? "Platform navigation" : "Workspace navigation"}
-      >
-        {destinations
-          .filter((link) => !link.paletteOnly)
-          .map((link) => (
-            <Link
-              key={link.href}
-              href={link.href}
-              title={link.label}
-              aria-current={active(link) ? "page" : undefined}
-              onClick={() => drawer.current?.close()}
+  // Sidebar groups: daily work first, organization admin second, staff shortcuts last.
+  const ORGANIZATION_LINKS = new Set([
+    "Request a change",
+    "Team",
+    "Tenant data and audit",
+  ]);
+  const sectionFor = (link: Destination) =>
+    link.group
+      ? link.group
+      : platform
+      ? link.href === "/app"
+        ? "Shortcuts"
+        : "Administration"
+      : link.href === "/platform"
+        ? "Staff"
+        : ORGANIZATION_LINKS.has(link.label)
+          ? "Organization"
+          : "Workspace";
+  const sidebarLinks = destinations.filter((link) => !link.paletteOnly);
+  const sections = [...new Set(sidebarLinks.map(sectionFor))];
+  /** Sidebar and mobile drawer share this; ids and test hooks only on the sidebar copy. */
+  const renderNavigation = (place: "sidebar" | "drawer") => {
+    return (
+      <>
+        <div className="sidebar-top">
+          <Link className="brand" href={platform ? "/platform" : "/app"}>
+            <span className="brand-mark" aria-hidden="true">
+              <BotMark size={22} />
+            </span>
+            <span className="brand-text">
+              Business Mind
+              <small>{platform ? "Platform console" : "Chatbot and channels"}</small>
+            </span>
+          </Link>
+          {place === "sidebar" && (
+            <button
+              className="icon-button collapse-button"
+              type="button"
+              aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+              title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+              onClick={() => setCollapsed(!collapsed)}
             >
-              <span aria-hidden="true" className="nav-symbol">
-                {link.symbol}
-              </span>
-              <span>{link.label}</span>
-            </Link>
+              {collapsed ? (
+                <>
+                  <span className="rail-logo">
+                    <BotMark size={22} />
+                  </span>
+                  <Icon name="panel-left-open" className="rail-open" />
+                </>
+              ) : (
+                <Icon name="panel-left-close" />
+              )}
+            </button>
+          )}
+        </div>
+        {me && (
+          <WorkspaceSwitcher
+            tenantId={tenantId}
+            platform={platform}
+            place={place}
+            collapsed={place === "sidebar" ? collapsed : false}
+            onCloseDrawer={() => drawer.current?.close()}
+          />
+        )}
+        {me?.is_platform_staff && staffOrganizationsError && (
+          <p className="sidebar-alert" role="alert">
+            {staffOrganizationsError}
+          </p>
+        )}
+        <nav
+          aria-label={platform ? "Platform navigation" : "Workspace navigation"}
+        >
+          {sections.map((section) => (
+            <div className="nav-section" key={section}>
+              <p className="nav-caption">{section}</p>
+              {sidebarLinks
+                .filter((link) => sectionFor(link) === section)
+                .map((link) => (
+                  <Link
+                    key={link.href}
+                    href={link.href}
+                    title={link.label}
+                    aria-current={active(link) ? "page" : undefined}
+                    onClick={() => drawer.current?.close()}
+                  >
+                    <span aria-hidden="true" className="nav-symbol">
+                      {link.symbol}
+                    </span>
+                    <span>{link.label}</span>
+                  </Link>
+                ))}
+            </div>
           ))}
-      </nav>
-      <div className="sidebar-bottom">
-        <p className="muted">
-          {platform
-            ? "Staff tools · audited actions"
-            : "Your conversations, connected."}
-        </p>
-        <ThemeToggle />
-      </div>
-    </>
-  );
+        </nav>
+        <div className="sidebar-bottom">
+          {me && (
+            <div className="user-card">
+              <Link
+                href="/account"
+                className="user-link"
+                aria-label="Account"
+                title="Account settings"
+                onClick={() => drawer.current?.close()}
+              >
+                <span className="user-avatar" aria-hidden="true">
+                  {(me.email ?? "").slice(0, 2).toUpperCase() || "U"}
+                </span>
+                <span className="user-meta">
+                  <span className="user-email">{me.email}</span>
+                  <small>
+                    {platform
+                      ? "Platform staff"
+                      : orgRole
+                        ? ORG_ROLE_LABEL[orgRole]
+                        : (role ?? "Member")}
+                  </small>
+                </span>
+              </Link>
+              <span className="user-actions">
+                <ThemeToggle />
+                <button
+                  className="icon-button"
+                  type="button"
+                  aria-label="Sign out"
+                  title="Sign out"
+                  onClick={() => void signOut()}
+                >
+                  <Icon name="logout" />
+                </button>
+              </span>
+            </div>
+          )}
+        </div>
+      </>
+    );
+  };
   return (
     <div
       className={`app-shell ${platform ? "platform-shell" : ""}`}
@@ -289,108 +407,22 @@ export function AppShell({
       <a className="skip-link" href="#workspace-content">
         Skip to content
       </a>
-      <aside className="sidebar">
-        {navigation}
-        <button
-          className="quiet-button collapse-button"
-          type="button"
-          aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-          onClick={() => setCollapsed(!collapsed)}
-        >
-          <Icon name={collapsed ? "chevrons-right" : "chevrons-left"} />
-        </button>
-      </aside>
+      <aside className="sidebar">{renderNavigation("sidebar")}</aside>
       <div className="workspace-body">
         <header className="app-header">
           <button
-            className="quiet-button mobile-menu"
+            className="icon-button mobile-menu"
             type="button"
             aria-label="Open navigation"
             onClick={() => drawer.current?.showModal()}
           >
             <Icon name="menu" />
           </button>
-          <span
-            className={`context-badge ${platform ? "staff-badge" : ""}`}
-            data-testid="workspace-context"
-          >
-            {platform && <Icon name="shield" size={14} />}
-            {platform
-              ? "Platform admin"
-              : tenantId
-                ? `Organization workspace · ${organizationName ?? "Workspace"} · ${orgRole ? ORG_ROLE_LABEL[orgRole] : (role ?? "Checking access")}`
-                : "Your organizations"}
-          </span>
-          <button
-            className="quiet-button search-trigger"
-            type="button"
-            onClick={openPalette}
-            aria-label="Open command palette"
-          >
-            <Icon name="search" className="search-icon" size={16} />
-            Search pages <kbd>⌘ / Ctrl K</kbd>
-          </button>
-          {me && (
-            <nav aria-label="Organization" className="account-nav">
-              {showSwitcher && (
-                <label className="sr-only" htmlFor="org-selector">
-                  Organization
-                </label>
-              )}
-              {showSwitcher && (
-                <select
-                  id="org-selector"
-                  aria-label="Organization selector"
-                  value={tenantId ?? ""}
-                  onChange={(event) => {
-                    const id = event.target.value;
-                    const archived =
-                      me.is_platform_staff &&
-                      staffOrganizations?.some(
-                        (org) => org.id === id && org.status === "archived",
-                      );
-                    router.push(
-                      switchTarget({
-                        pathname,
-                        currentTenantId: tenantId,
-                        nextTenantId: id,
-                        isStaff: me.is_platform_staff,
-                        archived: Boolean(archived),
-                      }),
-                    );
-                  }}
-                >
-                  {!tenantId && <option value="">Switch organization</option>}
-                  {organizations.map((m) => (
-                    <option key={m.tenant_id} value={m.tenant_id}>
-                      {m.tenant_name}
-                    </option>
-                  ))}
-                </select>
-              )}
-              {me.is_platform_staff && staffOrganizationsError && (
-                <span role="alert">{staffOrganizationsError}</span>
-              )}
-              <LinkButton href="/account" variant="secondary" size="sm">
-                Account
-              </LinkButton>
-              <button
-                className="quiet-button"
-                type="button"
-                title={me.email}
-                onClick={() => void signOut()}
-              >
-                Sign out
-              </button>
-            </nav>
-          )}
-        </header>
-        <div id="workspace-content" className="workspace-content" tabIndex={-1}>
           <nav aria-label="Breadcrumb" className="breadcrumbs">
             <Link href={platform ? "/platform" : "/app"}>
               {platform ? "Platform" : "Workspaces"}
             </Link>
-            <span aria-hidden="true">/</span>
+            <Icon name="chevron-right" size={14} className="crumb-sep" />
             <span>
               {platform
                 ? "Administration"
@@ -398,14 +430,26 @@ export function AppShell({
             </span>
             {tenantId && (
               <>
-                <span aria-hidden="true">/</span>
-                <span>
+                <Icon name="chevron-right" size={14} className="crumb-sep" />
+                <span aria-current="page">
                   {links.find((link) => active(link))?.label ??
                     (me?.is_platform_staff ? "Bot workspace" : "Conversations")}
                 </span>
               </>
             )}
           </nav>
+          <button
+            className="search-trigger"
+            type="button"
+            onClick={openPalette}
+            aria-label="Open command palette"
+          >
+            <Icon name="search" className="search-icon" size={15} />
+            <span className="search-label">Search pages</span>
+            <kbd>Ctrl K</kbd>
+          </button>
+        </header>
+        <div id="workspace-content" className="workspace-content" tabIndex={-1}>
           {children}
         </div>
       </div>
@@ -422,7 +466,7 @@ export function AppShell({
         >
           Close navigation
         </button>
-        {navigation}
+        {renderNavigation("drawer")}
       </dialog>
       <dialog
         ref={palette}

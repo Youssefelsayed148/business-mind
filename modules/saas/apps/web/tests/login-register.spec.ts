@@ -8,18 +8,12 @@
 import { expect, test } from "@playwright/test";
 
 test.describe("Landing, login and register redirect", () => {
-  test("landing shows the product and a Sign in button, no Register", async ({
-    page,
-  }) => {
+  test("the root opens the sign-in screen, no Register", async ({ page }) => {
     await page.goto("/");
-    await expect(page.getByRole("heading", { level: 1 })).toHaveText(
-      "Website Chatbot",
-    );
+    await expect(page).toHaveURL(/\/login$/);
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Sign in");
     await expect(page.getByText("Application foundation")).toHaveCount(0);
     await expect(page.getByRole("link", { name: "Register" })).toHaveCount(0);
-    const signIn = page.getByRole("link", { name: "Sign in" });
-    await expect(signIn).toBeVisible();
-    await expect(signIn).toHaveAttribute("href", "/login");
   });
 
   test("login page has no Register link and shows the admin hint", async ({

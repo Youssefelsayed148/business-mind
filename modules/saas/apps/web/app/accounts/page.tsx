@@ -9,6 +9,7 @@ import {
 } from "@/lib/accounts-return";
 import { useSession } from "@/lib/session";
 import { Loading, Notice } from "@/lib/ui";
+import { AuthBrand } from "@/lib/auth-brand";
 
 /**
  * Kept for old Instagram and Meta redirects (`/accounts?connected=true`). It reads the
@@ -38,12 +39,14 @@ export default function AccountsReturnPage() {
   if (!loading && !me && error) {
     return (
       <main className="auth-page">
+        <AuthBrand />
         <Notice message={error} tone="error" />
       </main>
     );
   }
   return (
     <main className="auth-page">
+      <AuthBrand />
       <Loading label="Taking you to your channels..." />
     </main>
   );

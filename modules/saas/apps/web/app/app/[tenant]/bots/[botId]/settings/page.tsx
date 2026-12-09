@@ -44,6 +44,7 @@ const SECTIONS = [
   { id: "access", label: "Access" },
   { id: "ai", label: "AI" },
 ];
+const PREVIEW_SECTION = { id: "live-preview", label: "Live preview" };
 
 /** "12 / 100" style counter shown in a field hint. */
 function Count({ value, max }: { value: string; max: number }) {
@@ -459,7 +460,7 @@ export default function BotSettingsPage() {
         <Notice message="Only platform operators can edit bot settings." />
       )}
       <SectionNav
-        items={SECTIONS}
+        items={[...SECTIONS, PREVIEW_SECTION]}
         active={activeSection}
         label="Settings sections"
         onClick={(event) => {
@@ -468,419 +469,435 @@ export default function BotSettingsPage() {
           if (id) setActiveSection(id);
         }}
       />
-      <form
-        className="settings-form"
-        id="bot-settings-form"
-        onSubmit={onSave}
-        onChange={() => setSaved(false)}
-      >
-        <FormSection
-          id="identity"
-          title="Identity"
-          description="How the assistant introduces itself and the business it speaks for."
+      <div className="settings-columns">
+        <form
+          className="settings-form"
+          id="bot-settings-form"
+          onSubmit={onSave}
+          onChange={() => setSaved(false)}
         >
-          <div className="field-grid">
-            <Field
-              label="Assistant name"
-              hint={<Count value={assistantName} max={100} />}
-              {...err("assistant_name")}
-            >
-              {(control) => (
-                <input
-                  {...control}
-                  name="assistant_name"
-                  disabled={!canEdit}
-                  required
-                  maxLength={100}
-                  placeholder="e.g. Aida"
-                  value={assistantName}
-                  onChange={(event) => setAssistantName(event.target.value)}
-                />
-              )}
-            </Field>
-            <Field
-              label="Business name"
-              hint={
-                <>
-                  Defaults to the organization name; edit it if customers know
-                  the business by another name.{" "}
-                  <Count value={businessName} max={100} />
-                </>
-              }
-              {...err("business_name")}
-            >
-              {(control) => (
-                <input
-                  {...control}
-                  name="business_name"
-                  disabled={!canEdit}
-                  maxLength={100}
-                  value={businessName}
-                  onChange={(event) => setBusinessNameEdit(event.target.value)}
-                />
-              )}
-            </Field>
-            <Field
-              className="field-wide"
-              label="Business description"
-              hint={
-                <>
-                  A short summary of what the business does and who it serves.{" "}
-                  <Count value={businessDescription} max={1000} />
-                </>
-              }
-              {...err("business_description")}
-            >
-              {(control) => (
-                <textarea
-                  {...control}
-                  dir="auto"
-                  name="business_description"
-                  disabled={!canEdit}
-                  rows={3}
-                  maxLength={1000}
-                  placeholder="e.g. A family-run bakery in Cairo, open daily."
-                  value={businessDescription}
-                  onChange={(event) =>
-                    setBusinessDescription(event.target.value)
-                  }
-                />
-              )}
-            </Field>
-            <Field
-              label="Default language"
-              hint="The language the assistant and widget use by default."
-              {...err("default_language")}
-            >
-              {(control) => (
-                <select
-                  {...control}
-                  name="default_language"
-                  disabled={!canEdit}
-                  value={defaultLanguage}
-                  onChange={(event) =>
-                    setDefaultLanguage(event.target.value as "en" | "ar")
-                  }
-                >
-                  <option value="en">English</option>
-                  <option value="ar">العربية</option>
-                </select>
-              )}
-            </Field>
-            <Field
-              label="Knowledge language"
-              hint="The language your knowledge base is written in. Used to find answers when a visitor writes in the other language. Leave as the default language if they match."
-              {...err("knowledge_language")}
-            >
-              {(control) => (
-                <select
-                  {...control}
-                  name="knowledge_language"
-                  disabled={!canEdit}
-                  value={knowledgeLanguage}
-                  onChange={(event) =>
-                    setKnowledgeLanguage(event.target.value as "" | "en" | "ar")
-                  }
-                >
-                  <option value="">Same as default language</option>
-                  <option value="en">English</option>
-                  <option value="ar">العربية</option>
-                </select>
-              )}
-            </Field>
-          </div>
-        </FormSection>
-
-        <FormSection
-          id="appearance"
-          title="Appearance"
-          description="Colour, avatar, position and the widget theme, with a live preview."
-          data-testid="settings-appearance"
-        >
-          <div className="field-grid">
-            <BrandColourField
-              label="Widget colour (hex, e.g. #1a2b3c)"
-              value={colour}
-              onChange={setColour}
-              disabled={!canEdit}
-              error={fieldErrors["colour"] ?? null}
-              errorTestId="field-error-colour"
-            />
-            <Field
-              label="Widget position"
-              hint="Which side of the page the launcher sits on."
-              {...err("position")}
-            >
-              {(control) => (
-                <select
-                  {...control}
-                  name="position"
-                  disabled={!canEdit}
-                  value={position}
-                  onChange={(event) =>
-                    setPosition(event.target.value as "left" | "right")
-                  }
-                >
-                  <option value="left">Left</option>
-                  <option value="right">Right</option>
-                </select>
-              )}
-            </Field>
-            <Field
-              className="field-wide"
-              label="Widget avatar (public http(s) image URL)"
-              hint="Optional. A square image works best."
-              {...err("avatar")}
-            >
-              {(control) => (
-                <input
-                  {...control}
-                  name="avatar"
-                  disabled={!canEdit}
-                  placeholder="https://example.com/avatar.png"
-                  value={avatar}
-                  onChange={(event) => setAvatar(event.target.value)}
-                />
-              )}
-            </Field>
-          </div>
-          <section
-            aria-label="Widget appearance"
-            className="theme-appearance"
-            data-testid="widget-appearance"
+          <FormSection
+            id="identity"
+            title="Identity"
+            description="How the assistant introduces itself and the business it speaks for."
           >
-            <div>
-              <h3>Widget appearance</h3>
-              <p className="muted">
-                Pick a preset, then adjust any colour. The preview shows the
-                widget exactly as visitors will see it; Save settings applies
-                it.
-              </p>
-              <WidgetThemeEditor
-                draft={themeDraft}
-                brand={colour}
+            <div className="field-grid">
+              <Field
+                label="Assistant name"
+                hint={<Count value={assistantName} max={100} />}
+                {...err("assistant_name")}
+              >
+                {(control) => (
+                  <input
+                    {...control}
+                    name="assistant_name"
+                    disabled={!canEdit}
+                    required
+                    maxLength={100}
+                    placeholder="e.g. Aida"
+                    value={assistantName}
+                    onChange={(event) => setAssistantName(event.target.value)}
+                  />
+                )}
+              </Field>
+              <Field
+                label="Business name"
+                hint={
+                  <>
+                    Defaults to the organization name; edit it if customers know
+                    the business by another name.{" "}
+                    <Count value={businessName} max={100} />
+                  </>
+                }
+                {...err("business_name")}
+              >
+                {(control) => (
+                  <input
+                    {...control}
+                    name="business_name"
+                    disabled={!canEdit}
+                    maxLength={100}
+                    value={businessName}
+                    onChange={(event) =>
+                      setBusinessNameEdit(event.target.value)
+                    }
+                  />
+                )}
+              </Field>
+              <Field
+                className="field-wide"
+                label="Business description"
+                hint={
+                  <>
+                    A short summary of what the business does and who it serves.{" "}
+                    <Count value={businessDescription} max={1000} />
+                  </>
+                }
+                {...err("business_description")}
+              >
+                {(control) => (
+                  <textarea
+                    {...control}
+                    dir="auto"
+                    name="business_description"
+                    disabled={!canEdit}
+                    rows={3}
+                    maxLength={1000}
+                    placeholder="e.g. A family-run bakery in Cairo, open daily."
+                    value={businessDescription}
+                    onChange={(event) =>
+                      setBusinessDescription(event.target.value)
+                    }
+                  />
+                )}
+              </Field>
+              <Field
+                label="Default language"
+                hint="The language the assistant and widget use by default."
+                {...err("default_language")}
+              >
+                {(control) => (
+                  <select
+                    {...control}
+                    name="default_language"
+                    disabled={!canEdit}
+                    value={defaultLanguage}
+                    onChange={(event) =>
+                      setDefaultLanguage(event.target.value as "en" | "ar")
+                    }
+                  >
+                    <option value="en">English</option>
+                    <option value="ar">العربية</option>
+                  </select>
+                )}
+              </Field>
+              <Field
+                label="Knowledge language"
+                hint="The language your knowledge base is written in. Used to find answers when a visitor writes in the other language. Leave as the default language if they match."
+                {...err("knowledge_language")}
+              >
+                {(control) => (
+                  <select
+                    {...control}
+                    name="knowledge_language"
+                    disabled={!canEdit}
+                    value={knowledgeLanguage}
+                    onChange={(event) =>
+                      setKnowledgeLanguage(
+                        event.target.value as "" | "en" | "ar",
+                      )
+                    }
+                  >
+                    <option value="">Same as default language</option>
+                    <option value="en">English</option>
+                    <option value="ar">العربية</option>
+                  </select>
+                )}
+              </Field>
+            </div>
+          </FormSection>
+
+          <FormSection
+            id="appearance"
+            title="Appearance"
+            description="Colour, avatar, position and the widget theme."
+            data-testid="settings-appearance"
+          >
+            <div className="field-grid">
+              <BrandColourField
+                label="Widget colour (hex, e.g. #1a2b3c)"
+                value={colour}
+                onChange={setColour}
                 disabled={!canEdit}
+                error={fieldErrors["colour"] ?? null}
+                errorTestId="field-error-colour"
+              />
+              <Field
+                label="Widget position"
+                hint="Which side of the page the launcher sits on."
+                {...err("position")}
+              >
+                {(control) => (
+                  <select
+                    {...control}
+                    name="position"
+                    disabled={!canEdit}
+                    value={position}
+                    onChange={(event) =>
+                      setPosition(event.target.value as "left" | "right")
+                    }
+                  >
+                    <option value="left">Left</option>
+                    <option value="right">Right</option>
+                  </select>
+                )}
+              </Field>
+              <Field
+                className="field-wide"
+                label="Widget avatar (public http(s) image URL)"
+                hint="Optional. A square image works best."
+                {...err("avatar")}
+              >
+                {(control) => (
+                  <input
+                    {...control}
+                    name="avatar"
+                    disabled={!canEdit}
+                    placeholder="https://example.com/avatar.png"
+                    value={avatar}
+                    onChange={(event) => setAvatar(event.target.value)}
+                  />
+                )}
+              </Field>
+            </div>
+            <section
+              aria-label="Widget appearance"
+              className="theme-appearance"
+              data-testid="widget-appearance"
+            >
+              <div>
+                <h3>Widget appearance</h3>
+                <p className="muted">Pick a preset, then adjust any colour.</p>
+                <WidgetThemeEditor
+                  draft={themeDraft}
+                  brand={colour}
+                  disabled={!canEdit}
+                  onChange={(next) => {
+                    setThemeDraft(next);
+                    setThemeActive(true);
+                    setSaved(false);
+                  }}
+                />
+                {fieldErrors["theme"] && (
+                  <p
+                    role="alert"
+                    className="field-error"
+                    data-testid="field-error-theme"
+                  >
+                    {fieldErrors["theme"]}
+                  </p>
+                )}
+              </div>
+            </section>
+          </FormSection>
+
+          <FormSection
+            id="messages"
+            title="Messages"
+            description="What visitors see when the widget opens."
+          >
+            <div className="field-grid">
+              <Field
+                id="field-welcome_en"
+                label="Welcome message (EN)"
+                hint={<Count value={welcomeEn} max={500} />}
+                {...err("welcome_message.en")}
+              >
+                {(control) => (
+                  <input
+                    {...control}
+                    name="welcome_en"
+                    disabled={!canEdit}
+                    maxLength={500}
+                    placeholder="Hi! How can I help you today?"
+                    value={welcomeEn}
+                    onChange={(event) => setWelcomeEn(event.target.value)}
+                  />
+                )}
+              </Field>
+              <Field
+                label="Welcome message (AR)"
+                hint={<Count value={welcomeAr} max={500} />}
+                {...err("welcome_message.ar")}
+              >
+                {(control) => (
+                  <input
+                    {...control}
+                    name="welcome_ar"
+                    dir="auto"
+                    disabled={!canEdit}
+                    maxLength={500}
+                    value={welcomeAr}
+                    onChange={(event) => setWelcomeAr(event.target.value)}
+                  />
+                )}
+              </Field>
+              <Field
+                className="field-wide"
+                label="Opening questions (one per line, max 10)"
+                hint={`${openingQuestions.split("\n").filter((line) => line.trim()).length} / 10 questions. Shown as suggestions when the widget opens.`}
+                {...err("opening_questions")}
+              >
+                {(control) => (
+                  <textarea
+                    {...control}
+                    dir="auto"
+                    name="opening_questions"
+                    disabled={!canEdit}
+                    rows={4}
+                    placeholder={"What are your opening hours?\nHow do I book?"}
+                    value={openingQuestions}
+                    onChange={(event) =>
+                      setOpeningQuestions(event.target.value)
+                    }
+                  />
+                )}
+              </Field>
+            </div>
+          </FormSection>
+
+          <FormSection
+            id="handoff"
+            title="Contact & handoff"
+            description="Where customers are sent when the assistant cannot help."
+          >
+            <div className="field-grid">
+              <Field
+                id="field-support_email"
+                label="Support email"
+                hint="Shown to visitors when the assistant cannot answer."
+                {...err("support_email")}
+              >
+                {(control) => (
+                  <input
+                    {...control}
+                    name="support_email"
+                    type="email"
+                    disabled={!canEdit}
+                    placeholder="support@example.com"
+                    value={supportEmail}
+                    onChange={(event) => setSupportEmail(event.target.value)}
+                  />
+                )}
+              </Field>
+              <Field
+                label="Support phone"
+                hint={<Count value={supportPhone} max={30} />}
+                {...err("support_phone")}
+              >
+                {(control) => (
+                  <input
+                    {...control}
+                    name="support_phone"
+                    disabled={!canEdit}
+                    maxLength={30}
+                    placeholder="+20 100 000 0000"
+                    value={supportPhone}
+                    onChange={(event) => setSupportPhone(event.target.value)}
+                  />
+                )}
+              </Field>
+            </div>
+            <div className="field">
+              <Switch
+                label="Human handoff enabled"
+                hint="Lets visitors ask to talk to a person."
+                disabled={!canEdit}
+                checked={handoffEnabled}
                 onChange={(next) => {
-                  setThemeDraft(next);
-                  setThemeActive(true);
+                  setHandoffEnabled(next);
                   setSaved(false);
                 }}
               />
-              {fieldErrors["theme"] && (
+              {fieldErrors["handoff_enabled"] && (
                 <p
                   role="alert"
                   className="field-error"
-                  data-testid="field-error-theme"
+                  data-testid="field-error-handoff_enabled"
                 >
-                  {fieldErrors["theme"]}
+                  {fieldErrors["handoff_enabled"]}
                 </p>
               )}
             </div>
-            <WidgetPreview
-              theme={{ preset: themeDraft.preset, ...themeDraft.slots }}
-              colour={colour}
-              lang={defaultLanguage}
-              name={assistantName || bot.name}
-              welcome={defaultLanguage === "ar" ? welcomeAr : welcomeEn}
-            />
-          </section>
-        </FormSection>
+          </FormSection>
 
-        <FormSection
-          id="messages"
-          title="Messages"
-          description="What visitors see when the widget opens."
-        >
-          <div className="field-grid">
+          <FormSection
+            id="access"
+            title="Access"
+            description="Which websites may show this widget."
+          >
             <Field
-              id="field-welcome_en"
-              label="Welcome message (EN)"
-              hint={<Count value={welcomeEn} max={500} />}
-              {...err("welcome_message.en")}
-            >
-              {(control) => (
-                <input
-                  {...control}
-                  name="welcome_en"
-                  disabled={!canEdit}
-                  maxLength={500}
-                  placeholder="Hi! How can I help you today?"
-                  value={welcomeEn}
-                  onChange={(event) => setWelcomeEn(event.target.value)}
-                />
-              )}
-            </Field>
-            <Field
-              label="Welcome message (AR)"
-              hint={<Count value={welcomeAr} max={500} />}
-              {...err("welcome_message.ar")}
-            >
-              {(control) => (
-                <input
-                  {...control}
-                  name="welcome_ar"
-                  dir="auto"
-                  disabled={!canEdit}
-                  maxLength={500}
-                  value={welcomeAr}
-                  onChange={(event) => setWelcomeAr(event.target.value)}
-                />
-              )}
-            </Field>
-            <Field
-              className="field-wide"
-              label="Opening questions (one per line, max 10)"
-              hint={`${openingQuestions.split("\n").filter((line) => line.trim()).length} / 10 questions. Shown as suggestions when the widget opens.`}
-              {...err("opening_questions")}
+              id="field-allowed_domains"
+              label="Allowed domains (one per line, max 50)"
+              hint={`Paste hostnames or full URLs; they are reduced to bare hostnames on save. Leave empty to allow any site. ${allowedDomains.split("\n").filter((line) => line.trim()).length} / 50 domains.`}
+              {...err("allowed_domains")}
             >
               {(control) => (
                 <textarea
                   {...control}
                   dir="auto"
-                  name="opening_questions"
+                  name="allowed_domains"
                   disabled={!canEdit}
-                  rows={4}
-                  placeholder={"What are your opening hours?\nHow do I book?"}
-                  value={openingQuestions}
-                  onChange={(event) => setOpeningQuestions(event.target.value)}
+                  rows={3}
+                  placeholder={"example.com\nshop.example.com"}
+                  value={allowedDomains}
+                  onChange={(event) => setAllowedDomains(event.target.value)}
                 />
               )}
             </Field>
-          </div>
-        </FormSection>
-
-        <FormSection
-          id="handoff"
-          title="Contact & handoff"
-          description="Where customers are sent when the assistant cannot help."
-        >
-          <div className="field-grid">
-            <Field
-              id="field-support_email"
-              label="Support email"
-              hint="Shown to visitors when the assistant cannot answer."
-              {...err("support_email")}
-            >
-              {(control) => (
-                <input
-                  {...control}
-                  name="support_email"
-                  type="email"
-                  disabled={!canEdit}
-                  placeholder="support@example.com"
-                  value={supportEmail}
-                  onChange={(event) => setSupportEmail(event.target.value)}
-                />
-              )}
-            </Field>
-            <Field
-              label="Support phone"
-              hint={<Count value={supportPhone} max={30} />}
-              {...err("support_phone")}
-            >
-              {(control) => (
-                <input
-                  {...control}
-                  name="support_phone"
-                  disabled={!canEdit}
-                  maxLength={30}
-                  placeholder="+20 100 000 0000"
-                  value={supportPhone}
-                  onChange={(event) => setSupportPhone(event.target.value)}
-                />
-              )}
-            </Field>
-          </div>
-          <div className="field">
-            <Switch
-              label="Human handoff enabled"
-              hint="Lets visitors ask to talk to a person."
-              disabled={!canEdit}
-              checked={handoffEnabled}
-              onChange={(next) => {
-                setHandoffEnabled(next);
-                setSaved(false);
-              }}
-            />
-            {fieldErrors["handoff_enabled"] && (
-              <p
-                role="alert"
-                className="field-error"
-                data-testid="field-error-handoff_enabled"
-              >
-                {fieldErrors["handoff_enabled"]}
-              </p>
-            )}
-          </div>
-        </FormSection>
-
-        <FormSection
-          id="access"
-          title="Access"
-          description="Which websites may show this widget."
-        >
-          <Field
-            id="field-allowed_domains"
-            label="Allowed domains (one per line, max 50)"
-            hint={`Paste hostnames or full URLs; they are reduced to bare hostnames on save. Leave empty to allow any site. ${allowedDomains.split("\n").filter((line) => line.trim()).length} / 50 domains.`}
-            {...err("allowed_domains")}
-          >
-            {(control) => (
-              <textarea
-                {...control}
-                dir="auto"
-                name="allowed_domains"
-                disabled={!canEdit}
-                rows={3}
-                placeholder={"example.com\nshop.example.com"}
-                value={allowedDomains}
-                onChange={(event) => setAllowedDomains(event.target.value)}
-              />
-            )}
-          </Field>
-        </FormSection>
-
-        {canEdit && (
-          <FormSection
-            id="ai"
-            title="AI"
-            description="Tone and rules are saved with Save settings. The AI tier below saves immediately on its own."
-          >
-            <BotToneField
-              value={toneAndRules}
-              onChange={setToneAndRules}
-              disabled={!canEdit}
-              error={fieldErrors["tone_and_rules"] ?? null}
-            />
-            <div id="settings-ai-tier" className="tier-block">
-              <RagTierControl tenantId={tenantId} botId={botId} />
-            </div>
           </FormSection>
-        )}
-        {saveError && <Notice message={saveError} tone="error" />}
-        {saved && <Notice message="Settings saved." />}
-        {canEdit &&
-          (dirty ? (
-            <StickyActionBar
-              dirty
-              message={saving ? "Saving form changes…" : "Unsaved form changes"}
-              data-testid="settings-savebar"
+
+          {canEdit && (
+            <FormSection
+              id="ai"
+              title="AI"
+              description="Tone and rules are saved with Save settings. The AI tier below saves immediately on its own."
             >
-              <Button type="submit" disabled={saving}>
-                {saving ? "Saving…" : "Save settings"}
-              </Button>
-            </StickyActionBar>
-          ) : (
-            <div className="settings-savebar" data-testid="settings-savebar">
-              <span className="save-state" data-dirty="false">
-                Form is up to date
-              </span>
-              <Button type="submit" disabled={saving}>
-                {saving ? "Saving…" : "Save settings"}
-              </Button>
-            </div>
-          ))}
-      </form>
+              <BotToneField
+                value={toneAndRules}
+                onChange={setToneAndRules}
+                disabled={!canEdit}
+                error={fieldErrors["tone_and_rules"] ?? null}
+              />
+              <div id="settings-ai-tier" className="tier-block">
+                <RagTierControl tenantId={tenantId} botId={botId} />
+              </div>
+            </FormSection>
+          )}
+          {saveError && <Notice message={saveError} tone="error" />}
+          {saved && <Notice message="Settings saved." />}
+          {canEdit &&
+            (dirty ? (
+              <StickyActionBar
+                dirty
+                message={
+                  saving ? "Saving form changes…" : "Unsaved form changes"
+                }
+                data-testid="settings-savebar"
+              >
+                <Button type="submit" disabled={saving}>
+                  {saving ? "Saving…" : "Save settings"}
+                </Button>
+              </StickyActionBar>
+            ) : (
+              <div className="settings-savebar" data-testid="settings-savebar">
+                <span className="save-state" data-dirty="false">
+                  Form is up to date
+                </span>
+                <Button type="submit" disabled={saving}>
+                  {saving ? "Saving…" : "Save settings"}
+                </Button>
+              </div>
+            ))}
+        </form>
+        <WidgetPreview
+          theme={
+            themeActive
+              ? { preset: themeDraft.preset, ...themeDraft.slots }
+              : undefined
+          }
+          colour={colour}
+          lang={defaultLanguage}
+          name={assistantName || bot.name}
+          welcome={defaultLanguage === "ar" ? welcomeAr : welcomeEn}
+          avatar={avatar}
+          position={position}
+          openingQuestions={openingQuestions
+            .split("\n")
+            .map((question) => question.trim())
+            .filter(Boolean)}
+        />
+      </div>
       {bot.status === "archived" && <Notice message="This bot is archived." />}
     </main>
   );

@@ -8,6 +8,7 @@ import { useSession } from "@/lib/session";
 import { passwordProblem } from "@/lib/identity";
 import { PasswordField } from "@/lib/password-field";
 import { Button, Field, LinkButton, Loading, Notice } from "@/lib/ui";
+import { AuthBrand } from "@/lib/auth-brand";
 import "@/app/auth-screen.css";
 
 function AcceptForm() {
@@ -78,6 +79,7 @@ function AcceptForm() {
   if (!token) {
     return (
       <main className="auth-page">
+        <AuthBrand />
         <h1>Accept invitation</h1>
         <p className="page-purpose">
           Join your team’s workspace with your invited email.
@@ -98,6 +100,7 @@ function AcceptForm() {
 
   return (
     <main className="auth-page">
+      <AuthBrand />
       <h1>Accept invitation</h1>
       <p className="page-purpose">
         Join your team’s workspace with your invited email.

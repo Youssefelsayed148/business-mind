@@ -203,6 +203,73 @@ for (const loader of ["source", "served"] as const) {
   }
 }
 
+test("the inline lead card keeps the thread and posts consent on the same session", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 375, height: 667 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await mockPublicApi(page, "en", "ltr");
+  await openHostPage(page, "served");
+  let leadAttempts = 0;
+  await page.route("**/api/public/v1/sessions/*/lead", async (route) => {
+    leadAttempts += 1;
+    expect(route.request().headers()["x-session-token"]).toBe("tok");
+    expect(route.request().postDataJSON()).toEqual({
+      name: "Vera Visitor",
+      email: "vera@example.com",
+      phone: null,
+      consent_accepted: true,
+      consent_language: "en",
+    });
+    await route.fulfill(
+      leadAttempts === 1
+        ? {
+            status: 503,
+            json: { error: { message: "Please retry." } },
+          }
+        : { status: 201, json: {} },
+    );
+  });
+
+  const launcher = page.getByTestId("widget-bubble");
+  const iframe = page.getByTestId("widget-frame");
+  await launcher.click();
+  await expect(iframe).toHaveCSS("transition-property", "none");
+  const frame = page.frameLocator("[data-testid=widget-frame]");
+  await expect(frame.getByText("Hello there")).toBeVisible();
+  await frame.getByTestId("widget-lead-open").click();
+  const thread = frame.locator(".widget-thread");
+  const form = thread.getByTestId("widget-lead-form");
+  await expect(form).toHaveCount(1);
+  await expect(thread.getByText("Hello there")).toBeInViewport();
+  await expect(frame.getByRole("dialog")).toHaveCount(0);
+  await expect(frame.getByTestId("widget-input")).toBeInViewport();
+
+  await form.getByTestId("widget-lead-name").fill("Vera Visitor");
+  const email = form.getByTestId("widget-lead-email");
+  const submit = form.getByTestId("widget-lead-submit");
+  await email.fill("invalid");
+  await submit.click();
+  await expect(form.getByRole("alert")).toContainText("consent");
+  await form.getByTestId("widget-lead-consent").check();
+  await submit.click();
+  await expect(form.getByRole("alert")).toContainText("valid email");
+  expect(leadAttempts).toBe(0);
+  await email.fill("vera@example.com");
+  await submit.click();
+  await expect(form.getByRole("alert")).toHaveText("Please retry.");
+  await submit.click();
+  await expect(thread.getByTestId("widget-lead-done")).toBeVisible();
+  await expect(form).toHaveCount(0);
+  await ask(frame, "I have another question.");
+  await expect(thread.getByText("I have another question.")).toBeVisible();
+  await frame.getByTestId("widget-close").click();
+  await expect(iframe).toBeHidden();
+  await expect(launcher).toBeFocused();
+  await launcher.click();
+  await expect(thread.getByTestId("widget-lead-done")).toBeVisible();
+});
+
 test("the served loader.js is the source loader.js (sync-loader keeps them identical)", () => {
   expect(readFileSync(LOADERS.served, "utf8")).toBe(
     readFileSync(LOADERS.source, "utf8"),

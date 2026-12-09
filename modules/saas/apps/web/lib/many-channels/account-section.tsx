@@ -2,6 +2,7 @@
 
 import { useState, type ReactNode } from "react";
 
+import { ChannelIcon } from "@/lib/channel-icon";
 import { manyRequest, type ManyScope } from "@/lib/many";
 import { Button, ConfirmAction, Empty, StatusBadge } from "@/lib/ui";
 
@@ -102,9 +103,21 @@ export function AccountSection({
       aria-label={title}
     >
       <header className="mc-section-head">
-        <div>
-          <h2>{title}</h2>
-          <p className="muted">{purpose}</p>
+        <div className="mc-section-title">
+          <span
+            className="mc-channel-tile"
+            data-channel={platform}
+            aria-hidden="true"
+          >
+            <ChannelIcon
+              channel={platform === "facebook" ? "messenger" : platform}
+              size={20}
+            />
+          </span>
+          <div>
+            <h2>{title}</h2>
+            <p className="muted">{purpose}</p>
+          </div>
         </div>
         {canConnect && accounts.length > 0 && connectButton}
       </header>
@@ -129,6 +142,16 @@ export function AccountSection({
                 data-testid={`account-${platform}-${id}`}
               >
                 <div className="mc-account-row">
+                  <span
+                    className="mc-channel-tile is-small"
+                    data-channel={platform}
+                    aria-hidden="true"
+                  >
+                    <ChannelIcon
+                      channel={platform === "facebook" ? "messenger" : platform}
+                      size={16}
+                    />
+                  </span>
                   <div className="mc-account-name">
                     <strong dir="auto">{label}</strong>
                     <span className="muted">

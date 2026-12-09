@@ -162,25 +162,27 @@ export default function ContactsPage() {
         <Card
           title="All contacts"
           actions={
-            <span className="contacts-count">{contacts.length} contacts</span>
+            <div className="contacts-card-tools">
+              <span className="contacts-count">{contacts.length} contacts</span>
+              <Field label="Channel">
+                {(control) => (
+                  <select
+                    {...control}
+                    data-testid="contacts-channel-filter"
+                    value={channel}
+                    onChange={(event) => setChannel(event.target.value)}
+                  >
+                    {channelOptions().map((option) => (
+                      <option key={option.value} value={option.value}>
+                        {option.value === "" ? "All channels" : option.label}
+                      </option>
+                    ))}
+                  </select>
+                )}
+              </Field>
+            </div>
           }
         >
-          <Field label="Channel">
-            {(control) => (
-              <select
-                {...control}
-                data-testid="contacts-channel-filter"
-                value={channel}
-                onChange={(event) => setChannel(event.target.value)}
-              >
-                {channelOptions().map((option) => (
-                  <option key={option.value} value={option.value}>
-                    {option.value === "" ? "All channels" : option.label}
-                  </option>
-                ))}
-              </select>
-            )}
-          </Field>
           <DataTable
             caption="Contact list"
             rows={contacts}

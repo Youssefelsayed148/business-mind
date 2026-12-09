@@ -14,6 +14,7 @@ import * as api from "@/lib/api";
 import type { InboxConversation } from "@/lib/api";
 import { roleSatisfies, useSession } from "@/lib/session";
 import { Button, Empty, Loading, Notice, StatusBadge } from "@/lib/ui";
+import { ChannelIcon } from "./channel-icon";
 import { Icon } from "./icons";
 import { InboxRowAvatar, formatRowTime } from "./inbox-row";
 import "@/app/inbox-screen.css";
@@ -382,7 +383,7 @@ export function InboxList({
         />
       )}
       <section aria-label="Conversations" data-testid="inbox-list">
-        {rows === null ? (
+        {!rows ? (
           <Loading label="Loading inbox…" />
         ) : rows.length === 0 ? (
           <Empty>No conversations match these filters.</Empty>
@@ -402,12 +403,12 @@ export function InboxList({
                     href={`/app/${tenantId}/inbox/${row.id}${qsSuffix}`}
                     aria-current={selectedId === row.id ? "true" : undefined}
                   >
-                    <InboxRowAvatar name={name} />
+                    <InboxRowAvatar name={name} channel={row.channel} />
                     <div className="inbox-row-body">
                       <div className="inbox-row-heading">
                         <strong dir="auto">
                           {name ||
-                            `Visitor ${row.contact_id?.slice(0, 6) ?? row.id.slice(0, 6)}`}
+                            `Visitor ${row.contact_id?.slice(0, 6) ?? (row.id ?? "").slice(0, 6)}`}
                         </strong>
                         <time
                           dateTime={row.last_message_at ?? undefined}
@@ -427,8 +428,13 @@ export function InboxList({
                         <StatusBadge value={row.status} title={row.status}>
                           {humanLabel(row.status)}
                         </StatusBadge>
-                        <span className="channel-label" title={row.channel}>
-                          {humanLabel(row.channel)}
+                        <span
+                          className="channel-label"
+                          title={row.channel}
+                          data-channel={row.channel}
+                        >
+                          <ChannelIcon channel={row.channel} size={11} />
+                          <span>{humanLabel(row.channel)}</span>
                         </span>
                         {row.connection_name && (
                           <small

@@ -7,16 +7,10 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import * as api from "@/lib/api";
 import type { PlaygroundMessage } from "@/lib/api";
 import { useSession } from "@/lib/session";
-import {
-  Button,
-  Field,
-  Loading,
-  Notice,
-  PageHeader,
-  StatusBadge,
-} from "@/lib/ui";
+import { Button, Loading, Notice, PageHeader, StatusBadge } from "@/lib/ui";
 import BotWorkspaceNav from "@/lib/bot-workspace-nav";
 import { Icon } from "@/lib/icons";
+import { BotMark } from "@/lib/bot-mark";
 import "@/app/playground-screen.css";
 
 type Chunk = api.RagTrace["trace"]["chunks"][number];
@@ -42,14 +36,18 @@ function TraceChunk({ chunk }: { chunk: Chunk }) {
   const gate = chunk.gate;
   return (
     <li className="trace-chunk" data-accepted={chunk.accepted}>
-      <p className="trace-chunk-title">
-        {chunk.title} ({chunk.locator}) · cosine{" "}
-        {chunk.vector_similarity?.toFixed(3) ?? "—"} · FTS{" "}
-        {chunk.fts_match.toFixed(3)} ·{" "}
+      <div className="trace-chunk-heading">
+        <p className="trace-chunk-title">
+          {chunk.title} ({chunk.locator})
+        </p>
         <StatusBadge
           value={chunk.accepted ? "used" : "excluded"}
           tone={chunk.accepted ? "success" : "neutral"}
         />
+      </div>
+      <p className="trace-chunk-scores">
+        Cosine {chunk.vector_similarity?.toFixed(3) ?? "—"} · FTS{" "}
+        {chunk.fts_match.toFixed(3)}
       </p>
       {(gate || chunk.query_terms || chunk.matched_terms) && (
         <dl className="trace-facts">
@@ -122,7 +120,8 @@ export default function PlaygroundPage() {
   const [feedbackGiven, setFeedbackGiven] = useState<
     Record<string, "up" | "down">
   >({});
-  const bottomRef = useRef<HTMLDivElement | null>(null);
+  const [showDebug, setShowDebug] = useState(true);
+  const feedRef = useRef<HTMLElement>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
 
   const loadThread = useCallback(async () => {
@@ -141,7 +140,8 @@ export default function PlaygroundPage() {
 
   const loadTraces = useCallback(async () => {
     try {
-      setTraces(await api.ragTraces(tenantId, botId));
+      const res = await api.ragTraces(tenantId, botId);
+      setTraces(Array.isArray(res) ? res : []);
       setTraceError(null);
     } catch {
       setTraceError("Could not load answer traces.");
@@ -171,7 +171,8 @@ export default function PlaygroundPage() {
   }, [sending]);
 
   useEffect(() => {
-    bottomRef.current?.scrollIntoView({ block: "nearest" });
+    const feed = feedRef.current;
+    if (feed) feed.scrollTop = feed.scrollHeight;
   }, [messages]);
 
   async function onSend(event: React.FormEvent) {
@@ -301,6 +302,7 @@ export default function PlaygroundPage() {
   // assistant-state note after a successful turn) have nothing to resend and
   // keep the default page reload, labelled as such.
   const canRetryTurn = !!draft.trim() && !sending;
+  const traceList = Array.isArray(traces) ? traces : [];
 
   return (
     <main className="playground-page">
@@ -319,146 +321,6 @@ export default function PlaygroundPage() {
         />
       )}
       {threadError && <Notice message={threadError} tone="error" />}
-
-      <section
-        aria-label="Conversation"
-        data-testid="thread"
-        className="ui-card"
-      >
-        {messages === null ? (
-          threadError ? null : (
-            <Loading label="Loading the conversation…" />
-          )
-        ) : messages.length === 0 && !pending ? (
-          <p className="muted">
-            No messages yet — ask something about the published knowledge.
-          </p>
-        ) : (
-          <ul
-            className="chat-list"
-            role="log"
-            aria-live="polite"
-            aria-relevant="additions"
-          >
-            {messages.map((message) =>
-              message.sender_type === "visitor" ? (
-                <li key={message.id} data-role="visitor">
-                  <div dir="auto" className="message-text">
-                    {message.text}
-                  </div>
-                </li>
-              ) : (
-                <li key={message.id} data-role={message.sender_type}>
-                  <div dir="auto" className="message-text">
-                    {message.sender_type === "ai" ? (
-                      <MessageBody text={message.text} />
-                    ) : (
-                      message.text
-                    )}
-                  </div>
-                  {message.citations && message.citations.length > 0 && (
-                    <ul data-testid="citations" aria-label="Sources">
-                      {message.citations.map((citation) => (
-                        <li key={citation.chunk_id}>
-                          {citation.title}
-                          {citation.source_url ? (
-                            <>
-                              {" — "}
-                              <a
-                                href={citation.source_url}
-                                rel="noreferrer noopener"
-                              >
-                                {citation.source_url}
-                              </a>
-                            </>
-                          ) : null}
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                  {message.needs_human &&
-                    (() => {
-                      const failure = traces.find(
-                        (item) => item.message_id === message.id,
-                      )?.trace.provider_error;
-                      return failure ? (
-                        <Notice
-                          message={providerFailureNotice(failure)}
-                          tone="error"
-                          scope="item"
-                        />
-                      ) : (
-                        <Notice message="The assistant could not answer this from the knowledge." />
-                      );
-                    })()}
-                  <div className="message-meta">
-                    {message.response_ms !== null && (
-                      <span className="muted">{message.response_ms} ms</span>
-                    )}
-                    {canChat && message.sender_type === "ai" && (
-                      <span
-                        className="feedback-buttons"
-                        role="group"
-                        aria-label="Rate this answer"
-                      >
-                        <button
-                          type="button"
-                          className="icon-button"
-                          aria-label="Thumbs up"
-                          aria-pressed={feedbackGiven[message.id] === "up"}
-                          data-testid={`thumbs-up-${message.id}`}
-                          disabled={feedbackGiven[message.id] !== undefined}
-                          onClick={() => void giveFeedback(message, "up")}
-                        >
-                          <Icon name="thumbs-up" />
-                        </button>
-                        <button
-                          type="button"
-                          className="icon-button"
-                          aria-label="Thumbs down"
-                          aria-pressed={feedbackGiven[message.id] === "down"}
-                          data-testid={`thumbs-down-${message.id}`}
-                          disabled={feedbackGiven[message.id] !== undefined}
-                          onClick={() => void giveFeedback(message, "down")}
-                        >
-                          <Icon name="thumbs-down" />
-                        </button>
-                      </span>
-                    )}
-                  </div>
-                </li>
-              ),
-            )}
-            {pending && (
-              <>
-                <li data-role="visitor" data-pending="true">
-                  <div dir="auto" className="message-text">
-                    {pending.question}
-                  </div>
-                </li>
-                <li data-role="ai" data-pending="true">
-                  <div
-                    dir="auto"
-                    className="message-text"
-                    data-testid="pending-answer"
-                  >
-                    {pending.answer ? (
-                      <MessageBody text={pending.answer} />
-                    ) : (
-                      "…"
-                    )}
-                  </div>
-                </li>
-              </>
-            )}
-          </ul>
-        )}
-        <p className="sr-only" role="status">
-          {sending ? "The assistant is answering…" : ""}
-        </p>
-        <div ref={bottomRef} />
-      </section>
-
       {sendError && !notReady && (
         <Notice
           message={sendError}
@@ -474,276 +336,568 @@ export default function PlaygroundPage() {
             : { retryLabel: "Reload page" })}
         />
       )}
-      {canChat && (
-        <fieldset
-          className="knowledge-choice"
-          data-testid="playground-knowledge"
-          disabled={sending}
-        >
-          <legend>Knowledge to test</legend>
-          <label>
-            <input
-              type="radio"
-              name="playground-knowledge"
-              value="published"
-              checked={knowledge === "published"}
-              onChange={() => setKnowledge("published")}
-            />{" "}
-            Published
-          </label>
-          <label>
-            <input
-              type="radio"
-              name="playground-knowledge"
-              value="draft"
-              checked={knowledge === "draft"}
-              onChange={() => setKnowledge("draft")}
-            />{" "}
-            Draft
-          </label>
-          {knowledge === "draft" && (
-            <p className="muted" role="note">
-              Preview only: answers use the unpublished draft. Visitors keep
-              seeing the published knowledge. Playground turns do not count
-              toward the client&apos;s message quota.
-            </p>
-          )}
-        </fieldset>
-      )}
-      <form
-        onSubmit={onSend}
-        aria-label="Playground input"
-        className="composer"
-      >
-        <Field label="Message">
-          {(control) => (
-            <input
-              {...control}
-              ref={inputRef}
-              data-testid="playground-input"
-              dir="auto"
-              value={draft}
-              maxLength={1000}
-              disabled={!canChat || sending}
-              onChange={(event) => setDraft(event.target.value)}
-            />
-          )}
-        </Field>
-        {canChat && (
-          <Button
-            type="submit"
-            data-testid="playground-send"
-            disabled={sending || !draft.trim()}
-          >
-            {sending ? "Sending…" : "Send"}
-          </Button>
-        )}
-        {canChat && sending && (
-          <Button
-            variant="quiet"
-            data-testid="playground-stop"
-            onClick={() => abortRef.current?.abort()}
-          >
-            Stop
-          </Button>
-        )}
-        {canChat && (
-          <Button
-            variant="quiet"
-            data-testid="playground-new-session"
-            disabled={sending}
-            onClick={() => void onNewSession()}
-          >
-            New session
-          </Button>
-        )}
-      </form>
 
-      <section
-        aria-label="Answer traces"
-        data-testid="answer-traces"
-        className="ui-card"
+      <div
+        className={`playground-workspace ${showDebug ? "with-debug" : "debug-collapsed"}`}
       >
-        <header className="section-heading">
-          <h2>Answer traces</h2>
-        </header>
-        {traceError && <Notice message={traceError} tone="error" />}
-        {traces.length === 0 && !traceError && (
-          <p className="muted">No recorded answers yet.</p>
+        <div className="playground-toolbar">
+          {canChat && (
+            <fieldset
+              className="knowledge-choice-pills"
+              data-testid="playground-knowledge"
+              disabled={sending}
+            >
+              <legend className="sr-only">Knowledge to test</legend>
+              <label
+                className={`knowledge-pill-label ${knowledge === "published" ? "is-active" : ""}`}
+              >
+                <input
+                  type="radio"
+                  name="playground-knowledge"
+                  value="published"
+                  checked={knowledge === "published"}
+                  onChange={() => setKnowledge("published")}
+                />
+                <Icon name="check" size={11} /> Published
+              </label>
+              <label
+                className={`knowledge-pill-label ${knowledge === "draft" ? "is-active" : ""}`}
+              >
+                <input
+                  type="radio"
+                  name="playground-knowledge"
+                  value="draft"
+                  checked={knowledge === "draft"}
+                  onChange={() => setKnowledge("draft")}
+                />
+                <Icon name="change" size={11} /> Draft preview
+              </label>
+            </fieldset>
+          )}
+
+          <div className="playground-toolbar-actions">
+            {canChat && (
+              <Button
+                variant="quiet"
+                data-testid="playground-new-session"
+                disabled={sending}
+                onClick={() => void onNewSession()}
+              >
+                <Icon name="close" size={12} /> New session
+              </Button>
+            )}
+            <button
+              type="button"
+              className={`inspect-toggle-btn ${showDebug ? "is-active" : ""}`}
+              onClick={() => setShowDebug(!showDebug)}
+              aria-expanded={showDebug}
+              aria-controls="playground-inspection"
+              title={
+                showDebug ? "Hide Inspection Panel" : "Open Inspection Panel"
+              }
+            >
+              <Icon name="search" size={12} />
+              <span>Inspection & Debug</span>
+              {traceList.length > 0 && (
+                <span className="inspect-badge-count">{traceList.length}</span>
+              )}
+            </button>
+          </div>
+        </div>
+
+        {knowledge === "draft" && (
+          <p className="playground-draft-note muted" role="note">
+            Preview only: answers use the unpublished draft. Visitors keep
+            seeing the published knowledge. Playground turns do not count toward
+            message quota.
+          </p>
         )}
-        {traces.map(({ message_id, trace }) => (
-          <details key={message_id} className="trace">
-            <summary>
-              {trace.retrieval_mode} · {trace.gate} ·{" "}
-              {trace.rewrite_used ? "rewritten" : "original query"}
-            </summary>
-            {trace.provider_error && (
-              <p className="trace-error" role="note">
-                Provider error: status{" "}
-                {trace.provider_error.status ?? "unknown"}
-                {trace.provider_error.model
-                  ? ` on ${trace.provider_error.model}`
-                  : ""}
-                . The visitor saw the temporary-unavailable message.
-              </p>
+
+        <div className="playground-widget-window">
+          <div className="playground-widget-header">
+            <div className="playground-widget-identity">
+              <span className="playground-widget-avatar">
+                <BotMark size={22} />
+              </span>
+              <div className="playground-widget-titles">
+                <span className="playground-widget-name">
+                  Website Assistant
+                </span>
+                <span className="playground-widget-status">
+                  {knowledge === "draft"
+                    ? "Draft knowledge"
+                    : "Published knowledge"}
+                </span>
+              </div>
+            </div>
+          </div>
+
+          {/* Conversation Feed */}
+          <section
+            aria-label="Conversation"
+            data-testid="thread"
+            className="playground-widget-feed"
+            ref={feedRef}
+          >
+            {messages === null ? (
+              threadError ? null : (
+                <Loading label="Loading the conversation…" />
+              )
+            ) : messages.length === 0 && !pending ? (
+              <div className="playground-empty-widget">
+                <span className="playground-empty-icon">
+                  <BotMark size={28} animated={false} />
+                </span>
+                <p className="playground-empty-title">No messages yet</p>
+                <p className="playground-empty-hint">
+                  Ask a question to test the{" "}
+                  {knowledge === "draft" ? "draft" : "published"} knowledge.
+                </p>
+              </div>
+            ) : (
+              <ul
+                className="chat-list"
+                role="log"
+                aria-live="polite"
+                aria-relevant="additions"
+              >
+                {messages.map((message) =>
+                  message.sender_type === "visitor" ? (
+                    <li key={message.id} data-role="visitor">
+                      <div className="message-bubble-body" dir="auto">
+                        {message.text}
+                      </div>
+                    </li>
+                  ) : (
+                    <li key={message.id} data-role={message.sender_type}>
+                      <div className="message-bubble-body">
+                        <div dir="auto" className="message-text">
+                          {message.sender_type === "ai" ? (
+                            <MessageBody text={message.text} />
+                          ) : (
+                            message.text
+                          )}
+                        </div>
+
+                        {/* Sources / Citations as Chips */}
+                        {message.citations && message.citations.length > 0 && (
+                          <ul
+                            data-testid="citations"
+                            aria-label="Sources"
+                            className="widget-citations-list"
+                          >
+                            {message.citations.map((citation) => (
+                              <li
+                                key={citation.chunk_id}
+                                className="citation-chip"
+                              >
+                                <span>{citation.title}</span>
+                                {citation.source_url ? (
+                                  <>
+                                    {" — "}
+                                    <a
+                                      href={citation.source_url}
+                                      target="_blank"
+                                      rel="noreferrer noopener"
+                                    >
+                                      {citation.source_url}
+                                    </a>
+                                  </>
+                                ) : null}
+                              </li>
+                            ))}
+                          </ul>
+                        )}
+
+                        {message.needs_human &&
+                          (() => {
+                            const failure = traceList.find(
+                              (item) => item.message_id === message.id,
+                            )?.trace.provider_error;
+                            return failure ? (
+                              <Notice
+                                message={providerFailureNotice(failure)}
+                                tone="error"
+                                scope="item"
+                              />
+                            ) : (
+                              <Notice message="The assistant could not answer this from the knowledge." />
+                            );
+                          })()}
+
+                        <div className="message-meta">
+                          <div className="message-meta-left">
+                            {message.response_ms !== null && (
+                              <span className="response-latency-badge">
+                                <Icon name="clock" size={12} />{" "}
+                                {message.response_ms} ms
+                              </span>
+                            )}
+                            <button
+                              type="button"
+                              className="inspect-turn-btn"
+                              onClick={() => setShowDebug(true)}
+                              title="Inspect RAG trace for this message"
+                            >
+                              <Icon name="search" size={10} /> Inspect
+                            </button>
+                          </div>
+
+                          {canChat && message.sender_type === "ai" && (
+                            <span
+                              className="feedback-buttons"
+                              role="group"
+                              aria-label="Rate this answer"
+                            >
+                              <button
+                                type="button"
+                                className="icon-button"
+                                aria-label="Thumbs up"
+                                aria-pressed={
+                                  feedbackGiven[message.id] === "up"
+                                }
+                                data-testid={`thumbs-up-${message.id}`}
+                                disabled={
+                                  feedbackGiven[message.id] !== undefined
+                                }
+                                onClick={() => void giveFeedback(message, "up")}
+                              >
+                                <Icon name="thumbs-up" />
+                              </button>
+                              <button
+                                type="button"
+                                className="icon-button"
+                                aria-label="Thumbs down"
+                                aria-pressed={
+                                  feedbackGiven[message.id] === "down"
+                                }
+                                data-testid={`thumbs-down-${message.id}`}
+                                disabled={
+                                  feedbackGiven[message.id] !== undefined
+                                }
+                                onClick={() =>
+                                  void giveFeedback(message, "down")
+                                }
+                              >
+                                <Icon name="thumbs-down" />
+                              </button>
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    </li>
+                  ),
+                )}
+
+                {pending && (
+                  <>
+                    <li data-role="visitor" data-pending="true">
+                      <div className="message-bubble-body" dir="auto">
+                        {pending.question}
+                      </div>
+                    </li>
+                    <li data-role="ai" data-pending="true">
+                      <div className="message-bubble-body">
+                        <div
+                          dir="auto"
+                          className="message-text"
+                          data-testid="pending-answer"
+                        >
+                          {pending.answer ? (
+                            <MessageBody text={pending.answer} />
+                          ) : (
+                            <span className="typing-dots">
+                              <i />
+                              <i />
+                              <i />
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    </li>
+                  </>
+                )}
+              </ul>
             )}
-            <p>
-              Model: {trace.model ?? "No generation"}; tokens:{" "}
-              {trace.tokens?.total_tokens ?? "Unmeasured"}; cost:{" "}
-              {trace.cost_usd === null ? "Unmeasured" : `$${trace.cost_usd}`}
+            <p className="sr-only" role="status">
+              {sending ? "The assistant is answering…" : ""}
             </p>
-            {(trace.streamed !== undefined ||
-              trace.degradation_reason ||
-              trace.stream_invalid_reason ||
-              trace.prompt_version) && (
-              <dl className="trace-facts">
-                {trace.prompt_version && (
-                  <>
-                    <dt>Prompt</dt>
-                    <dd>
-                      {trace.prompt_version} · history{" "}
-                      {trace.history_count ?? 0} exchange(s)
-                      {trace.history_skipped_count
-                        ? `, ${trace.history_skipped_count} skipped`
+          </section>
+
+          {/* Integrated Widget Composer */}
+          <form
+            onSubmit={onSend}
+            aria-label="Playground input"
+            className="playground-widget-composer"
+          >
+            <div className="composer-field">
+              <input
+                ref={inputRef}
+                data-testid="playground-input"
+                aria-label="Message"
+                placeholder="Type a message to test..."
+                dir="auto"
+                value={draft}
+                maxLength={1000}
+                disabled={!canChat || sending}
+                onChange={(event) => setDraft(event.target.value)}
+              />
+            </div>
+            {canChat && (
+              <Button
+                type="submit"
+                data-testid="playground-send"
+                disabled={sending || !draft.trim()}
+              >
+                <Icon name="send" size={13} /> {sending ? "Sending…" : "Send"}
+              </Button>
+            )}
+            {canChat && sending && (
+              <Button
+                variant="quiet"
+                data-testid="playground-stop"
+                onClick={() => abortRef.current?.abort()}
+              >
+                Stop
+              </Button>
+            )}
+          </form>
+        </div>
+
+        {showDebug && (
+          <aside
+            id="playground-inspection"
+            aria-label="Answer traces"
+            data-testid="answer-traces"
+            className="playground-debug-panel"
+          >
+            <header className="debug-panel-header">
+              <div className="debug-panel-title-group">
+                <Icon name="search" size={15} />
+                <h2 className="debug-panel-title">Inspection & Debug Panel</h2>
+                <span className="debug-panel-badge">
+                  {traceList.length}{" "}
+                  {traceList.length === 1 ? "trace" : "traces"}
+                </span>
+              </div>
+              <button
+                type="button"
+                className="debug-panel-close"
+                aria-label="Close Inspection Panel"
+                onClick={() => setShowDebug(false)}
+              >
+                <Icon name="close" size={14} />
+              </button>
+            </header>
+
+            <div className="debug-panel-body">
+              {traceError && <Notice message={traceError} tone="error" />}
+              {traceList.length === 0 && !traceError && (
+                <p className="muted">No recorded answers yet.</p>
+              )}
+              {traceList.map(({ message_id, trace }, idx) => (
+                <details key={message_id} className="trace" open={idx === 0}>
+                  <summary>
+                    {trace.retrieval_mode} · {trace.gate} ·{" "}
+                    {trace.rewrite_used ? "rewritten" : "original query"}
+                  </summary>
+                  {trace.provider_error && (
+                    <p className="trace-error" role="note">
+                      Provider error: status{" "}
+                      {trace.provider_error.status ?? "unknown"}
+                      {trace.provider_error.model
+                        ? ` on ${trace.provider_error.model}`
                         : ""}
-                    </dd>
-                    <dt>Model reply</dt>
-                    <dd>
-                      {trace.parsed_ok ? "parsed" : "not parsed"}
-                      {trace.invalid_output_reason
-                        ? ` (unusable: ${trace.invalid_output_reason})`
-                        : ""}{" "}
-                      · can answer {String(trace.model_can_answer ?? "n/a")} ·{" "}
-                      {trace.model_source_count ?? 0} source(s) cited,{" "}
-                      {trace.kept_source_count ?? 0} kept
-                      {trace.reconciled ? " · replaced by canned refusal" : ""}
-                    </dd>
-                  </>
-                )}
-                {trace.streamed !== undefined && (
-                  <>
-                    <dt>Delivery</dt>
-                    <dd>
-                      {trace.streamed ? "Streamed" : "Not streamed"}
-                      {trace.stream_mode ? ` (${trace.stream_mode})` : ""}
-                      {trace.time_to_first_token_ms != null
-                        ? ` · first token after ${trace.time_to_first_token_ms} ms`
-                        : ""}
-                    </dd>
-                  </>
-                )}
-                {trace.stream_invalid_reason && (
-                  <>
-                    <dt>Stream fallback</dt>
-                    <dd>{trace.stream_invalid_reason}</dd>
-                  </>
-                )}
-                {trace.degradation_reason && (
-                  <>
-                    <dt>Retrieval degraded</dt>
-                    <dd>{trace.degradation_reason}</dd>
-                  </>
-                )}
-              </dl>
-            )}
-            {(trace.revision_id !== undefined || trace.retrieval_query) && (
-              <dl className="trace-facts" data-testid="trace-context">
-                <dt>Knowledge revision</dt>
-                <dd data-testid="trace-revision">
-                  {trace.revision_id ?? "None published"}
-                  {trace.revision_kind ? ` (${trace.revision_kind})` : ""}
-                </dd>
-                <dt>Tier / provider</dt>
-                <dd>
-                  {trace.tier ?? "n/a"} · {trace.generation_provider ?? "n/a"}
-                </dd>
-                {trace.applied_language && (
-                  <>
-                    <dt>Search language</dt>
-                    <dd>{trace.applied_language}</dd>
-                  </>
-                )}
-                {trace.retrieval_query && (
-                  <>
-                    <dt>Search query</dt>
-                    <dd dir="auto">{trace.retrieval_query}</dd>
-                  </>
-                )}
-                {trace.fallback_query && (
-                  <>
-                    <dt>Translated query</dt>
-                    <dd dir="auto">{trace.fallback_query}</dd>
-                  </>
-                )}
-                {trace.rewrite_text && (
-                  <>
-                    <dt>Rewrite</dt>
-                    <dd dir="auto">{trace.rewrite_text}</dd>
-                  </>
-                )}
-                {trace.skipped_steps && trace.skipped_steps.length > 0 && (
-                  <>
-                    <dt>Skipped (time budget)</dt>
-                    <dd>{trace.skipped_steps.join(", ")}</dd>
-                  </>
-                )}
-                {trace.handoff_reason && (
-                  <>
-                    <dt>Handoff</dt>
-                    <dd>{trace.handoff_reason}</dd>
-                  </>
-                )}
-              </dl>
-            )}
-            {trace.refusal_diagnosis && (
-              <p data-testid="trace-diagnosis">
-                {trace.refusal_diagnosis.nearest
-                  ? `Refused: nearest candidate failed ${
-                      trace.refusal_diagnosis.failed_rules.join(", ") ||
-                      "no rule"
-                    } (cosine ${
-                      trace.refusal_diagnosis.nearest.cosine?.toFixed(3) ??
-                      "n/a"
-                    } vs floor ${
-                      trace.refusal_diagnosis.nearest.cosine_floor?.toFixed(
-                        2,
-                      ) ?? "n/a"
-                    }; terms ${trace.refusal_diagnosis.nearest.matched_terms}/${
-                      trace.refusal_diagnosis.nearest.required_terms ?? "?"
-                    }; fts ${trace.refusal_diagnosis.nearest.fts_match.toFixed(3)} vs ${
-                      trace.refusal_diagnosis.nearest.fts_minimum ?? "?"
-                    }).`
-                  : "Refused: retrieval returned no candidates."}
-              </p>
-            )}
-            {trace.rejected_candidates &&
-              trace.rejected_candidates.length > 0 && (
-                <div data-testid="trace-rejected">
-                  <p>
-                    No evidence reached the model. Closest rejected candidates:
-                  </p>
+                      . The visitor saw the temporary-unavailable message.
+                    </p>
+                  )}
+                  <dl className="trace-summary-meta">
+                    <div>
+                      <dt>Model</dt>
+                      <dd>{trace.model ?? "No generation"}</dd>
+                    </div>
+                    <div>
+                      <dt>Tokens</dt>
+                      <dd>{trace.tokens?.total_tokens ?? "Unmeasured"}</dd>
+                    </div>
+                    <div>
+                      <dt>Cost</dt>
+                      <dd>
+                        {trace.cost_usd == null
+                          ? "Unmeasured"
+                          : `$${trace.cost_usd}`}
+                      </dd>
+                    </div>
+                  </dl>
+                  {(trace.streamed !== undefined ||
+                    trace.degradation_reason ||
+                    trace.stream_invalid_reason ||
+                    trace.prompt_version) && (
+                    <dl className="trace-facts">
+                      {trace.prompt_version && (
+                        <>
+                          <dt>Prompt</dt>
+                          <dd>
+                            {trace.prompt_version} · history{" "}
+                            {trace.history_count ?? 0} exchange(s)
+                            {trace.history_skipped_count
+                              ? `, ${trace.history_skipped_count} skipped`
+                              : ""}
+                          </dd>
+                          <dt>Model reply</dt>
+                          <dd>
+                            {trace.parsed_ok ? "parsed" : "not parsed"}
+                            {trace.invalid_output_reason
+                              ? ` (unusable: ${trace.invalid_output_reason})`
+                              : ""}{" "}
+                            · can answer{" "}
+                            {String(trace.model_can_answer ?? "n/a")} ·{" "}
+                            {trace.model_source_count ?? 0} source(s) cited,{" "}
+                            {trace.kept_source_count ?? 0} kept
+                            {trace.reconciled
+                              ? " · replaced by canned refusal"
+                              : ""}
+                          </dd>
+                        </>
+                      )}
+                      {trace.streamed !== undefined && (
+                        <>
+                          <dt>Delivery</dt>
+                          <dd>
+                            {trace.streamed ? "Streamed" : "Not streamed"}
+                            {trace.stream_mode ? ` (${trace.stream_mode})` : ""}
+                            {trace.time_to_first_token_ms != null
+                              ? ` · first token after ${trace.time_to_first_token_ms} ms`
+                              : ""}
+                          </dd>
+                        </>
+                      )}
+                      {trace.stream_invalid_reason && (
+                        <>
+                          <dt>Stream fallback</dt>
+                          <dd>{trace.stream_invalid_reason}</dd>
+                        </>
+                      )}
+                      {trace.degradation_reason && (
+                        <>
+                          <dt>Retrieval degraded</dt>
+                          <dd>{trace.degradation_reason}</dd>
+                        </>
+                      )}
+                    </dl>
+                  )}
+                  {(trace.revision_id !== undefined ||
+                    trace.retrieval_query) && (
+                    <dl className="trace-facts" data-testid="trace-context">
+                      <dt>Knowledge revision</dt>
+                      <dd data-testid="trace-revision">
+                        {trace.revision_id ?? "None published"}
+                        {trace.revision_kind ? ` (${trace.revision_kind})` : ""}
+                      </dd>
+                      <dt>Tier / provider</dt>
+                      <dd>
+                        {trace.tier ?? "n/a"} ·{" "}
+                        {trace.generation_provider ?? "n/a"}
+                      </dd>
+                      {trace.applied_language && (
+                        <>
+                          <dt>Search language</dt>
+                          <dd>{trace.applied_language}</dd>
+                        </>
+                      )}
+                      {trace.retrieval_query && (
+                        <>
+                          <dt>Search query</dt>
+                          <dd dir="auto">{trace.retrieval_query}</dd>
+                        </>
+                      )}
+                      {trace.fallback_query && (
+                        <>
+                          <dt>Translated query</dt>
+                          <dd dir="auto">{trace.fallback_query}</dd>
+                        </>
+                      )}
+                      {trace.rewrite_text && (
+                        <>
+                          <dt>Rewrite</dt>
+                          <dd dir="auto">{trace.rewrite_text}</dd>
+                        </>
+                      )}
+                      {trace.skipped_steps &&
+                        trace.skipped_steps.length > 0 && (
+                          <>
+                            <dt>Skipped (time budget)</dt>
+                            <dd>{trace.skipped_steps.join(", ")}</dd>
+                          </>
+                        )}
+                      {trace.handoff_reason && (
+                        <>
+                          <dt>Handoff</dt>
+                          <dd>{trace.handoff_reason}</dd>
+                        </>
+                      )}
+                    </dl>
+                  )}
+                  {trace.refusal_diagnosis && (
+                    <p data-testid="trace-diagnosis">
+                      {trace.refusal_diagnosis.nearest
+                        ? `Refused: nearest candidate failed ${
+                            trace.refusal_diagnosis.failed_rules.join(", ") ||
+                            "no rule"
+                          } (cosine ${
+                            trace.refusal_diagnosis.nearest.cosine?.toFixed(
+                              3,
+                            ) ?? "n/a"
+                          } vs floor ${
+                            trace.refusal_diagnosis.nearest.cosine_floor?.toFixed(
+                              2,
+                            ) ?? "n/a"
+                          }; terms ${
+                            trace.refusal_diagnosis.nearest.matched_terms
+                          }/${
+                            trace.refusal_diagnosis.nearest.required_terms ??
+                            "?"
+                          }; fts ${trace.refusal_diagnosis.nearest.fts_match.toFixed(3)} vs ${
+                            trace.refusal_diagnosis.nearest.fts_minimum ?? "?"
+                          }).`
+                        : "Refused: retrieval returned no candidates."}
+                    </p>
+                  )}
+                  {trace.rejected_candidates &&
+                    trace.rejected_candidates.length > 0 && (
+                      <div data-testid="trace-rejected">
+                        <p>
+                          No evidence reached the model. Closest rejected
+                          candidates:
+                        </p>
+                        <ul className="trace-chunks">
+                          {trace.rejected_candidates.map((candidate) => (
+                            <li key={candidate.chunk_id}>
+                              {candidate.document_title}
+                              {candidate.locator
+                                ? ` (${candidate.locator})`
+                                : ""}{" "}
+                              · cosine{" "}
+                              {candidate.vector_similarity?.toFixed(3) ?? "n/a"}{" "}
+                              · fts {candidate.fts_match.toFixed(3)} · rrf{" "}
+                              {candidate.rrf_score.toFixed(4)} —{" "}
+                              {candidate.reason}
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
                   <ul className="trace-chunks">
-                    {trace.rejected_candidates.map((candidate) => (
-                      <li key={candidate.chunk_id}>
-                        {candidate.document_title}
-                        {candidate.locator ? ` (${candidate.locator})` : ""} ·
-                        cosine{" "}
-                        {candidate.vector_similarity?.toFixed(3) ?? "n/a"} · fts{" "}
-                        {candidate.fts_match.toFixed(3)} · rrf{" "}
-                        {candidate.rrf_score.toFixed(4)} — {candidate.reason}
-                      </li>
+                    {trace.chunks.map((chunk) => (
+                      <TraceChunk key={chunk.chunk_id} chunk={chunk} />
                     ))}
                   </ul>
-                </div>
-              )}
-            <ul className="trace-chunks">
-              {trace.chunks.map((chunk) => (
-                <TraceChunk key={chunk.chunk_id} chunk={chunk} />
+                </details>
               ))}
-            </ul>
-          </details>
-        ))}
-      </section>
+            </div>
+          </aside>
+        )}
+      </div>
     </main>
   );
 }

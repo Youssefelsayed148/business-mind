@@ -326,10 +326,17 @@ for (const role of ["admin", "editor", "viewer", "staff"] as const) {
     await checkText();
     await page.goto(`${base}/inbox/${conversationId}`);
     await expect(page.getByTestId("inbox-status")).toHaveText("Open");
-    for (const name of ["Send reply", "Return to AI", "Resolve", "Add note"])
+    for (const name of ["Send reply", "Return to AI", "Resolve"])
       await expect(page.getByRole("button", { name, exact: true })).toHaveCount(
         inboxEdit ? 1 : 0,
       );
+    // "Add note" lives on the composer's Internal note tab, which only editors get.
+    const noteTab = page.getByRole("tab", { name: /note/i });
+    await expect(noteTab).toHaveCount(inboxEdit ? 1 : 0);
+    if (inboxEdit) await noteTab.click();
+    await expect(
+      page.getByRole("button", { name: "Add note", exact: true }),
+    ).toHaveCount(inboxEdit ? 1 : 0);
     await expect(
       page.getByRole("combobox", { name: "Assignee", exact: true }),
     ).toHaveCount(inboxEdit ? 1 : 0);
