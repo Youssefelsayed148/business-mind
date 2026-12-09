@@ -52,7 +52,7 @@ The deny response is `403` with body `denied at the edge` and header `X-Edge-Den
 
 ## Identity and SSO (Phase 3): every flag is OFF by default
 
-Design: `docs/IDENTITY-DESIGN.md`. Nothing below runs unless you turn a flag on in `.env.unified`. With all flags off both apps behave exactly as before Phase 3 (new routes answer 404 like unknown routes, no new column is read).
+Repeat the walk: `docs/FLAGS-ON-WALK.md` and `scripts/flags_smoke.sh`. Design: `docs/IDENTITY-DESIGN.md`. Nothing below runs unless you turn a flag on in `.env.unified`. With all flags off both apps behave exactly as before Phase 3 (new routes answer 404 like unknown routes, no new column is read).
 
 ### Flag matrix
 
