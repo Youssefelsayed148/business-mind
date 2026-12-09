@@ -29,6 +29,7 @@ from app.core.errors import ApiError
 from app.core.ratelimit import rate_limit
 from app.core.tenancy import TenantContext, TenantContextDep
 from app.db.models import Bot, ChannelConnection, ChannelCredential, MetaChannelAccount
+from app.identity.locations import location_filter
 from app.meta.compliance import save_grant
 from app.meta.compliance.signed_request import PROVIDER_ID
 from app.meta.credentials import store_credential
@@ -147,6 +148,7 @@ def _page(
             MetaChannelAccount.tenant_id == context.tenant_id,
             MetaChannelAccount.id == account_id,
             MetaChannelAccount.platform == "facebook",
+            location_filter(ChannelConnection.location_id, context.location_ids),
         )
     )
     if lock:
@@ -483,6 +485,7 @@ def list_facebook_pages(context: TenantContextDep) -> PageListOut:
         .where(
             MetaChannelAccount.tenant_id == context.tenant_id,
             MetaChannelAccount.platform == "facebook",
+            location_filter(ChannelConnection.location_id, context.location_ids),
         )
         .order_by(MetaChannelAccount.created_at, MetaChannelAccount.id)
     ).all()

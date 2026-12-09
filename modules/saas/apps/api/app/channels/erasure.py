@@ -237,7 +237,18 @@ def erase_channel_contact(db: Session, event: ChannelEvent, job_id: UUID) -> Non
             else []
         )
         matches = [ChannelEvent.id == event.id]
+        # Native WhatsApp per-recipient state (24-hour window, consent, welcome) is personal
+        # data keyed by the WA id: it goes with the contact (Phase D, D2a table).
+        from app.meta.whatsapp.models import WhatsappConsent
+
         for conn_id, ext_id in identities:
+            db.execute(
+                delete(WhatsappConsent).where(
+                    WhatsappConsent.tenant_id == tenant_id,
+                    WhatsappConsent.connection_id == conn_id,
+                    WhatsappConsent.wa_id == ext_id,
+                )
+            )
             matches.append(
                 (ChannelEvent.connection_id == conn_id)
                 & (ChannelEvent.payload["external_contact_id"].as_string() == ext_id)

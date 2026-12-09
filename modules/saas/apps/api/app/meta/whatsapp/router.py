@@ -24,6 +24,8 @@ from app.core.errors import ApiError
 from app.core.ratelimit import rate_limit
 from app.core.tenancy import TenantContext, TenantContextDep
 from app.db.models import Bot, ChannelConnection, ChannelCredential, MetaChannelAccount
+from app.meta.compliance import save_grant
+from app.meta.compliance.signed_request import PROVIDER_ID
 from app.meta.credentials import store_credential
 from app.meta.graph import FacebookOAuthClient, GraphError, WhatsappOAuthClient
 from app.meta.oauth_state import InvalidOAuthState, consume_state, issue_state
@@ -412,6 +414,22 @@ def whatsapp_connect_callback(
             expires_at=expires_at,
             scopes=scopes,
         )
+        # The verified grantor behind Embedded Signup (debug_token user_id). Meta does not say
+        # whether it is the app-scoped user or a business system user, so it is stored as
+        # "unresolved": a deauthorize/data-deletion callback can still find the number by
+        # its WABA and phone ids (app/meta/compliance).
+        subject = str(debug.get("user_id") or "")
+        if PROVIDER_ID.fullmatch(subject):
+            save_grant(
+                db,
+                tenant_id=tenant.id,
+                connection_id=connection.id,
+                platform="whatsapp",
+                subject=subject,
+                provider_context={"waba_id": payload.waba_id, "phone_id": payload.phone_number_id},
+                subject_namespace="unresolved",
+                settings=settings,
+            )
     except ValueError:
         db.rollback()
         raise ApiError(

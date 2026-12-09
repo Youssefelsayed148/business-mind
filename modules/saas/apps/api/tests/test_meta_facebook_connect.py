@@ -420,3 +420,42 @@ def test_deauthorize_callback_for_the_granting_user_disconnects_the_page(
     account = db.get(MetaChannelAccount, UUID(page["id"]))
     assert account is not None and account.status == "disconnected"
     assert db.scalar(select(func.count(ChannelCredential.id))) == 0
+
+
+def test_location_limited_member_sees_only_pages_in_their_locations(
+    app: Any, db: Session, graph: MockGraphTransport
+) -> None:
+    from sqlalchemy import text
+
+    from app.db.models import Location, MembershipLocation
+
+    # Location limits are part of the permission-table model (identity v2).
+    users = tenant(app, db, "fb-loc", settings_on(identity_v2_enabled=True))
+    page = connect(users, graph).json()["connected"][0]
+    base = BASE.format(tid=users.tenant_id)
+    north = Location(tenant_id=users.tenant_id, name="North")
+    db.add(north)
+    db.flush()
+    viewer_id = UUID(users.users["viewer"]["id"])
+    db.add(MembershipLocation(tenant_id=users.tenant_id, user_id=viewer_id, location_id=north.id))
+    db.execute(
+        text(
+            "UPDATE memberships SET location_scope = 'limited' "
+            "WHERE tenant_id = CAST(:tid AS uuid) AND user_id = CAST(:uid AS uuid)"
+        ),
+        {"tid": str(users.tenant_id), "uid": str(viewer_id)},
+    )
+    db.commit()
+
+    # An organization-wide Page (no location) is hidden from a north-only member.
+    assert users.call("viewer", "GET", f"{base}/pages").json()["items"] == []
+    assert users.call("viewer", "GET", f"{base}/pages/{page['id']}").status_code == 404
+    assert len(users.call("admin", "GET", f"{base}/pages").json()["items"]) == 1
+
+    connection = db.get(ChannelConnection, UUID(page["connection_id"]))
+    assert connection is not None
+    connection.location_id = north.id
+    db.commit()
+    listed = users.call("viewer", "GET", f"{base}/pages").json()["items"]
+    assert [item["id"] for item in listed] == [page["id"]]
+    assert users.call("viewer", "GET", f"{base}/pages/{page['id']}").status_code == 200

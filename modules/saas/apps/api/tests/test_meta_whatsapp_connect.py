@@ -326,3 +326,50 @@ def test_tenant_b_gets_404_for_tenant_a_ids_on_every_route(
     assert callback(b, state).status_code == 400
     account = db.get(MetaChannelAccount, UUID(account_id))
     assert account is not None and account.status == "connected"
+
+
+def test_connect_saves_an_unresolved_grant_for_compliance_callbacks(
+    app: Any, db: Session, graph: MockGraphTransport
+) -> None:
+    from app.meta.compliance import subject_digest
+    from app.meta.compliance.models import MetaGrant
+
+    settings = meta_settings()
+    users = tenant(app, db, "wa-grant", settings)
+    state = start(users).json()["state"]
+    graph.reply({"access_token": "short-lived-token-123456"})
+    graph.reply({"access_token": LONG_TOKEN, "expires_in": 5_000_000})
+    graph.reply(
+        {
+            "data": {
+                "is_valid": True,
+                "app_id": "app-123",
+                "user_id": "7712345",
+                "scopes": ["whatsapp_business_messaging"],
+            }
+        }
+    )
+    graph.reply({"id": WABA})
+    graph.reply({"data": [{"id": PHONE}]})
+    graph.reply({"success": True})
+    graph.reply({"id": PHONE, "verified_name": "Acme"})
+    response = callback(users, state)
+    assert response.status_code == 200, response.text
+    grant = db.scalar(
+        select(MetaGrant).where(MetaGrant.connection_id == UUID(response.json()["connection_id"]))
+    )
+    assert grant is not None and grant.tenant_id == users.tenant_id
+    assert grant.platform == "whatsapp" and grant.subject_namespace == "unresolved"
+    assert grant.subject_digest == subject_digest(settings.meta_app_id, "7712345")
+    assert "7712345" not in grant.subject_ciphertext
+
+
+def test_connect_without_a_grantor_id_saves_no_grant(
+    app: Any, db: Session, graph: MockGraphTransport
+) -> None:
+    from app.meta.compliance.models import MetaGrant
+
+    settings = meta_settings()
+    users = tenant(app, db, "wa-nogrant", settings)
+    assert connect(users, graph).status_code == 200
+    assert db.scalar(select(func.count()).select_from(MetaGrant)) == 0
