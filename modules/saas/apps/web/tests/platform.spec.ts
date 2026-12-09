@@ -53,6 +53,7 @@ test("staff create an organization, user and bot, and open the client detail", a
   // Tenant A/B isolation is unaffected: assert a demo tenant exists only via
   // its own tenant name (per-bot/bot isolation covered by the pytest suite).
   const clientName = `Managed Org ${Date.now()}`;
+  await page.getByTestId("organization-form-toggle").click();
   await page.getByTestId("organization-name").fill(clientName);
   await page.getByTestId("organization-submit").click();
   await page.waitForURL(/\/platform\/clients\/[0-9a-f-]{36}$/);

@@ -1,11 +1,11 @@
 from datetime import datetime, timedelta, timezone
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, Header, HTTPException
 from sqlalchemy.orm import Session
 
 from app.api.routes_auth import get_current_user
-from app.authz import require_permission
+from app.authz import _resolve_workspace_context, require_permission
 from app.core.config import settings
 from app.db.session import get_db
 from app.models.user import User
@@ -55,14 +55,28 @@ def _get_default_workspace(db: Session) -> Workspace:
     return ws
 
 
+def _campaign_workspace_id(
+    db: Session, user: User, x_workspace_id: str | None, permission: str | None = None
+) -> UUID:
+    """The workspace campaigns are listed in and created for.
+
+    W3 (flag INSTAGRAM_WORKSPACE_SCOPING): a caller who names a workspace with X-Workspace-Id
+    and is a member of it gets that workspace. Without the flag or the header it is the
+    `default` workspace, exactly as before.
+    """
+    if settings.INSTAGRAM_WORKSPACE_SCOPING and x_workspace_id:
+        return _resolve_workspace_context(x_workspace_id, user, db, permission=permission).workspace_id
+    return _get_default_workspace(db).id
+
+
 @router.get("/campaigns", response_model=list[CampaignResponse])
 async def get_campaigns(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
+    x_workspace_id: str | None = Header(default=None, alias="X-Workspace-Id"),
 ):
     _limit_campaign_mutation(current_user)
-    ws = _get_default_workspace(db)
-    return list_campaigns(db, ws.id)
+    return list_campaigns(db, _campaign_workspace_id(db, current_user, x_workspace_id))
 
 
 @router.post("/campaigns", response_model=CampaignResponse, status_code=201)
@@ -70,9 +84,10 @@ async def post_campaign(
     payload: CampaignCreate,
     db: Session = Depends(get_db),
     current_user: User = Depends(require_permission("manage_campaigns")),
+    x_workspace_id: str | None = Header(default=None, alias="X-Workspace-Id"),
 ):
-    ws = _get_default_workspace(db)
-    return create_campaign(db, ws.id, payload, current_user)
+    workspace_id = _campaign_workspace_id(db, current_user, x_workspace_id, "manage_campaigns")
+    return create_campaign(db, workspace_id, payload, current_user)
 
 
 @router.get("/campaigns/{campaign_id}", response_model=CampaignResponse)

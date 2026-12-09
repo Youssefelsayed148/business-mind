@@ -9,6 +9,8 @@ from app.api import (
     routes_conversations,
     routes_dashboard,
     routes_facebook,
+    routes_org_automations,
+    routes_org_channels,
     routes_health,
     routes_instagram,
     routes_meta,
@@ -72,6 +74,8 @@ app.include_router(routes_whatsapp.router)
 app.include_router(routes_whatsapp_outreach.router)
 app.include_router(routes_whatsapp_outreach.public_router)
 app.include_router(routes_facebook.router)
+app.include_router(routes_org_channels.router)
+app.include_router(routes_org_automations.router)
 app.include_router(routes_workspaces.router)
 app.include_router(routes_saas_delegation.instagram_router)
 app.include_router(routes_saas_delegation.whatsapp_router)

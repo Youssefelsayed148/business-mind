@@ -76,7 +76,13 @@ def create_tenant(
     if not settings.self_serve_signup:
         raise ApiError(403, "FORBIDDEN", "Self-service signup is disabled.")
     service = TenantService(db)
-    tenant = service.create_tenant(user, body.name, body.slug)
+    tenant = service.create_tenant(
+        user,
+        body.name,
+        body.slug,
+        plan_label="free" if settings.signup_guards_enabled else None,
+        creator_owner=settings.signup_creator_owner,
+    )
     return TenantOut.model_validate(tenant)
 
 
@@ -114,6 +120,10 @@ def update_tenant(
     context.require_role("admin")
     context.require_every_location()  # retention applies to the whole organization
     service = TenantService(context.db)
+    if "name" in body.model_fields_set:
+        service.rename_tenant(context, body.name)
+        if "retention_days" not in body.model_fields_set:
+            return TenantOut.model_validate(context.tenant)  # a name-only change keeps retention
     tenant = service.update_tenant(context, body.retention_days)
     return TenantOut.model_validate(tenant)
 
@@ -181,6 +191,7 @@ def create_invitation(
 ) -> InvitationOut:
     """Returns the one-time link once; only its SHA-256 hash is stored."""
     context.require_role("admin")
+    context.require_verified_email()
     org_role = None
     if context.permissions is not None:
         org_role = team_service.authorize_new_invitation(context, body.role)
@@ -236,7 +247,9 @@ def revoke_invitation(invitation_id: UUID, context: TenantContextDep, _: CsrfOk)
     return Response(status_code=204)
 
 
-@router.post("/api/v1/invitations/accept", response_model=MeResponse)
+@router.post(
+    "/api/v1/invitations/accept", response_model=MeResponse, response_model_exclude_none=True
+)
 def accept_invitation(
     body: AcceptInvitationRequest,
     response: Response,

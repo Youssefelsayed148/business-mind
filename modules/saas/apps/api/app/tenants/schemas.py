@@ -56,6 +56,8 @@ class TenantUpdateRequest(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
     retention_days: int | None = Field(default=None, ge=1, le=365)
+    # W1.4 (D6): the organization name. Only touched when the request carries it.
+    name: str | None = Field(default=None, min_length=1, max_length=NAME_MAX_LENGTH)
 
 
 class MemberOut(BaseModel):

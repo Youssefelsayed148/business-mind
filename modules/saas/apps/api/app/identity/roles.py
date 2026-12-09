@@ -78,6 +78,13 @@ STAFF_ONLY_PERMISSIONS: Final[frozenset[str]] = frozenset(
     {"bots.configure", "rag.settings", "org.delete"}
 )
 
+# W2 (flag CLIENT_OWNED_BOTS_ENABLED): what a client Owner or Admin holds on top of the table
+# above. Never applied to agency people or to the other roles.
+CLIENT_OWNED_GRANTS: Final[dict[str, frozenset[str]]] = {
+    "owner": frozenset({"bots.configure"}),
+    "admin": frozenset({"bots.configure"}),
+}
+
 ROLE_PERMISSIONS: Final[dict[str, frozenset[str]]] = {
     "viewer": frozenset(_READ),
     "agent": frozenset(_AGENT),

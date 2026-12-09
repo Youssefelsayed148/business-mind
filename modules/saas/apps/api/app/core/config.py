@@ -65,6 +65,41 @@ class Settings(BaseSettings):
     # Outgoing identity email (design 6.1, 6.3). D4 (provider) is open: console only, which
     # sends nothing. Links are built from this base URL, never from a request Host header.
     mailer_backend: Literal["console"] = "console"
+    # W1.2 email verification (docs/W1-ONBOARDING-DESIGN.md section 2). Both flags are off by
+    # default, and off is byte-for-byte the previous behavior. ``enabled`` issues and sends
+    # tokens and opens the two verify endpoints; ``required`` also blocks the costly actions of
+    # an unverified user (knowledge writes, playground, invitations, the public widget).
+    email_verification_enabled: bool = False
+    email_verification_required: bool = False
+    email_verification_ttl_seconds: int = Field(default=86400, ge=300, le=7 * 86400)
+    email_resend_cooldown_seconds: int = Field(default=60, ge=1, le=3600)
+    email_resend_user_daily_limit: int = Field(default=5, ge=1, le=100)
+    email_resend_ip_hourly_limit: int = Field(default=10, ge=1, le=1000)
+    email_verify_ip_attempts: int = Field(default=10, ge=1, le=1000)
+    # W1.3 signup guards (docs/W1-ONBOARDING-DESIGN.md section 3), all off by default. They apply
+    # only to self-service signup (self_serve_signup on, no invitation): per-IP and per-email
+    # limits, a platform-wide breaker, the free plan on POST /tenants. Placeholder numbers.
+    signup_guards_enabled: bool = False
+    signup_ip_hourly_limit: int = Field(default=5, ge=1, le=1000)
+    signup_email_hourly_limit: int = Field(default=3, ge=1, le=1000)
+    signup_global_hourly_limit: int = Field(default=200, ge=1, le=100000)
+    provision_ip_hourly_limit: int = Field(default=5, ge=1, le=1000)
+    # Decision D7: the self-serve creator becomes the organization's Owner (not just Admin).
+    signup_creator_owner: bool = False
+    # Decision D2: refuse a reviewed list of disposable mail domains at signup and resend.
+    signup_block_disposable: bool = False
+    # W1.4: the setup wizard API (GET/POST /api/v1/onboarding/...). Off: those routes answer 404.
+    onboarding_wizard_enabled: bool = False
+    # W2: a client Owner or Admin owns the bot, its knowledge and the playground (ADR-026).
+    # Off: every route answers exactly as before (platform staff only). One flag for both the
+    # legacy role map and identity v2. Playground limit = turns per bot per UTC day (placeholder).
+    client_owned_bots_enabled: bool = False
+    # W6: read-only AI assistant over the organization's own data (ADR pending; off = 404).
+    assistant_enabled: bool = False
+    # HMAC key for confirmation tokens of assistant proposals. Required while the flag is on.
+    assistant_signing_key: SecretStr | None = Field(default=None, repr=False)
+    assistant_asks_per_hour: int = 30
+    client_playground_daily_limit: int = Field(default=50, ge=1, le=100000)
     public_base_url: str = "http://localhost:3000"
     # Identity-v2 credentials and sessions (design 6.3 to 6.6, D9). Only read with the flag on.
     # Fernet keys, newest first (same pattern as channel secrets); TOTP stays off without them.
@@ -183,6 +218,9 @@ class Settings(BaseSettings):
     retrieval_rrf_k: int = Field(default=60, ge=1)
     retrieval_hnsw_max_scan_tuples: int = Field(default=20_000, ge=1)
     rag_plan_limits: dict[str, RagLimits] = Field(default_factory=dict)
+    # W1.5 (off): when on, a "free" organization without an explicit rag_plan_limits["free"]
+    # gets the PLACEHOLDER ceilings in app/quotas/rag.py (tokens, embeddings, OCR, storage).
+    free_plan_rag_ceiling_enabled: bool = False
     # UNTUNED, pending owner calibration. No implicit transfer to other models.
     retrieval_vector_floors: dict[str, float] = Field(
         default_factory=lambda: {"openai:text-embedding-3-large": 0.30, "ollama:bge-m3": 0.50}
@@ -265,6 +303,24 @@ def validate_startup_settings(settings: Settings) -> None:
         settings.mfa_secret_encryption_keys is None
     ):
         raise RuntimeError("MFA enforcement needs MFA_SECRET_ENCRYPTION_KEYS to be set.")
+    if settings.assistant_enabled and (
+        settings.assistant_signing_key is None
+        or len(settings.assistant_signing_key.get_secret_value()) < 32
+    ):
+        raise RuntimeError("ASSISTANT_ENABLED needs ASSISTANT_SIGNING_KEY (at least 32 characters).")
+    if settings.email_verification_required and not settings.email_verification_enabled:
+        raise RuntimeError("EMAIL_VERIFICATION_REQUIRED needs EMAIL_VERIFICATION_ENABLED.")
+    if (
+        settings.self_serve_signup
+        and settings.email_verification_required
+        and settings.mailer_backend == "console"
+        and settings.environment == "production"
+    ):
+        # The console mailer sends nothing: real users could never verify their address.
+        raise RuntimeError(
+            "Self-service signup with required email verification needs a real MAILER_BACKEND "
+            "in production (the console backend sends nothing)."
+        )
     if settings.many_proxy_enabled:
         if not (settings.identity_v2_enabled and settings.sso_issuer_enabled):
             raise RuntimeError("The Many proxy needs IDENTITY_V2_ENABLED and SSO_ISSUER_ENABLED.")

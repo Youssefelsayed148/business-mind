@@ -4,6 +4,7 @@
  * the tabs that exist TODAY — no placeholders for later phases (Inbox,
  * Contacts, Channels arrive in P5/P6). */
 
+import { useCapabilities } from "./capabilities";
 import { useSession } from "./session";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -29,8 +30,19 @@ export default function BotWorkspaceNav({
 }) {
   const pathname = usePathname();
   const { me } = useSession();
+  const { caps } = useCapabilities(tenantId);
   const base = `/app/${tenantId}/bots/${botId}`;
-  if (!me?.is_platform_staff) return null;
+  if (!me) return null;
+  if (!me.is_platform_staff && !caps.client_owned) return null;
+  const visibleTabs = me.is_platform_staff
+    ? TABS
+    : TABS.filter((tab) =>
+        tab.key === "playground"
+          ? caps.use_playground
+          : tab.key === "settings" || tab.key === "install"
+            ? caps.manage_bots
+            : true,
+      );
   return (
     <nav
       className="bot-workspace-nav"
@@ -44,7 +56,7 @@ export default function BotWorkspaceNav({
         {botName && <strong> {botName}</strong>}
       </span>
       <span className="bot-nav-tabs">
-        {TABS.map((tab) => {
+        {visibleTabs.map((tab) => {
           const href =
             tab.key === "overview"
               ? `${base}/overview`
