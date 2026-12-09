@@ -87,7 +87,9 @@ class InstagramMessagingClient:
                 raw_response={"recipient_id": recipient_id, "message_id": mock_id},
             )
         payload = {"recipient": {"id": recipient_id}, "message": {"text": text}}
-        return self._post("ig_send_direct_message", access_token, f"/{ig_user_id}/messages", payload)
+        return self._post(
+            "ig_send_direct_message", access_token, f"/{ig_user_id}/messages", payload
+        )
 
     def send_follow_prompt_card(
         self,

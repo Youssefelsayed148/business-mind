@@ -307,7 +307,10 @@ def process_postback(
             details={"reason": "unknown_prompt"},
         )
         return
-    details = {"comment_id": comment.comment_id, "sender_matches_author": sender == comment.author_id}
+    details = {
+        "comment_id": comment.comment_id,
+        "sender_matches_author": sender == comment.author_id,
+    }
     if comment.status != "prompt_sent":
         service.log_action(
             db,
@@ -517,7 +520,13 @@ def _failed(
     if result.meta_error_code is None and result.error_code in _NO_ANSWER:
         # No usable answer: it may have reached Meta, so it is not retried (Many's rule).
         _finish(
-            db, comment, campaign, account, status="failed", action=failed_action, error_code="unknown"
+            db,
+            comment,
+            campaign,
+            account,
+            status="failed",
+            action=failed_action,
+            error_code="unknown",
         )
         db.commit()
         return
@@ -547,7 +556,13 @@ def _failed(
 def _no_token(db: OrmSession, loaded: Loaded) -> None:
     comment, campaign, account, _connection_row = loaded
     _finish(
-        db, comment, campaign, account, status="failed", action="token_expired", error_code="no_token"
+        db,
+        comment,
+        campaign,
+        account,
+        status="failed",
+        action="token_expired",
+        error_code="no_token",
     )
     db.commit()
 

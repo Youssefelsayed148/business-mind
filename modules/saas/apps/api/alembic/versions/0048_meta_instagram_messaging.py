@@ -1,7 +1,7 @@
 """Phase D5b: Instagram follow gate state on channel_comments.
 
 Revision ID: 0048_meta_instagram_messaging
-Revises: 0047_meta_comment_automations
+Revises: 0049_plans_entitlements (follows 0047 on d1a)
 
 The Instagram follow gate (Many `send_follow_prompt_card` / `check_follow_and_deliver`) sends a
 follow-prompt card first and the automation's DM only after the person taps the card's button
@@ -19,7 +19,7 @@ D4a constraint.
 from alembic import op
 
 revision = "0048_meta_instagram_messaging"
-down_revision = "0047_meta_comment_automations"
+down_revision = "0049_plans_entitlements"
 branch_labels = None
 depends_on = None
 
