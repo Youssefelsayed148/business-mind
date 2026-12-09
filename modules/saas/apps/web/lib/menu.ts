@@ -13,6 +13,7 @@ export interface MenuEntry {
     | "Channels"
     | "WhatsApp"
     | "Facebook"
+    | "Instagram"
     | "Automations";
   label: string;
   /** Path below `/app/[tenant]` (client) or an absolute `/platform/...` path (staff). */
@@ -21,6 +22,8 @@ export interface MenuEntry {
   /** Smallest organization role that sees it (client items only). */
   minimumRole?: OrgRole;
   shipped: boolean;
+  /** Shown only while the native Meta engine is on (META_NATIVE_ENABLED, D5c). */
+  nativeOnly?: boolean;
 }
 
 export const MENU: readonly MenuEntry[] = [
@@ -84,6 +87,15 @@ export const MENU: readonly MenuEntry[] = [
     minimumRole: "viewer",
     shipped: true,
   },
+  // D5c: native Instagram; hidden while the native engine is off (Many keeps Instagram).
+  {
+    group: "Instagram",
+    label: "Instagram",
+    path: "/instagram",
+    minimumRole: "viewer",
+    shipped: true,
+    nativeOnly: true,
+  },
   {
     group: "Automations",
     label: "Automations",
@@ -98,10 +110,13 @@ export function visibleMenu(options: {
   isStaff: boolean;
   role: OrgRole | null;
   tenantId?: string;
+  /** META_NATIVE_ENABLED as the API reports it; native-only entries need it. */
+  metaNative?: boolean;
 }): { entry: MenuEntry; href: string }[] {
   const out: { entry: MenuEntry; href: string }[] = [];
   for (const entry of MENU) {
     if (!entry.shipped) continue;
+    if (entry.nativeOnly && !options.metaNative) continue;
     if (entry.staffOnly) {
       if (options.isStaff) out.push({ entry, href: entry.path });
       continue;

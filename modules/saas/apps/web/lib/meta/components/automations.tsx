@@ -36,6 +36,10 @@ import {
 import { listMetaAccounts } from "../client";
 import { useMetaResource } from "../hooks";
 import type { MetaAccount } from "../types";
+import {
+  AutomationCommentOutcomes,
+  InstagramAutomationSettings,
+} from "./instagram-automation";
 import { MetaStateView } from "./states";
 
 const PLATFORM_LABEL: Record<string, string> = {
@@ -62,13 +66,16 @@ interface ListData {
 export function NativeAutomationsList({
   tenantId,
   canManage,
+  initialPlatform = "all",
 }: {
   tenantId: string;
   canManage: boolean;
+  /** Platform tab shown first (D5c: the Instagram pages open on Instagram). */
+  initialPlatform?: "all" | "facebook" | "instagram";
 }) {
   const router = useRouter();
   const [platform, setPlatform] = useState<"all" | "facebook" | "instagram">(
-    "all",
+    initialPlatform,
   );
   const [error, setError] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
@@ -434,6 +441,15 @@ export function AutomationDetailView({
                   </ConfirmAction>
                 )}
               </div>
+            )}
+            <AutomationCommentOutcomes comments={automation.comments ?? {}} />
+            {automation.platform === "instagram" && (
+              <InstagramAutomationSettings
+                tenantId={tenantId}
+                automation={automation}
+                canManage={canManage}
+                onSaved={reload}
+              />
             )}
             <Card title="Private message">
               <p dir="auto" data-testid="automation-template">

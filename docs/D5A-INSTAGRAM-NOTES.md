@@ -12,7 +12,9 @@ Package `modules/saas/apps/api/app/meta/instagram/` (router, graph, client, toke
    `INSTAGRAM_OAUTH_REDIRECT_URI` (a web page, built in D5c) with `code` and `state`; the page posts
    both to `POST .../connect/callback` (tenant-scoped, CSRF). The redirect URI used in the code
    exchange is taken from the stored state, never from the browser. Same shape as the Facebook and
-   WhatsApp lanes.
+   WhatsApp lanes. D5c built that page at `/connect/instagram` on the web host (so
+   `INSTAGRAM_OAUTH_REDIRECT_URI=https://<web host>/connect/instagram`); the organization and
+   the page to return to are kept in the tab's sessionStorage under the state by `connect/start`.
 3. **New settings** (all optional, default blank): `INSTAGRAM_UNIFIED_CONFIG_ID`,
    `INSTAGRAM_APP_ID`, `INSTAGRAM_APP_SECRET` (Instagram Login app; blank falls back to `META_APP_ID`
    and the first `META_APP_SECRETS` entry), `INSTAGRAM_OAUTH_REDIRECT_URI`. Not added to any env file.

@@ -385,9 +385,14 @@ const STATUSES = [
 ] as const;
 
 /** Outbound native messages (no text) with retry of a failed send. */
-export function NativeStaffMessages() {
+export function NativeStaffMessages({
+  initialChannel = "",
+}: {
+  /** Preselected channel (D5c: the Instagram staff tab opens on Instagram). */
+  initialChannel?: string;
+} = {}) {
   const [tenantId, setTenantId] = useState("");
-  const [channel, setChannel] = useState("");
+  const [channel, setChannel] = useState(initialChannel);
   const [status, setStatus] = useState("failed");
   const [retrying, setRetrying] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
