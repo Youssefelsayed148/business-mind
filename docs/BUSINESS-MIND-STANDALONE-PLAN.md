@@ -55,8 +55,8 @@ Why first: without it a new user cannot connect a channel, so nothing after it c
 Close the gaps A2 finds so a client has: channels, bots, documents/knowledge, contacts, inbox, automations, dashboards/analytics, AI agent chat, onboarding. This phase is a list of small PRs driven by the A2 walk plus a trace of contacts, automations and dashboards (not yet traced).
 - Exit: every item in the owner's list has a working client page, with Playwright smoke tests.
 
-### Phase D: Port the channel engine into Business Mind, then retire Many (optional consolidation)
-This is a port of working code, not a rewrite. Many's channel code already runs and is already in this repo (121 route handlers, 37 model files, the service modules and Celery task files). Users never see Many once Phase A is done, so D is decided later, from real usage. "Deactivate Many" first means: its login and dashboard are unused (done by A and C). Merging its code and database is the optional part.
+### Phase D: Port the channel engine into Business Mind, then retire Many (required to deactivate Many)
+This is a port of working code, not a rewrite. Many's channel code already runs and is already in this repo (121 route handlers, 37 model files, the service modules and Celery task files). Nothing in the Meta connection is dropped: webhooks, OAuth and tokens, sending, templates, consent, campaigns, leads and Instagram all move over. D is required to deactivate Many (owner goal). It does not block launch, because after Phase A Many runs hidden behind Business Mind and users never see it; D is scheduled after A to C and scoped from real usage.
 Real work in a port (everything else is moving code):
 1. Workspace becomes tenant: tables and queries point at tenants.
 2. Background jobs: Many uses Celery and Redis; Business Mind chose a Postgres jobs table without Redis (ADR-011). Decide: move Many's workers onto the jobs table, or keep Redis. This is the main design choice and gets its own ADR.
@@ -70,7 +70,7 @@ Exit: Many stopped; every channel runs on Business Mind through the watch period
 Backup restore drill on a clean machine, alerting, security review, load check, one-week soak with test traffic, offsite backups, NTP on the server. Written test report. Can overlap with C and D.
 
 ## 5. Order and dependencies
-A (needs D3, D4) then C. B needs D1 and runs beside A or C. D needs A and is optional until the owner decides to consolidate. E overlaps C and D. Public launch needs A, B, C, E. Retiring Many needs D.
+A (needs D3, D4) then C. B needs D1 and runs beside A or C. D needs A and is required to retire Many; it is sequenced after A to C and does not block launch. E overlaps C and D. Public launch needs A, B, C, E. Retiring Many needs D.
 
 ## 6. Not yet traced (to be done at the start of the phase that needs it)
 Contacts, automations and analytics pages (Phase C); entitlement enforcement outside quotas (B1); the Many Celery schedules and exact table list (D0); whether the two availability flags are stale (A2).
