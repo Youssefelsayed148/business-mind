@@ -6,6 +6,8 @@ import { useState } from "react";
 
 import type { CampaignPage, FacebookCampaign } from "@/lib/many-facebook/types";
 import { manyRequest } from "@/lib/many";
+import { useMetaNative } from "@/lib/meta";
+import { MetaLoading, NativeAutomationsList } from "@/lib/meta/components";
 import { orgRoleSatisfies } from "@/lib/org-role";
 import { AutomationsUnified } from "@/lib/many-channels/automations-unified";
 import { PageState } from "@/lib/page-state";
@@ -86,14 +88,16 @@ function LegacyAutomations() {
               "GET",
               `whatsapp/campaigns?account_id=${account.id}`,
             );
-            return campaigns.map((campaign): AutomationRow => ({
-              key: `wa-${campaign.id}`,
-              channel: "WhatsApp",
-              name: campaign.name,
-              where: account.display_phone_number || account.phone_number_id,
-              status: campaign.status,
-              href: `/app/${tenantId}/whatsapp/campaigns/${campaign.id}`,
-            }));
+            return campaigns.map(
+              (campaign): AutomationRow => ({
+                key: `wa-${campaign.id}`,
+                channel: "WhatsApp",
+                name: campaign.name,
+                where: account.display_phone_number || account.phone_number_id,
+                status: campaign.status,
+                href: `/app/${tenantId}/whatsapp/campaigns/${campaign.id}`,
+              }),
+            );
           }),
         );
         return lists.flat();
@@ -215,7 +219,22 @@ export default function AutomationsPage() {
   const params = useParams<{ tenant: string }>();
   const tenantId = params.tenant;
   const { role, loading } = useOrgRole(tenantId);
-  if (loading) return null;
+  const flag = useMetaNative();
+  if (loading || flag.loading) return flag.loading ? <MetaLoading /> : null;
+  if (flag.enabled)
+    // D4a: comment automations are native (Facebook now, Instagram with D5b).
+    return (
+      <>
+        <PageHeader
+          title="Automations"
+          purpose="Comment automations: when someone comments a keyword, they get a private message."
+        />
+        <NativeAutomationsList
+          tenantId={tenantId}
+          canManage={orgRoleSatisfies(role, "manager")}
+        />
+      </>
+    );
   return (
     <>
       <AutomationsUnified

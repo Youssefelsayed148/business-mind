@@ -16,3 +16,4 @@ export {
   waReasonText,
 } from "./whatsapp-campaigns";
 export { WhatsappHealthPanel } from "./whatsapp-health";
+export { AutomationDetailView, NativeAutomationsList } from "./automations";
