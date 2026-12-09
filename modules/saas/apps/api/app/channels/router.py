@@ -26,7 +26,6 @@ from app.core.errors import ApiError
 from app.core.tenancy import TenantContextDep
 from app.db.models import Bot, ChannelConnection, Tenant, User
 from app.db.session import get_session
-from app.identity import many_proxy
 from app.identity.locations import location_filter, validate_locations_in_tenant
 from app.platform.staff import PlatformStaffDep
 from app.quotas.service import limits_for, lock_tenant
@@ -546,6 +545,10 @@ def _push_delegation_to_many(
     body: bytes,
 ) -> None:
     """One PATCH to Many's delegation route as the signed-in staff user. Raises ApiError."""
+    # Imported here, not at the top: many_proxy imports app.channels.outbound, which imports this
+    # module, so a top-level import is a cycle that stops the API from starting.
+    from app.identity import many_proxy
+
     token_hash = cookies.read_session_token(request, settings)
     session_hash = hash_token(token_hash) if token_hash else None
     key = many_proxy.token_key(staff, org_id=tenant.id, staff=True, fingerprint="staff")
