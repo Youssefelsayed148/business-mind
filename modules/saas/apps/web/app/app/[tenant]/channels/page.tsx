@@ -16,6 +16,8 @@ import type {
   WhatsappAccount,
 } from "@/lib/many-channels/types";
 import { manyFailureKind, manyRequest, type ManyScope } from "@/lib/many";
+import { useMetaNative } from "@/lib/meta";
+import { FacebookPagesPanel } from "@/lib/meta/components";
 import { orgRoleSatisfies } from "@/lib/org-role";
 import { PageState } from "@/lib/page-state";
 import { Notice, PageHeader } from "@/lib/ui";
@@ -47,6 +49,8 @@ export default function ChannelsPage() {
   const canConnect = orgRoleSatisfies(role, "admin");
   const canHardDelete = orgRoleSatisfies(role, "owner");
   const [note, setNote] = useState<ChannelNote | null>(null);
+  // D3a: with the native engine on, Business Mind serves Facebook Pages itself.
+  const nativeFacebook = useMetaNative().enabled;
 
   const { data, status, reload } = useManyData<Accounts>(async () => {
     const [whatsapp, facebook, unified] = await Promise.all([
@@ -77,6 +81,9 @@ export default function ChannelsPage() {
           <Notice message={note.text} tone={note.tone} scope="item" />
         </div>
       )}
+      {nativeFacebook && (
+        <FacebookPagesPanel tenantId={tenantId} homeHref={`/app/${tenantId}`} />
+      )}
       <PageState status={status} homeHref={`/app/${tenantId}`}>
         {data && (
           <div className="mc-sections" data-testid="channels-page">
@@ -90,27 +97,29 @@ export default function ChannelsPage() {
                 onNote={setNote}
               />
             )}
-            <AccountSection
-              scope={scope}
-              platform="facebook"
-              title="Facebook Pages"
-              purpose="Comment-to-message campaigns and AI replies for connected Facebook Pages."
-              noun="Page"
-              accounts={data.facebook}
-              emptyMessage="No Facebook Pages connected yet."
-              connectButton={
-                <FacebookConnect
-                  scope={scope}
-                  onConnected={reload}
-                  onNote={setNote}
-                />
-              }
-              canConnect={canConnect}
-              canDisconnect={canConnect}
-              canHardDelete={canHardDelete}
-              onChanged={reload}
-              onNote={setNote}
-            />
+            {!nativeFacebook && (
+              <AccountSection
+                scope={scope}
+                platform="facebook"
+                title="Facebook Pages"
+                purpose="Comment-to-message campaigns and AI replies for connected Facebook Pages."
+                noun="Page"
+                accounts={data.facebook}
+                emptyMessage="No Facebook Pages connected yet."
+                connectButton={
+                  <FacebookConnect
+                    scope={scope}
+                    onConnected={reload}
+                    onNote={setNote}
+                  />
+                }
+                canConnect={canConnect}
+                canDisconnect={canConnect}
+                canHardDelete={canHardDelete}
+                onChanged={reload}
+                onNote={setNote}
+              />
+            )}
             <AccountSection
               scope={scope}
               platform="whatsapp"

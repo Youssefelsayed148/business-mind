@@ -174,6 +174,18 @@ TENANT_ROUTE_ROLES: dict[tuple[str, str], str] = {
         "DELETE",
         "/api/v1/tenants/{tenant_id}/meta/whatsapp/accounts/{account_id}/hard",
     ): "platform_staff_only",
+    # Phase D3a native Facebook Pages (404 while META_NATIVE_ENABLED is off).
+    ("GET", "/api/v1/tenants/{tenant_id}/meta/facebook/connect/start"): "admin",
+    ("POST", "/api/v1/tenants/{tenant_id}/meta/facebook/connect/callback"): "admin",
+    ("GET", "/api/v1/tenants/{tenant_id}/meta/facebook/pages"): "viewer",
+    ("GET", "/api/v1/tenants/{tenant_id}/meta/facebook/pages/{account_id}"): "viewer",
+    ("PATCH", "/api/v1/tenants/{tenant_id}/meta/facebook/pages/{account_id}/ai-settings"): "admin",
+    ("DELETE", "/api/v1/tenants/{tenant_id}/meta/facebook/pages/{account_id}"): "admin",
+    # Legacy roles have no Owner: hard delete is staff-only there, Owner with identity v2.
+    (
+        "DELETE",
+        "/api/v1/tenants/{tenant_id}/meta/facebook/pages/{account_id}/hard",
+    ): "platform_staff_only",
 }
 
 
@@ -305,6 +317,13 @@ TENANT_ROUTE_PERMISSIONS: dict[tuple[str, str], str] = {
     ("PATCH", _T + "/meta/whatsapp/accounts/{account_id}/ai-settings"): "channels.connect",
     ("DELETE", _T + "/meta/whatsapp/accounts/{account_id}"): "channels.disconnect",
     ("DELETE", _T + "/meta/whatsapp/accounts/{account_id}/hard"): "channels.hard_delete",
+    ("GET", _T + "/meta/facebook/connect/start"): "channels.connect",
+    ("POST", _T + "/meta/facebook/connect/callback"): "channels.connect",
+    ("GET", _T + "/meta/facebook/pages"): "channels.read",
+    ("GET", _T + "/meta/facebook/pages/{account_id}"): "channels.read",
+    ("PATCH", _T + "/meta/facebook/pages/{account_id}/ai-settings"): "channels.connect",
+    ("DELETE", _T + "/meta/facebook/pages/{account_id}"): "channels.disconnect",
+    ("DELETE", _T + "/meta/facebook/pages/{account_id}/hard"): "channels.hard_delete",
 }
 
 

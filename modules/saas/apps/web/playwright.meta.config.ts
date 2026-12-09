@@ -6,7 +6,7 @@ const PORT = process.env.META_WEB_PORT ?? "3103";
 
 export default defineConfig({
   testDir: "./tests",
-  testMatch: /meta-shell\.spec\.ts/,
+  testMatch: /meta-.*\.spec\.ts/,
   retries: 0,
   workers: 1,
   timeout: 30000,

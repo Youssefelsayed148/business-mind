@@ -27,6 +27,29 @@ export interface MetaAccount {
   settings: Record<string, unknown>;
 }
 
+/** One connected Facebook Page (D3a, `GET /tenants/{t}/meta/facebook/pages`). */
+export interface FacebookPage {
+  /** Business Mind account id (use it in the page routes). */
+  id: string;
+  connection_id: string;
+  bot_id: string;
+  /** Meta's Page id. */
+  page_id: string;
+  page_name: string;
+  status: MetaAccountStatus;
+  connection_status: "active" | "paused" | "revoked";
+  health_status: string;
+  ai_enabled: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+/** Answer of the Facebook connect callback: Pages connected, Pages owned elsewhere. */
+export interface FacebookConnectResult {
+  connected: FacebookPage[];
+  conflicts: { page_id: string; page_name: string | null }[];
+}
+
 /** Delivery state of one outbound message, as Meta reports it. */
 export type MetaDeliveryStatus =
   | "queued"
