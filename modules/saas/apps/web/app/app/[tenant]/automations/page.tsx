@@ -4,10 +4,7 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useState } from "react";
 
-import type {
-  CampaignPage,
-  FacebookCampaign,
-} from "@/lib/many-facebook/types";
+import type { CampaignPage, FacebookCampaign } from "@/lib/many-facebook/types";
 import { manyRequest } from "@/lib/many";
 import { orgRoleSatisfies } from "@/lib/org-role";
 import { PageState } from "@/lib/page-state";
@@ -15,10 +12,7 @@ import { useSession } from "@/lib/session";
 import { DataTable, Notice, PageHeader, StatusBadge } from "@/lib/ui";
 import { useManyData } from "@/lib/use-many";
 import { useOrgRole } from "@/lib/use-org-role";
-import type {
-  WhatsappAccount,
-  WhatsappCampaign,
-} from "@/lib/whatsapp-types";
+import type { WhatsappAccount, WhatsappCampaign } from "@/lib/whatsapp-types";
 
 type Channel = "WhatsApp" | "Facebook";
 
@@ -43,6 +37,8 @@ interface Loaded {
  * else that channel is left out. Instagram campaigns and the automation log are platform-wide
  * and staff only, so staff get links to them; no client sees them.
  */
+import "@/app/section-tabs.css";
+
 export default function AutomationsPage() {
   const params = useParams<{ tenant: string }>();
   const tenantId = params.tenant;
@@ -89,16 +85,14 @@ export default function AutomationsPage() {
               "GET",
               `whatsapp/campaigns?account_id=${account.id}`,
             );
-            return campaigns.map(
-              (campaign): AutomationRow => ({
-                key: `wa-${campaign.id}`,
-                channel: "WhatsApp",
-                name: campaign.name,
-                where: account.display_phone_number || account.phone_number_id,
-                status: campaign.status,
-                href: `/app/${tenantId}/whatsapp/campaigns/${campaign.id}`,
-              }),
-            );
+            return campaigns.map((campaign): AutomationRow => ({
+              key: `wa-${campaign.id}`,
+              channel: "WhatsApp",
+              name: campaign.name,
+              where: account.display_phone_number || account.phone_number_id,
+              status: campaign.status,
+              href: `/app/${tenantId}/whatsapp/campaigns/${campaign.id}`,
+            }));
           }),
         );
         return lists.flat();
@@ -127,9 +121,7 @@ export default function AutomationsPage() {
   );
   const options: { value: Channel | "all"; label: string }[] = [
     { value: "all", label: "All" },
-    ...(canWhatsapp
-      ? [{ value: "WhatsApp" as const, label: "WhatsApp" }]
-      : []),
+    ...(canWhatsapp ? [{ value: "WhatsApp" as const, label: "WhatsApp" }] : []),
     { value: "Facebook", label: "Facebook" },
   ];
 
@@ -150,12 +142,16 @@ export default function AutomationsPage() {
                 scope="item"
               />
             ))}
-            <p role="group" aria-label="Channel filter">
+            <p
+              className="channel-filter"
+              role="group"
+              aria-label="Channel filter"
+            >
               {options.map((option) => (
                 <button
                   key={option.value}
                   type="button"
-                  className="quiet-button"
+                  className="channel-filter-chip"
                   aria-pressed={filter === option.value}
                   data-testid={`automations-filter-${option.value}`}
                   onClick={() => setFilter(option.value)}

@@ -8,6 +8,7 @@ import * as api from "@/lib/api";
 import { passwordProblem } from "@/lib/identity";
 import { PasswordField } from "@/lib/password-field";
 import { Button, Field, Notice } from "@/lib/ui";
+import { AuthBrand } from "@/lib/auth-brand";
 import "@/app/auth-screen.css";
 
 function ResetForm() {
@@ -47,6 +48,7 @@ function ResetForm() {
   if (!token) {
     return (
       <main className="auth-page">
+        <AuthBrand />
         <h1>Choose a new password</h1>
         <Notice
           tone="error"
@@ -61,6 +63,7 @@ function ResetForm() {
   }
   return (
     <main className="auth-page">
+      <AuthBrand />
       <h1>Choose a new password</h1>
       {done ? (
         <div data-testid="reset-done">

@@ -81,19 +81,27 @@ export default function WhatsappHealthPage() {
               <StatCard
                 label="Quality rating"
                 value={health.quality_rating || "Not available"}
+                icon="shield"
+                iconTone="success"
               />
               <StatCard
                 label="Messaging tier"
                 value={health.messaging_limit_tier || "Not available"}
+                icon="insights"
+                iconTone="indigo"
               />
               <StatCard
                 label="Sent / daily cap"
                 value={`${health.sent_recipient_count_24h} / ${health.daily_cap}`}
+                icon="send"
+                iconTone="sky"
               />
               <StatCard
                 label="Health freshness"
                 value={healthFreshness(health.health_age_seconds)}
                 hint={formatDate(health.health_checked_at)}
+                icon="clock"
+                iconTone="teal"
               />
             </div>
             <Card title="Safety state">

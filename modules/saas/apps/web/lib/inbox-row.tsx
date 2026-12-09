@@ -1,8 +1,8 @@
 /* Small presentational helpers for the inbox list rows (B5, gap I-4). */
 
 /** Up to two initials from a contact name; "V" (visitor) when unknown. */
-export function initialsOf(name: string): string {
-  const words = name.trim().split(/\s+/).filter(Boolean);
+export function initialsOf(name?: string | null): string {
+  const words = (name ?? "").trim().split(/\s+/).filter(Boolean);
   if (words.length === 0) return "V";
   const letters = words
     .slice(0, 2)
@@ -11,11 +11,30 @@ export function initialsOf(name: string): string {
   return letters.toUpperCase() || "V";
 }
 
-export function InboxRowAvatar({ name }: { name: string }) {
+import { ChannelIcon } from "./channel-icon";
+
+export function InboxRowAvatar({
+  name,
+  channel,
+}: {
+  name: string;
+  channel?: string;
+}) {
   return (
-    <span className="inbox-avatar" aria-hidden="true">
-      {initialsOf(name)}
-    </span>
+    <div className="inbox-avatar-wrap">
+      <span className="inbox-avatar" aria-hidden="true">
+        {initialsOf(name)}
+      </span>
+      {channel && (
+        <span
+          className="inbox-channel-subbadge"
+          data-channel={channel}
+          title={channel}
+        >
+          <ChannelIcon channel={channel} size={11} />
+        </span>
+      )}
+    </div>
   );
 }
 

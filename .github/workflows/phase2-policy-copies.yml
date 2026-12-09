@@ -1,18 +1,8 @@
 name: Phase 2 policy and contract copies
 
+# Automatic runs are switched off by the owner. To turn them back on, restore the
+# pull_request trigger (see git history of this file).
 on:
-  pull_request:
-    paths:
-      - "backend/app/services/internal_channel_policy.py"
-      - "modules/saas/apps/api/app/channels/internal_channel_policy.py"
-      - "scripts/check_policy_copies.py"
-      - "scripts/check_contract_copies.py"
-      - "modules/saas/scripts/check_contract_copies.py"
-      - "docs/saas-delegation/**"
-      - "backend/tests/fixtures/contract/**"
-      - "modules/saas/docs/17*"
-      - "modules/saas/implementation/PHASE-06-V2/**"
-      - ".github/workflows/phase2-policy-copies.yml"
   workflow_dispatch:
 
 permissions:

@@ -17,3 +17,14 @@ WOFF2 keeping the variable axes, overwrite `dashboard-font.woff2` (same name,
 same folder), and update this README. If the weight range changes, edit
 `weight` in `../fonts.ts` and re-run `npm run typecheck`, `lint` and
 `next build` in `apps/web`. The app never requests a font from the web.
+
+## Latin display font: Inter Tight
+
+`inter-tight-latin.woff2` is **Inter Tight** (variable, Latin subset, weight 100–900), the
+typeface of the Osiris design system shared with ManyOsirisChat. The dashboard stack is
+`Inter Tight, Cairo`: Latin text uses Inter Tight and any Arabic character falls through to
+Cairo, so Arabic support is unchanged (D.2).
+
+- Source: the `@fontsource-variable/inter-tight` npm package (`files/inter-tight-latin-wght-normal.woff2`)
+- Licence: SIL Open Font License 1.1 — full text beside this file in `OFL-InterTight.txt`
+- Self-hosted through `next/font/local` in `../fonts.ts`; no web font request is made.

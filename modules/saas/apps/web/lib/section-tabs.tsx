@@ -3,6 +3,8 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
+import { ChannelIcon } from "@/lib/channel-icon";
+
 import "@/app/section-tabs.css";
 
 export interface SectionTab {
@@ -28,27 +30,51 @@ export function SectionTabs({
   label,
   tabs,
   testId,
+  channel,
 }: {
   label: string;
   tabs: readonly SectionTab[];
   testId: string;
+  /** Channel identity shown before the tabs, e.g. { key: "instagram", name: "Instagram" }. */
+  channel?: { key: string; name: string };
 }) {
   const pathname = usePathname() ?? "";
   return (
-    <nav className="section-tabs" aria-label={label} data-testid={testId}>
-      {tabs.map((tab) => {
-        const active = tabIsActive(pathname, tab);
-        return (
-          <Link
-            key={tab.href}
-            href={tab.href}
-            data-active={active ? "true" : "false"}
-            aria-current={active ? "page" : undefined}
-          >
-            {tab.label}
-          </Link>
-        );
-      })}
-    </nav>
+    <div className="channel-tabbar">
+      {channel && <ChannelBadge channel={channel.key} name={channel.name} />}
+      <nav className="section-tabs" aria-label={label} data-testid={testId}>
+        {tabs.map((tab) => {
+          const active = tabIsActive(pathname, tab);
+          return (
+            <Link
+              key={tab.href}
+              href={tab.href}
+              data-active={active ? "true" : "false"}
+              aria-current={active ? "page" : undefined}
+            >
+              {tab.label}
+            </Link>
+          );
+        })}
+      </nav>
+    </div>
+  );
+}
+
+/** Channel identity chip (brand icon tile and name) used above a channel's tab row. */
+export function ChannelBadge({
+  channel,
+  name,
+}: {
+  channel: string;
+  name: string;
+}) {
+  return (
+    <span className="channel-badge" data-channel={channel}>
+      <span className="channel-badge-icon" aria-hidden="true">
+        <ChannelIcon channel={channel} size={16} />
+      </span>
+      {name}
+    </span>
   );
 }

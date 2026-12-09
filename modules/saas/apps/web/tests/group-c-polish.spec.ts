@@ -186,7 +186,7 @@ test("titles update on navigation; change requests use an SVG; contact dropdown 
     [`/platform/clients/${tenant}`, "Organization details"],
   ]) {
     await page.goto(path);
-    await expect(page).toHaveTitle(`${title} · Website Chatbot SaaS`);
+    await expect(page).toHaveTitle(`${title} · Business Mind`);
     await expect(page.locator("head title")).toHaveCount(1);
   }
   const change = page
@@ -194,7 +194,7 @@ test("titles update on navigation; change requests use an SVG; contact dropdown 
     .first();
   await expect(change.locator("svg")).toHaveCount(1);
   await change.click();
-  await expect(page).toHaveTitle("Change requests · Website Chatbot SaaS");
+  await expect(page).toHaveTitle("Change requests · Business Mind");
   await page.goto(`${base}/contacts/${contactId}`);
   await expect(
     page.getByLabel("Conversation", { exact: true }).locator("option").last(),
@@ -207,7 +207,7 @@ test("titles update on navigation; change requests use an SVG; contact dropdown 
     .first();
   await expect(request.locator("svg")).toHaveCount(1);
   await request.click();
-  await expect(page).toHaveTitle("Request a change · Website Chatbot SaaS");
+  await expect(page).toHaveTitle("Request a change · Business Mind");
   expect(state.unexpected).toEqual([]);
 });
 
@@ -267,5 +267,5 @@ test("favicon is a served ICO and sample page is protected by server staff acces
   await expect(page.getByTestId("sample-snippet")).toContainText(
     "private-check",
   );
-  await expect(page).toHaveTitle("Widget sample · Website Chatbot SaaS");
+  await expect(page).toHaveTitle("Widget sample · Business Mind");
 });
