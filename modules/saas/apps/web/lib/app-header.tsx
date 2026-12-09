@@ -511,6 +511,7 @@ export function AppShell({
                 <Icon name="chevron-right" size={14} className="crumb-sep" />
                 <span aria-current="page">
                   {links.find((link) => active(link))?.label ??
+                    pageLabel(pathname) ??
                     (me?.is_platform_staff ? "Bot workspace" : "Conversations")}
                 </span>
               </>

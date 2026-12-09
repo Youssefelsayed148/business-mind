@@ -181,6 +181,10 @@ test("a manager is refused the WhatsApp pages and no Many call is made", async (
   await expect(page.getByTestId("page-forbidden")).toBeVisible();
   await expect(page.getByTestId("whatsapp-shell")).toHaveCount(0);
   expect(fake.calls).toHaveLength(0);
+  // The refusal page names the page the person tried to open, not "Conversations".
+  await expect(
+    page.getByRole("navigation", { name: "Breadcrumb" }).locator("[aria-current=page]"),
+  ).toHaveText("WhatsApp contacts");
 });
 
 test("an agent and a viewer are refused too", async ({ page }) => {
@@ -223,6 +227,9 @@ test("no connected number shows one sentence and a link to channels", async ({
   const { tenantId } = await registerAdmin(page, "P4C-none");
   await fakeMany(page, tenantId, { "GET accounts": { json: [] } });
   await page.goto(`/app/${tenantId}/whatsapp/contacts`);
+  await expect(
+    page.getByRole("heading", { level: 1, name: "WhatsApp" }),
+  ).toBeVisible();
   const empty = page.getByTestId("page-empty");
   await expect(empty).toContainText("No WhatsApp number is connected");
   await expect(

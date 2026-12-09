@@ -208,7 +208,7 @@ Each route declares one permission string; the code holds one `ROLE_PERMISSIONS`
 | Permission | Owner | Admin | Manager | Agent | Viewer | Staff |
 |---|---|---|---|---|---|---|
 | inbox.read / contacts.read / analytics.read / channels.read | Y | Y | Y | Y | Y | Y |
-| inbox.reply (takeover, send, resolve, assign, notes, tags) | Y | Y | Y | Y | - | Y |
+| inbox.reply (takeover, send, resolve, assign, notes, tags) | Y | Y | Y | Y | - | - (staff need a membership in the organization, see note 2026-12-09) |
 | contacts.write (create, edit) | Y | Y | Y | Y | - | Y |
 | contacts.delete, contacts.merge, contacts.stages, conversations.delete | Y | Y | - | - | - | Y |
 | contacts.export, analytics.export, data.export | Y | Y | - | - | - | Y |
@@ -219,11 +219,18 @@ Each route declares one permission string; the code holds one `ROLE_PERMISSIONS`
 | campaigns.manage (create, edit, pause, keywords) | Y | Y | Y | - | - | Y |
 | campaigns.run, templates.manage | Y | Y | - | - | - | Y |
 | channels.connect (OAuth, reconnect, AI settings, delegation) | Y | Y | - | - | - | Y |
-| channels.disconnect, channels.hard_delete | Y | Y (disconnect only) | - | - | - | Y |
+| channels.disconnect, channels.hard_delete | Y | Y (disconnect only) | - | - | - | Y (disconnect only, see note 2026-12-09) |
 | team.read | Y | Y | - | - | - | Y |
 | team.manage (invite, role, deactivate for Manager/Agent/Viewer) | Y | Y | - | - | - | Y |
 | team.manage_admins (change Admin, grant/revoke Owner) | Y | - | - | - | - | Y |
 | agency.view | Y | Y | - | - | - | Y |
+
+> **Note, 2026-12-09 (found in the local flags-on walk of 2026-12-01; the code is right, this table was not).**
+> (1) Platform staff reach Many through a workspace membership that carries the Admin role, and Many allows a permanent
+> channel delete only to a workspace Owner, so staff get a 403 on it. Staff can disconnect; an organization Owner deletes.
+> (2) Staff can read every inbox, but taking over, replying and the other `inbox.reply` actions need a membership in the
+> organization; without one the API answers 403. Staff who must act in an inbox are added as members first.
+> Changing either would be a code change and a new decision; none is planned.
 | agency.manage (grants, revoke) | Y | - | - | - | - | Y |
 | audit.view | Y | Y | - | - | - | Y |
 | data.erase (contact erasure) | Y | Y | - | - | - | Y |
