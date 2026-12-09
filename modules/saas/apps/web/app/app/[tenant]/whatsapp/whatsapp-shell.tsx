@@ -73,6 +73,7 @@ const SECTIONS = [
   { segment: "contacts", label: "Contacts" },
   { segment: "templates", label: "Templates" },
   { segment: "campaigns", label: "Campaigns" },
+  { segment: "qr-codes", label: "QR codes" },
   { segment: "health", label: "Health" },
 ] as const;
 

@@ -202,7 +202,13 @@ test("the index redirects to contacts and the tab row links the sections", async
   await page.goto(`/app/${tenantId}/whatsapp`);
   await expect(page).toHaveURL(/\/whatsapp\/contacts$/);
   const tabs = page.getByTestId("wa-tabs");
-  for (const name of ["Contacts", "Templates", "Campaigns", "Health"]) {
+  for (const name of [
+    "Contacts",
+    "Templates",
+    "Campaigns",
+    "QR codes",
+    "Health",
+  ]) {
     await expect(tabs.getByRole("link", { name })).toBeVisible();
   }
   await expect(page.getByTestId("wa-tab-contacts")).toHaveAttribute(
@@ -723,6 +729,119 @@ test("health: figures, save sends the keyword lists and cap, then refreshes", as
   await page.getByTestId("wa-health-refresh").click();
   await expect
     .poll(() => fake.find("POST", "accounts/acc-1/health-refresh"))
+    .toHaveLength(1);
+});
+
+const QR = {
+  id: "qr-1",
+  code: "CODE1",
+  label: "Table 5 poster",
+  tag: "T5",
+  prefilled_message: "START",
+  deep_link_url: "https://wa.me/message/CODE1",
+  created_at: "2026-01-01T10:00:00Z",
+};
+
+test("qr codes: list, create sends label and tag, then the list is read again", async ({
+  page,
+}) => {
+  const { tenantId } = await registerAdmin(page, "P4C-qr-create");
+  const rows: unknown[] = [QR];
+  const fake = await fakeMany(page, tenantId, {
+    "GET accounts/acc-1/qr-codes": () => ({ json: rows }),
+    "POST accounts/acc-1/qr-codes": () => {
+      rows.push({ ...QR, id: "qr-2", label: "Window", tag: null });
+      return { status: 201, json: rows[1] };
+    },
+  });
+  await page.goto(`/app/${tenantId}/whatsapp/qr-codes`);
+  await expect(page.getByTestId("wa-tab-qr-codes")).toHaveAttribute(
+    "aria-current",
+    "page",
+  );
+  const list = page.getByTestId("wa-qr-list");
+  await expect(list).toContainText("Table 5 poster");
+  await expect(list).toContainText("https://wa.me/message/CODE1");
+  await expect(page.getByTestId("wa-qr-submit")).toBeDisabled();
+
+  await page.getByTestId("wa-qr-label").fill("  Window  ");
+  await page.getByTestId("wa-qr-tag").fill("bad tag!");
+  await expect(page.getByTestId("wa-qr-submit")).toBeDisabled();
+  await page.getByTestId("wa-qr-tag").fill("");
+  await page.getByTestId("wa-qr-submit").click();
+  await expect
+    .poll(() => fake.find("POST", "accounts/acc-1/qr-codes"))
+    .toHaveLength(1);
+  expect(fake.find("POST", "accounts/acc-1/qr-codes")[0].json).toEqual({
+    label: "Window",
+    tag: null,
+  });
+  await expect(list).toContainText("Window");
+});
+
+test("qr codes: without an opt-in keyword there is no form, only a way to the Health tab", async ({
+  page,
+}) => {
+  const { tenantId } = await registerAdmin(page, "P4C-qr-nokeyword");
+  await fakeMany(page, tenantId, {
+    "GET accounts/acc-1/outreach-health": {
+      json: { ...HEALTH, opt_in_keywords: [] },
+    },
+    "GET accounts/acc-1/qr-codes": { json: [] },
+  });
+  await page.goto(`/app/${tenantId}/whatsapp/qr-codes`);
+  await expect(page.getByTestId("wa-qr-no-keywords")).toBeVisible();
+  await expect(page.getByTestId("wa-qr-label")).toHaveCount(0);
+  await expect(
+    page.getByTestId("wa-qr-no-keywords").getByRole("link"),
+  ).toHaveAttribute("href", `/app/${tenantId}/whatsapp/health`);
+});
+
+test("qr codes: SVG opens the Meta image link in a new tab; a bad link is refused", async ({
+  page,
+}) => {
+  const { tenantId } = await registerAdmin(page, "P4C-qr-image");
+  await page.context().route("https://qr.example.test/**", (route) =>
+    route.fulfill({ contentType: "image/svg+xml", body: "<svg xmlns='http://www.w3.org/2000/svg'/>" }),
+  );
+  let link: unknown = "https://qr.example.test/code1.svg";
+  const fake = await fakeMany(page, tenantId, {
+    "GET accounts/acc-1/qr-codes": { json: [QR] },
+    "GET accounts/acc-1/qr-codes/qr-1/image": () => ({
+      json: { format: "SVG", qr_image_url: link },
+    }),
+  });
+  await page.goto(`/app/${tenantId}/whatsapp/qr-codes`);
+  const popup = page.context().waitForEvent("page");
+  await page.getByTestId("wa-qr-svg-qr-1").click();
+  expect((await popup).url()).toBe("https://qr.example.test/code1.svg");
+  expect(
+    fake.find("GET", "accounts/acc-1/qr-codes/qr-1/image")[0].query.get("format"),
+  ).toBe("SVG");
+
+  link = "javascript:alert(1)";
+  await page.getByTestId("wa-qr-png-qr-1").click();
+  await expect(page.getByTestId("wa-qr-error")).toContainText("usable image link");
+  expect(
+    fake.find("GET", "accounts/acc-1/qr-codes/qr-1/image")[1].query.get("format"),
+  ).toBe("PNG");
+});
+
+test("qr codes: delete asks first, then calls Many", async ({ page }) => {
+  const { tenantId } = await registerAdmin(page, "P4C-qr-delete");
+  const fake = await fakeMany(page, tenantId, {
+    "GET accounts/acc-1/qr-codes": { json: [QR] },
+    "DELETE accounts/acc-1/qr-codes/qr-1": { json: { status: "deleted", id: "qr-1" } },
+  });
+  await page.goto(`/app/${tenantId}/whatsapp/qr-codes`);
+  await page.getByTestId("wa-qr-delete-qr-1").click();
+  expect(fake.find("DELETE", "accounts/acc-1/qr-codes/qr-1")).toHaveLength(0);
+  await page
+    .getByRole("dialog", { name: "Delete Table 5 poster?" })
+    .getByRole("button", { name: "Delete QR code" })
+    .click();
+  await expect
+    .poll(() => fake.find("DELETE", "accounts/acc-1/qr-codes/qr-1"))
     .toHaveLength(1);
 });
 
