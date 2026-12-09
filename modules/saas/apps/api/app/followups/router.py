@@ -8,6 +8,7 @@ from fastapi import APIRouter, Depends
 from sqlalchemy import ColumnElement, select
 
 from app.auth import cookies
+from app.billing.entitlements import requires_entitlement
 from app.core.config import Settings, get_settings
 from app.core.errors import ApiError
 from app.core.tenancy import TenantContext, TenantContextDep
@@ -60,7 +61,7 @@ def list_follow_ups(context: TenantContextDep) -> dict[str, object]:
     return {"follow_ups": [FollowUpOut.model_validate(row).model_dump(mode="json") for row in rows]}
 
 
-@router.post("", status_code=201)
+@router.post("", status_code=201, dependencies=[requires_entitlement("followups")])
 def create_follow_up(
     body: FollowUpCreate,
     context: TenantContextDep,

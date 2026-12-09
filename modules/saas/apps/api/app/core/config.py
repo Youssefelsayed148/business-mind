@@ -124,6 +124,16 @@ class Settings(BaseSettings):
     # HMAC key for confirmation tokens of assistant proposals. Required while the flag is on.
     assistant_signing_key: SecretStr | None = Field(default=None, repr=False)
     assistant_asks_per_hour: int = 30
+    # --- Phase B: plans, entitlements, payment structure (docs/POST-D-PLAN.md) ---
+    # Off = behaviour identical to today: no gated route checks a plan or a lifecycle state and
+    # GET /tenants/{id}/entitlements answers 404 (the web keeps every lock screen hidden).
+    entitlements_enforced: bool = False
+    # Provider-neutral billing webhook receiver skeleton (B5). Off: POST /api/billing/webhook/*
+    # answers 404. No provider is chosen (owner decision D1 open); no signature check exists yet,
+    # so it must stay off until a provider adapter verifies signatures.
+    billing_webhook_enabled: bool = False
+    # Comma-separated provider names the receiver accepts while on; empty accepts none.
+    billing_webhook_providers: str = ""
     client_playground_daily_limit: int = Field(default=50, ge=1, le=100000)
     public_base_url: str = "http://localhost:3000"
     # Identity-v2 credentials and sessions (design 6.3 to 6.6, D9). Only read with the flag on.

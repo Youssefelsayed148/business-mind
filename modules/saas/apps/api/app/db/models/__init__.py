@@ -2,6 +2,7 @@
 
 from app.db.models.types import CITEXT, TSVECTOR
 
+from .billing import BillingAccount, BillingEvent
 from .channels import ChannelConnection, ChannelEvent
 from .chat import (
     Contact,
@@ -54,6 +55,8 @@ from .operations import ChangeRequest, OrganizationDeletion
 from .widget import RateLimitCounter, VisitorSession
 
 __all__ = [
+    "BillingAccount",
+    "BillingEvent",
     "CustomerLink",
     "ErasureCase",
     "ManyChannelClaim",

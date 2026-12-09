@@ -6,6 +6,9 @@ from app.analytics.handoff import router as handoff_analytics_router
 from app.analytics.router import router as analytics_router
 from app.api.health import router as health_router
 from app.auth.router import router as auth_router
+from app.billing.router import platform_router as billing_platform_router
+from app.billing.router import router as billing_router
+from app.billing.router import webhook_router as billing_webhook_router
 from app.bots.capabilities import router as capabilities_router
 from app.bots.router import router as bots_router
 from app.channels.events import router as channel_events_router
@@ -100,6 +103,8 @@ def create_app() -> FastAPI:
         widget_router,
         channels_router,
         *meta_tenant_routers,
+        # Phase B: entitlement read (404 while ENTITLEMENTS_ENFORCED is off).
+        billing_router,
     )
     # Every tenant endpoint must have an explicit reviewed declaration. Missing
     # entries fail startup, rather than silently granting the lowest role.
@@ -120,6 +125,7 @@ def create_app() -> FastAPI:
         channels_router,
         linking_router,
         linking_audit_router,
+        billing_platform_router,
     ):
         for route in source_router.routes:
             if isinstance(route, APIRoute) and route.path.startswith("/api/v1/platform"):
@@ -165,6 +171,9 @@ def create_app() -> FastAPI:
     for meta_router in meta_tenant_routers:
         application.include_router(meta_router)
     application.include_router(meta_compliance_router)
+    application.include_router(billing_router)
+    application.include_router(billing_platform_router)
+    application.include_router(billing_webhook_router)
     install_error_handlers(application)
     return application
 

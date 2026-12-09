@@ -18,6 +18,7 @@ from sqlalchemy.exc import IntegrityError
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app.auth import cookies
+from app.billing.entitlements import requires_entitlement
 from app.core.audit import record_audit
 from app.core.config import Settings, get_settings
 from app.core.errors import ApiError
@@ -191,7 +192,11 @@ def _audit(
     )
 
 
-@router.get(PREFIX + "/connect/start", response_model=ConnectStartOut)
+@router.get(
+    PREFIX + "/connect/start",
+    response_model=ConnectStartOut,
+    dependencies=[requires_entitlement("channels_meta")],
+)
 def whatsapp_connect_start(context: TenantContextDep, settings: CurrentSettings) -> ConnectStartOut:
     """What the browser needs for Embedded Signup's FB.login(), plus a single-use state."""
     if not settings.whatsapp_embedded_signup_config_id or not settings.meta_app_id:
@@ -253,7 +258,11 @@ def _choose_bot(context: TenantContext, bot_id: UUID | None) -> Bot:
 _ASSET_TAKEN = "This WhatsApp number is already connected to another organization."
 
 
-@router.post(PREFIX + "/connect/callback", response_model=AccountOut)
+@router.post(
+    PREFIX + "/connect/callback",
+    response_model=AccountOut,
+    dependencies=[requires_entitlement("channels_meta")],
+)
 def whatsapp_connect_callback(
     payload: ConnectCallbackIn,
     context: TenantContextDep,
