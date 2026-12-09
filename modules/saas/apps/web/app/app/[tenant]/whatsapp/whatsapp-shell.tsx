@@ -5,6 +5,10 @@
  * (WhatsApp account) picker, the outreach banners and the resume-with-note dialog. It ports
  * `components/whatsapp/WhatsappShell.tsx` from the old dashboard. The layout puts it inside
  * a RoleGate, so it only runs for an Admin or Owner.
+ *
+ * Phase D (D2b): with `meta_native` on, the numbers come from Business Mind and the contacts,
+ * templates and QR code pages use the native routes (`outreach` in the context); outreach
+ * health stays on Many until D2c, so it is "not available" in native mode.
  */
 
 import Link from "next/link";
@@ -18,6 +22,10 @@ import {
   type ReactNode,
 } from "react";
 
+import { ApiError } from "@/lib/api";
+import { MetaError, useMetaNative } from "@/lib/meta";
+import { MetaLoading } from "@/lib/meta/components";
+import { listWhatsappOutreachAccounts } from "@/lib/meta/whatsapp-outreach";
 import { manyRequest, ManyError } from "@/lib/many";
 import { PageState, type PageStatus } from "@/lib/page-state";
 import { useManyData } from "@/lib/use-many";
@@ -39,6 +47,12 @@ import type {
 
 import { ChannelBadge } from "@/lib/section-tabs";
 
+import {
+  manyOutreachApi,
+  nativeOutreachApi,
+  type OutreachApi,
+} from "./outreach-api";
+
 import "@/app/whatsapp-screen.css";
 
 export type WhatsappContextValue = {
@@ -53,6 +67,10 @@ export type WhatsappContextValue = {
   outreachDisabled: boolean;
   /** A short transient message (a success or a warning, never an error of an action). */
   notify: (message: string, tone?: "info" | "error") => void;
+  /** Business Mind's native routes serve the outreach pages (`meta_native` on). */
+  native: boolean;
+  /** Contacts, templates and QR codes: native or Many, by `native`. */
+  outreach: OutreachApi;
 };
 
 const WhatsappContext = createContext<WhatsappContextValue | null>(null);
@@ -65,7 +83,8 @@ export function useWhatsapp(): WhatsappContextValue {
 
 /** The plain message of a failed action (never a status code). */
 export function actionMessage(caught: unknown, fallback: string): string {
-  return caught instanceof ManyError && caught.message
+  return (caught instanceof ManyError || caught instanceof ApiError) &&
+    caught.message
     ? caught.message
     : fallback;
 }
@@ -89,6 +108,24 @@ export function WhatsappShell({
   tenantId: string;
   children: ReactNode;
 }) {
+  const flag = useMetaNative();
+  if (flag.loading) return <MetaLoading />;
+  return (
+    <ShellFrame tenantId={tenantId} native={flag.enabled}>
+      {children}
+    </ShellFrame>
+  );
+}
+
+function ShellFrame({
+  tenantId,
+  native,
+  children,
+}: {
+  tenantId: string;
+  native: boolean;
+  children: ReactNode;
+}) {
   const pathname = usePathname() ?? "";
   const [toast, setToast] = useState<{
     message: string;
@@ -101,12 +138,14 @@ export function WhatsappShell({
   );
   const { data, status } = useManyData<WhatsappAccount[]>(
     () =>
-      manyRequest<WhatsappAccount[]>(
-        { kind: "org", tenantId },
-        "GET",
-        "whatsapp/accounts",
-      ),
-    tenantId,
+      native
+        ? listWhatsappOutreachAccounts(tenantId)
+        : manyRequest<WhatsappAccount[]>(
+            { kind: "org", tenantId },
+            "GET",
+            "whatsapp/accounts",
+          ),
+    `${tenantId}:${native ? "native" : "many"}`,
     {
       isEmpty: (rows) => rows.length === 0,
       emptyMessage:
@@ -156,6 +195,7 @@ export function WhatsappShell({
           <AccountScope
             key={tenantId}
             tenantId={tenantId}
+            native={native}
             accounts={data}
             notify={notify}
           >
@@ -176,11 +216,13 @@ export function WhatsappShell({
 
 function AccountScope({
   tenantId,
+  native,
   accounts,
   notify,
   children,
 }: {
   tenantId: string;
+  native: boolean;
   accounts: WhatsappAccount[];
   notify: WhatsappContextValue["notify"];
   children: ReactNode;
@@ -194,12 +236,26 @@ function AccountScope({
     reload,
   } = useManyData<OutreachHealth>(
     () =>
-      manyRequest<OutreachHealth>(
-        { kind: "org", tenantId },
-        "GET",
-        `whatsapp/accounts/${account.id}/outreach-health`,
-      ),
+      native
+        ? // Native outreach health arrives with D2c.
+          Promise.reject(
+            new MetaError(
+              "not_available",
+              "NOT_AVAILABLE",
+              404,
+              "Not available.",
+            ),
+          )
+        : manyRequest<OutreachHealth>(
+            { kind: "org", tenantId },
+            "GET",
+            `whatsapp/accounts/${account.id}/outreach-health`,
+          ),
     account.id,
+  );
+  const outreach = useMemo(
+    () => (native ? nativeOutreachApi(tenantId) : manyOutreachApi(tenantId)),
+    [native, tenantId],
   );
   const outreachDisabled = health?.outreach_enabled === false;
   const value = useMemo<WhatsappContextValue>(
@@ -213,6 +269,8 @@ function AccountScope({
       refreshHealth: reload,
       outreachDisabled,
       notify,
+      native,
+      outreach,
     }),
     [
       tenantId,
@@ -223,6 +281,8 @@ function AccountScope({
       reload,
       outreachDisabled,
       notify,
+      native,
+      outreach,
     ],
   );
   return (
