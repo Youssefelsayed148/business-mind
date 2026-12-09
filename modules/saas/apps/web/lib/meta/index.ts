@@ -22,6 +22,12 @@ export {
   type MetaDeliveryStatus,
   type MetaFailure,
   type MetaPlatform,
+  type InstagramAccount,
+  type InstagramConnectResult,
+  type InstagramConnectStart,
+  type InstagramLoginMode,
+  type InstagramMedia,
+  type InstagramMediaPage,
 } from "./types";
 export * as metaAutomations from "./automations";
 export {
@@ -42,3 +48,18 @@ export {
   type StaffLog,
   type StaffMessage,
 } from "./staff";
+export {
+  INSTAGRAM_CALLBACK_PATH,
+  disconnectInstagramAccount,
+  finishInstagramConnect,
+  getInstagramAccount,
+  hardDeleteInstagramAccount,
+  instagramAsAccount,
+  listInstagramAccounts,
+  listInstagramMedia,
+  safeReturnPath,
+  setInstagramAi,
+  startInstagramConnect,
+  takePendingInstagramConnect,
+  type InstagramPendingConnect,
+} from "./instagram";

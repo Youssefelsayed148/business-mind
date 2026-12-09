@@ -220,6 +220,80 @@ def _scrub_meta_webhook_payloads(
     return scrubbed
 
 
+def _scrub_channel_comments(
+    db: Session,
+    tenant_id: UUID,
+    contact_id: UUID | None,
+    identities: Sequence[tuple[UUID, str]],
+    now: datetime,
+) -> int:
+    """Clear stored comments of the erased customer (Phase D, D5b; D4a gap).
+
+    A comment row is the customer's when it is linked to the erased contact, or when its author
+    id is one of the erased identities on the same tenant and Meta account (Instagram comments
+    carry the same id as the DMs). Text, name, author id and the rendered DM are cleared; the row
+    and its comment id stay so a late Meta retry is still a duplicate. A send still waiting is
+    closed as skipped, and the person's cooldowns on those accounts' automations are removed.
+    """
+    from app.db.models import MetaChannelAccount
+    from app.meta.automations.models import CampaignCooldown, ChannelComment, CommentCampaign
+
+    conditions = []
+    if contact_id is not None:
+        conditions.append(ChannelComment.contact_id == contact_id)
+    by_connection: dict[UUID, set[str]] = {}
+    for conn_id, ext_id in identities:
+        by_connection.setdefault(conn_id, set()).add(ext_id)
+    accounts = db.execute(
+        select(MetaChannelAccount.id, MetaChannelAccount.connection_id).where(
+            MetaChannelAccount.tenant_id == tenant_id,
+            MetaChannelAccount.connection_id.in_(list(by_connection)),
+        )
+    ).all()
+    for account_id, conn_id in accounts:
+        conditions.append(
+            (ChannelComment.account_id == account_id)
+            & ChannelComment.author_id.in_(sorted(by_connection[conn_id]))
+        )
+    if not conditions:
+        return 0
+    rows = list(
+        db.scalars(
+            select(ChannelComment)
+            .where(ChannelComment.tenant_id == tenant_id, or_(*conditions))
+            .with_for_update()
+        )
+    )
+    authors: dict[UUID, set[str]] = {}
+    for row in rows:
+        if row.author_id:
+            authors.setdefault(row.account_id, set()).add(row.author_id)
+        row.text = None
+        row.normalized_text = None
+        row.author_name = None
+        row.author_id = None
+        row.reply_text = None
+        row.contact_id = None
+        if row.status in {"received", "queued", "sending", "prompt_sent"}:
+            row.status = "skipped"
+            row.error_code = "contact_erased"
+        row.updated_at = now
+    for account_id, author_ids in authors.items():
+        db.execute(
+            delete(CampaignCooldown).where(
+                CampaignCooldown.tenant_id == tenant_id,
+                CampaignCooldown.author_id.in_(sorted(author_ids)),
+                CampaignCooldown.campaign_id.in_(
+                    select(CommentCampaign.id).where(
+                        CommentCampaign.tenant_id == tenant_id,
+                        CommentCampaign.account_id == account_id,
+                    )
+                ),
+            )
+        )
+    return len(rows)
+
+
 def erase_channel_contact(db: Session, event: ChannelEvent, job_id: UUID) -> None:
     """Erase atomically, retain opaque dedupe, and fence delayed pre-erasure input.
 
@@ -437,6 +511,8 @@ def erase_channel_contact(db: Session, event: ChannelEvent, job_id: UUID) -> Non
                     Conversation.tenant_id == tenant_id, Conversation.id.in_(conversation_ids)
                 )
             )
+        # Before the contact row goes: its comments are found through contact_id.
+        comments_scrubbed = _scrub_channel_comments(db, tenant_id, contact_id, identities, now)
         if contact_id is not None:
             db.execute(
                 delete(Contact).where(Contact.tenant_id == tenant_id, Contact.id == contact_id)
@@ -458,6 +534,7 @@ def erase_channel_contact(db: Session, event: ChannelEvent, job_id: UUID) -> Non
                 "payloads_purged": len(events),
                 "jobs_cancelled": len(jobs),
                 "webhook_payloads_scrubbed": webhook_payloads,
+                "channel_comments_scrubbed": comments_scrubbed,
             },
         )
         # Commit before releasing the session locks; no stale worker may recreate content.

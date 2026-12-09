@@ -38,6 +38,10 @@ export interface Automation {
   delivery_mode: "instant" | "follow_prompt";
   comment_reply_enabled: boolean;
   comment_reply_text: string | null;
+  /** Instagram follow gate (D5b): the card shown before the DM when delivery_mode is follow_prompt. */
+  follow_prompt_title?: string | null;
+  follow_prompt_description?: string | null;
+  follow_prompt_profile_url?: string | null;
   keywords: AutomationKeyword[];
   stats: { triggers: number; sent: number; failed: number };
   created_at: string;
@@ -58,6 +62,16 @@ export interface AutomationInput {
   message_template?: string;
   link_url?: string | null;
   cooldown_hours?: number;
+  /** Chosen post's caption and address (shown on the automation; D5c media picker). */
+  target_post_label?: string | null;
+  target_post_url?: string | null;
+  /** Instagram only (D5b); Facebook accepts instant delivery only. */
+  delivery_mode?: "instant" | "follow_prompt";
+  comment_reply_enabled?: boolean;
+  comment_reply_text?: string | null;
+  follow_prompt_title?: string | null;
+  follow_prompt_description?: string | null;
+  follow_prompt_profile_url?: string | null;
 }
 
 export interface AutomationCreateInput extends AutomationInput {

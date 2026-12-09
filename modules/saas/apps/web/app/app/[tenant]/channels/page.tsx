@@ -17,7 +17,10 @@ import type {
 } from "@/lib/many-channels/types";
 import { manyFailureKind, manyRequest, type ManyScope } from "@/lib/many";
 import { useMetaNative } from "@/lib/meta";
-import { FacebookPagesPanel } from "@/lib/meta/components";
+import {
+  FacebookPagesPanel,
+  InstagramAccountsPanel,
+} from "@/lib/meta/components";
 import { orgRoleSatisfies } from "@/lib/org-role";
 import { PageState } from "@/lib/page-state";
 import { Notice, PageHeader } from "@/lib/ui";
@@ -82,12 +85,20 @@ export default function ChannelsPage() {
         </div>
       )}
       {nativeFacebook && (
+        // D5c: with the native engine on, Business Mind serves Instagram too.
+        <InstagramAccountsPanel
+          tenantId={tenantId}
+          homeHref={`/app/${tenantId}`}
+          returnTo={`/app/${tenantId}/channels`}
+        />
+      )}
+      {nativeFacebook && (
         <FacebookPagesPanel tenantId={tenantId} homeHref={`/app/${tenantId}`} />
       )}
       <PageState status={status} homeHref={`/app/${tenantId}`}>
         {data && (
           <div className="mc-sections" data-testid="channels-page">
-            {data.instagram && (
+            {data.instagram && !nativeFacebook && (
               <InstagramSection
                 scope={scope}
                 accounts={data.instagram}

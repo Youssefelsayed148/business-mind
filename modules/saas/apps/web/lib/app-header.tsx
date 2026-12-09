@@ -15,6 +15,7 @@ import { pageLabel } from "./page-title";
 import { useOrgRole } from "./use-org-role";
 import { VerifyBanner } from "./verify-banner";
 import { useEntitlements } from "./billing";
+import { useMetaNative } from "./meta/hooks";
 import { BillingBanner } from "./billing-ui";
 
 /** Icon for a Business Mind channel menu entry (menu.ts is data only). */
@@ -88,6 +89,8 @@ export function AppShell({
     membership?.tenant_name;
   const role = tenantId ? roleIn(tenantId) : null;
   const { role: orgRole } = useOrgRole(tenantId);
+  // D5c: native-only channel entries (Instagram) appear once the API says the engine is on.
+  const metaNative = useMetaNative().enabled;
   // Phase B4: lock states only while the API reports enforcement on (off = 404 = null).
   const { status: billing } = useEntitlements(platform ? undefined : tenantId);
   const base = `/app/${tenantId}`;
@@ -228,6 +231,7 @@ export function AppShell({
             isStaff: false,
             role: orgRole,
             tenantId,
+            metaNative,
           }).map(({ entry, href }) => ({
             label: entry.label,
             href,

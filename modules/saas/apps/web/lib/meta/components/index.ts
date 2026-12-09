@@ -25,3 +25,22 @@ export {
   NativeStaffLogs,
   NativeStaffMessages,
 } from "./staff-views";
+export {
+  InstagramAccountDetail,
+  InstagramAccountsPanel,
+  InstagramConnect,
+  InstagramConnectCallback,
+  InstagramHealthPill,
+  InstagramMediaList,
+  instagramErrorText,
+} from "./instagram";
+export {
+  AutomationCommentOutcomes,
+  InstagramAutomationSettings,
+} from "./instagram-automation";
+export {
+  NativeStaffInstagramAccounts,
+  NativeStaffInstagramAutomation,
+  NativeStaffInstagramAutomations,
+  NativeStaffInstagramConversations,
+} from "./instagram-staff";

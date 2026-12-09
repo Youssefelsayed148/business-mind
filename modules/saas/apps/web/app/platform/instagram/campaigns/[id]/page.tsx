@@ -1,6 +1,10 @@
 "use client";
 
-import { useParams } from "next/navigation";
+import { useParams, useSearchParams } from "next/navigation";
+import { Suspense } from "react";
+
+import { NativeOrMany, NativeStaffInstagramAutomation } from "@/lib/meta/components";
+
 
 import { CampaignForm } from "@/lib/many-instagram/campaign-form";
 import { staffGet } from "@/lib/many-instagram/calls";
@@ -12,7 +16,7 @@ import { LinkButton, PageHeader } from "@/lib/ui";
 import "@/app/instagram-screen.css";
 
 /** Edit one Instagram campaign (platform staff). */
-export default function EditInstagramCampaignPage() {
+function ManyEditInstagramCampaignPage() {
   const { id } = useParams<{ id: string }>();
   const { data, status } = useManyData(
     () => staffGet<Campaign>(`/campaigns/${encodeURIComponent(id)}`),
@@ -34,5 +38,26 @@ export default function EditInstagramCampaignPage() {
         {data && <CampaignForm key={data.id} campaign={data} />}
       </PageState>
     </div>
+  );
+}
+
+/** The native automation of one organization (`?org=`), for staff (D5c). */
+function NativeAutomation() {
+  const { id } = useParams<{ id: string }>();
+  const org = useSearchParams().get("org");
+  return <NativeStaffInstagramAutomation tenantId={org} automationId={id} />;
+}
+
+/** Native view while META_NATIVE_ENABLED is on; the Many proxy page while it is off (D5c). */
+export default function EditInstagramCampaignPage() {
+  return (
+    <NativeOrMany
+      native={() => (
+        <Suspense fallback={null}>
+          <NativeAutomation />
+        </Suspense>
+      )}
+      many={() => <ManyEditInstagramCampaignPage />}
+    />
   );
 }
