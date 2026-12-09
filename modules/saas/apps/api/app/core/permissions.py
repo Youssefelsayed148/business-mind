@@ -174,6 +174,32 @@ TENANT_ROUTE_ROLES: dict[tuple[str, str], str] = {
         "DELETE",
         "/api/v1/tenants/{tenant_id}/meta/whatsapp/accounts/{account_id}/hard",
     ): "platform_staff_only",
+    # Phase D2c WhatsApp campaigns and outreach health (404 while META_NATIVE_ENABLED is off).
+    ("GET", "/api/v1/tenants/{tenant_id}/meta/whatsapp/campaigns"): "viewer",
+    ("POST", "/api/v1/tenants/{tenant_id}/meta/whatsapp/campaigns"): "admin",
+    ("GET", "/api/v1/tenants/{tenant_id}/meta/whatsapp/campaigns/{campaign_id}"): "viewer",
+    ("PATCH", "/api/v1/tenants/{tenant_id}/meta/whatsapp/campaigns/{campaign_id}"): "admin",
+    (
+        "POST",
+        "/api/v1/tenants/{tenant_id}/meta/whatsapp/campaigns/{campaign_id}/dry-run",
+    ): "admin",
+    ("POST", "/api/v1/tenants/{tenant_id}/meta/whatsapp/campaigns/{campaign_id}/start"): "admin",
+    ("POST", "/api/v1/tenants/{tenant_id}/meta/whatsapp/campaigns/{campaign_id}/pause"): "admin",
+    (
+        "POST",
+        "/api/v1/tenants/{tenant_id}/meta/whatsapp/campaigns/{campaign_id}/resume",
+    ): "admin",
+    (
+        "POST",
+        "/api/v1/tenants/{tenant_id}/meta/whatsapp/campaigns/{campaign_id}/cancel",
+    ): "admin",
+    ("GET", "/api/v1/tenants/{tenant_id}/meta/whatsapp/campaigns/{campaign_id}/stats"): "viewer",
+    ("GET", "/api/v1/tenants/{tenant_id}/meta/whatsapp/health"): "viewer",
+    ("POST", "/api/v1/tenants/{tenant_id}/meta/whatsapp/health/{account_id}/refresh"): "admin",
+    (
+        "PATCH",
+        "/api/v1/tenants/{tenant_id}/meta/whatsapp/outreach-settings/{account_id}",
+    ): "admin",
 }
 
 
@@ -305,6 +331,19 @@ TENANT_ROUTE_PERMISSIONS: dict[tuple[str, str], str] = {
     ("PATCH", _T + "/meta/whatsapp/accounts/{account_id}/ai-settings"): "channels.connect",
     ("DELETE", _T + "/meta/whatsapp/accounts/{account_id}"): "channels.disconnect",
     ("DELETE", _T + "/meta/whatsapp/accounts/{account_id}/hard"): "channels.hard_delete",
+    ("GET", _T + "/meta/whatsapp/campaigns"): "campaigns.read",
+    ("POST", _T + "/meta/whatsapp/campaigns"): "campaigns.run",
+    ("GET", _T + "/meta/whatsapp/campaigns/{campaign_id}"): "campaigns.read",
+    ("PATCH", _T + "/meta/whatsapp/campaigns/{campaign_id}"): "campaigns.run",
+    ("POST", _T + "/meta/whatsapp/campaigns/{campaign_id}/dry-run"): "campaigns.run",
+    ("POST", _T + "/meta/whatsapp/campaigns/{campaign_id}/start"): "campaigns.run",
+    ("POST", _T + "/meta/whatsapp/campaigns/{campaign_id}/pause"): "campaigns.run",
+    ("POST", _T + "/meta/whatsapp/campaigns/{campaign_id}/resume"): "campaigns.run",
+    ("POST", _T + "/meta/whatsapp/campaigns/{campaign_id}/cancel"): "campaigns.run",
+    ("GET", _T + "/meta/whatsapp/campaigns/{campaign_id}/stats"): "campaigns.read",
+    ("GET", _T + "/meta/whatsapp/health"): "campaigns.read",
+    ("POST", _T + "/meta/whatsapp/health/{account_id}/refresh"): "campaigns.run",
+    ("PATCH", _T + "/meta/whatsapp/outreach-settings/{account_id}"): "campaigns.run",
 }
 
 

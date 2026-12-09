@@ -14,7 +14,7 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any, Literal
 
-from sqlalchemy import select
+from sqlalchemy import Select, select
 from sqlalchemy.orm import Session as OrmSession
 
 from app.core.config import Settings
@@ -54,9 +54,8 @@ def registered_kinds() -> set[tuple[str, str]]:
     return set(_PROCESSORS)
 
 
-def resolve_account(db: OrmSession, platform: str, external_id: str) -> MetaChannelAccount | None:
-    """The live, native, active account for this Meta asset, or None."""
-    return db.execute(
+def _live_native_accounts(platform: str) -> Select[tuple[MetaChannelAccount]]:
+    return (
         select(MetaChannelAccount)
         .join(
             ChannelConnection,
@@ -65,12 +64,49 @@ def resolve_account(db: OrmSession, platform: str, external_id: str) -> MetaChan
         )
         .where(
             MetaChannelAccount.platform == platform,
-            MetaChannelAccount.external_id == external_id,
             MetaChannelAccount.status != "disconnected",
             ChannelConnection.mode == "native",
             ChannelConnection.status == "active",
         )
+    )
+
+
+def resolve_by_parent(
+    db: OrmSession, platform: str, parent_external_id: str
+) -> MetaChannelAccount | None:
+    """A WhatsApp Business Account (WABA) id -> one of its live native numbers.
+
+    Template status, phone quality and account updates carry only the WABA id. It resolves only
+    when every live native account under it belongs to ONE tenant (the first by creation, the
+    processor fans out within that tenant); a WABA shared by several tenants is refused.
+    """
+    if not parent_external_id:
+        return None
+    rows = (
+        db.execute(
+            _live_native_accounts(platform)
+            .where(MetaChannelAccount.parent_external_id == parent_external_id)
+            .order_by(MetaChannelAccount.created_at, MetaChannelAccount.id)
+        )
+        .scalars()
+        .all()
+    )
+    if not rows or len({row.tenant_id for row in rows}) != 1:
+        return None
+    return rows[0]
+
+
+def resolve_account(db: OrmSession, platform: str, external_id: str) -> MetaChannelAccount | None:
+    """The live, native, active account for this Meta asset, or None.
+
+    WhatsApp falls back to the WABA id (`parent_external_id`) for WABA-level events.
+    """
+    account = db.execute(
+        _live_native_accounts(platform).where(MetaChannelAccount.external_id == external_id)
     ).scalar_one_or_none()
+    if account is None and platform == "whatsapp":
+        return resolve_by_parent(db, platform, external_id)
+    return account
 
 
 def dispatch(db: OrmSession, settings: Settings, event: MetaEvent) -> DispatchOutcome:
