@@ -25,6 +25,7 @@ const ROUTES: [RegExp, string][] = [
   [/\/facebook\/campaigns$/, "Facebook campaigns"],
   [/\/facebook\/pages$/, "Facebook Pages"],
   [/\/automations$/, "Automations"],
+  [/\/assistant$/, "Assistant"],
   [/^\/opt-in\/[^/]+$/, "Confirm WhatsApp messages"],
   [/^\/moved$/, "Page moved"],
   [/^\/accounts$/, "Accounts"],

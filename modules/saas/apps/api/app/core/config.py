@@ -94,6 +94,11 @@ class Settings(BaseSettings):
     # Off: every route answers exactly as before (platform staff only). One flag for both the
     # legacy role map and identity v2. Playground limit = turns per bot per UTC day (placeholder).
     client_owned_bots_enabled: bool = False
+    # W6: read-only AI assistant over the organization's own data (ADR pending; off = 404).
+    assistant_enabled: bool = False
+    # HMAC key for confirmation tokens of assistant proposals. Required while the flag is on.
+    assistant_signing_key: SecretStr | None = Field(default=None, repr=False)
+    assistant_asks_per_hour: int = 30
     client_playground_daily_limit: int = Field(default=50, ge=1, le=100000)
     public_base_url: str = "http://localhost:3000"
     # Identity-v2 credentials and sessions (design 6.3 to 6.6, D9). Only read with the flag on.
@@ -298,6 +303,11 @@ def validate_startup_settings(settings: Settings) -> None:
         settings.mfa_secret_encryption_keys is None
     ):
         raise RuntimeError("MFA enforcement needs MFA_SECRET_ENCRYPTION_KEYS to be set.")
+    if settings.assistant_enabled and (
+        settings.assistant_signing_key is None
+        or len(settings.assistant_signing_key.get_secret_value()) < 32
+    ):
+        raise RuntimeError("ASSISTANT_ENABLED needs ASSISTANT_SIGNING_KEY (at least 32 characters).")
     if settings.email_verification_required and not settings.email_verification_enabled:
         raise RuntimeError("EMAIL_VERIFICATION_REQUIRED needs EMAIL_VERIFICATION_ENABLED.")
     if (
