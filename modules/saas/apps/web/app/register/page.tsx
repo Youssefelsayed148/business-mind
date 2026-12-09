@@ -25,6 +25,8 @@ function RegisterForm() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [org, setOrg] = useState("");
+  // A6 honeypot: hidden from people and screen readers; only automation fills it.
+  const [website, setWebsite] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -56,7 +58,7 @@ function RegisterForm() {
     }
     setBusy(true);
     try {
-      await api.register(email.trim(), password);
+      await api.register(email.trim(), password, undefined, website);
       // Provisioning creates the organization and its first bot in one step (D11).
       if (org.trim()) await api.selfServiceSignup(org.trim(), "Assistant");
       await refresh();
@@ -70,7 +72,9 @@ function RegisterForm() {
             ? SIGNUP.busy
             : code === "DISPOSABLE_EMAIL"
               ? SIGNUP.disposable
-              : SIGNUP.generic,
+              : code === "WEAK_PASSWORD"
+                ? SIGNUP.weakPassword
+                : SIGNUP.generic,
       );
     } finally {
       setBusy(false);
@@ -120,6 +124,19 @@ function RegisterForm() {
             />
           )}
         </Field>
+        <div className="signup-hp" aria-hidden="true">
+          <label>
+            Website
+            <input
+              type="text"
+              name="website"
+              tabIndex={-1}
+              autoComplete="off"
+              value={website}
+              onChange={(e) => setWebsite(e.target.value)}
+            />
+          </label>
+        </div>
         {error && <Notice message={error} tone="error" scope="item" />}
         <Button type="submit" disabled={busy}>
           {busy ? SIGNUP.submitting : SIGNUP.submit}

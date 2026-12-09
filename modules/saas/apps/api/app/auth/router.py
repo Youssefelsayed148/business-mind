@@ -90,6 +90,8 @@ def register(
     if settings.self_serve_signup and not body.invite_token:
         signup_guards.refuse_disposable(settings, body.email)
         signup_guards.enforce_register_limits(db, settings, email=body.email, ip=client_ip(request))
+        signup_guards.refuse_honeypot(settings, body.website)
+        signup_guards.refuse_weak_password(settings, email=body.email, password=body.password)
     user, token = service.register(body.email, body.password, invite_token=body.invite_token)
     if settings.email_verification_enabled and not email_verification.is_verified(user):
         email_verification.send_verification(db, settings, user, ip=client_ip(request))

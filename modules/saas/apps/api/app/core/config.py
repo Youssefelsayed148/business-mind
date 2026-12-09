@@ -106,8 +106,11 @@ class Settings(BaseSettings):
     signup_email_hourly_limit: int = Field(default=3, ge=1, le=1000)
     signup_global_hourly_limit: int = Field(default=200, ge=1, le=100000)
     provision_ip_hourly_limit: int = Field(default=5, ge=1, le=1000)
-    # Decision D7: the self-serve creator becomes the organization's Owner (not just Admin).
-    signup_creator_owner: bool = False
+    # Decision D3 (docs/BUSINESS-MIND-STANDALONE-PLAN.md, earlier D7): the self-serve creator
+    # becomes the organization's Owner (org_role "owner", legacy role "admin"). On by default;
+    # SIGNUP_CREATOR_OWNER=false restores the old Admin-only creator. Staff-created
+    # organizations are not affected (their first person is invited as Admin).
+    signup_creator_owner: bool = True
     # Decision D2: refuse a reviewed list of disposable mail domains at signup and resend.
     signup_block_disposable: bool = False
     # W1.4: the setup wizard API (GET/POST /api/v1/onboarding/...). Off: those routes answer 404.
@@ -157,6 +160,14 @@ class Settings(BaseSettings):
     # count, per user, in the same Postgres-backed fixed-window service.
     change_password_rate_limit_attempts: int = Field(default=5, ge=1, le=1000)
     change_password_rate_limit_window_seconds: int = Field(default=300, ge=1, le=86400)
+
+    # A6 sign-up hardening (docs/A6-SIGNUP-HARDENING.md). The daily breaker and the honeypot
+    # ride on SIGNUP_GUARDS_ENABLED (off by default); the weak-password refusal has its own flag
+    # (off by default) so turning it on is a separate, reversible decision.
+    signup_global_daily_limit: int = Field(default=1000, ge=1, le=1000000)
+    signup_block_weak_passwords: bool = False
+    # OpenAPI schema and /docs, /redoc. None: on in development and test, off in production.
+    api_docs_enabled: bool | None = None
 
     # --- P2 knowledge ingestion (docs/14 §3–§5 defaults; composable via env) ---
     # Local-disk storage root for uploaded files (shared volume in Compose).

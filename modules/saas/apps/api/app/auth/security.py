@@ -7,6 +7,7 @@ persisted, and tokens are never logged (docs/06).
 import hashlib
 import secrets
 from datetime import UTC, datetime, timedelta
+from functools import lru_cache
 
 from argon2 import PasswordHasher
 from argon2.exceptions import VerifyMismatchError
@@ -29,6 +30,17 @@ def verify_password(password: str, password_hash: str) -> bool:
     except Exception:
         # Malformed/stored hash must not leak internals or crash the request.
         return False
+
+
+@lru_cache(maxsize=1)
+def _dummy_hash() -> str:
+    return _hasher.hash("not-a-real-password-used-only-for-timing")
+
+
+def burn_password_check(password: str) -> None:
+    """Spend one full Argon2 verification for an unknown account (A6: login timing must not
+    reveal whether an address is registered)."""
+    verify_password(password, _dummy_hash())
 
 
 def generate_session_token() -> str:
