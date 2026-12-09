@@ -14,6 +14,11 @@
 - **Phase 3 backend (identity): reviewed and approved for merge, 2026-11-26.** PRs #6 (A), #7 (B), #8 (C), #9 (D) and the review-fix PR, merged in that order with merge commits (this record reaches `main` with the last one). Findings, fixes, gates and open items: `docs/PHASE-3-REVIEW.md`. All identity flags stay OFF. Not met: "one login reaches every page" (no web screens, no Many SSO, no organization to workspace mapping writer).
 
 ## In progress
+- **POST-MERGE TEST 2026-12-09 (main 4f703d2, #57 and #58 merged): Many backend suite.**
+  `pytest tests -q` in `backend/` on a throwaway local Postgres (APP_ENV=test, 127.0.0.1, db `w1_scratch_test`): 1352 passed, 12 failed, 1 error (2m41s).
+  All 13 were setup, not code: several Many migration tests refuse any database not named `many_test*`, and four more require a private cluster with a Unix socket under `/var/tmp/many-r1-*` and no host.
+  Re-ran only those 13: 9 passed on a db named `many_test_r1`; the other 4 passed on a private cluster (socket `/var/tmp/many-r1-cluster`, port 5440, later stopped). Result: 0 failing.
+  Not run: live-API Playwright specs (`organizations.spec.ts`, `platform.spec.ts`); the 10 SaaS tests needing pgvector 0.8+; a real-data browser pass of the Many dashboard.
 - **CLOSE-OUT 2026-12-09: all W work and the Noura dashboard port are merged into `main`; only owner-run live work remains.**
   - Merged on the owner's go, merge commits, order #46, #47, #48, #50, #51, #52, #53, #54, #55, #56, plus #43 and #44; #49 closed (its design note is identical on main via #48). Frozen Instagram files identical to main after every merge (`scripts/check_instagram_frozen.py` OK). Open and not ours: #57.
   - Observed before the merges (tip of #55, throwaway DB 127.0.0.1/w1_scratch_test, APP_ENV=test): full SaaS API suite 10 failed, 1711 passed (65 min). The same 10 failed in the earlier W2 run and on re-run of only those 10 on the same commit: `test_embedding_readiness` x3, `test_hybrid_retrieval` x4, `test_r19_index_migration` x1, `test_rag_evaluation` x2. Cause is the container, not the code: Postgres has pgvector 0.6.2 (`hnsw.iterative_scan` needs 0.8+, so retrieval falls back to fts_only) and `PGHOST` is unset. The W diff touches none of those files. NOT re-run on a pgvector 0.8+ database: do that on staging.
