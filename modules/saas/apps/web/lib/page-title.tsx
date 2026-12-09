@@ -34,6 +34,7 @@ const ROUTES: [RegExp, string][] = [
   [/^\/$/, "Welcome"],
   [/^\/login$/, "Sign in"],
   [/^\/privacy$/, "Privacy"],
+  [/^\/data-deletion$/, "Data deletion"],
   [/^\/terms$/, "Terms of use"],
   [/^\/register$/, "Create account"],
   [/^\/accept-invite$/, "Accept invitation"],
