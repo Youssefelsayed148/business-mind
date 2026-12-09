@@ -155,6 +155,27 @@ check("signed-still-denied-after-sso", "POST", MANY, "/api/saas/messages", "deny
 check("many-login-not-shadowed", "POST", MANY, "/auth/login", "app_4xx_json")
 
 
+# (d) Native Meta webhook (Phase D1b): public on the SaaS API host only. Reached there, the app
+# answers with its own JSON (flag off: 404 like an unknown route; flag on: unsigned is refused 403).
+for method in ("GET", "POST"):
+    check("meta-webhook-reaches-saas-api", method, SAAS_API, "/api/meta/webhook", "app_4xx_json")
+# Never through the SaaS web host (Next would rewrite /api/meta/* to saas-api), in any spelling.
+for path in (
+    "/api/meta/webhook",
+    "//api/meta/webhook",
+    "/api/%6deta/webhook",
+    "/api/./meta/webhook",
+    "/api/x/../meta/webhook",
+    "/api/meta/webhook/",
+    "/API/meta/webhook",
+    "/Api/Meta/webhook",
+):
+    check("meta-webhook-denied-on-web-host", "POST", SAAS_WEB, path, "deny")
+check("meta-webhook-get-denied-on-web-host", "GET", SAAS_WEB, "/api/meta/webhook", "deny")
+# The signed events endpoint stays denied next to the new location.
+check("signed-events-still-denied-after-meta", "POST", SAAS_API, "/api/channels/manyosiris/events", "deny")
+
+
 def spoofed_login(host: str, attempt: int) -> dict:
     body = json.dumps({"email": "nobody@example.com", "password": "not-a-real-password"}).encode()
     forged = {"X-Forwarded-For": f"198.51.100.{attempt}"}
