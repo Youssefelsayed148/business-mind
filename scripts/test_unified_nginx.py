@@ -100,3 +100,56 @@ def test_dashboard_build_url_ends_in_api_in_both_compose_files() -> None:
         text = (root / name).read_text(encoding="utf-8")
         lines = [ln for ln in text.splitlines() if ln.strip().startswith("NEXT_PUBLIC_API_URL:")]
         assert len(lines) == 1 and lines[0].rstrip().endswith("}/api"), (name, lines)
+
+
+def _log_format() -> str:
+    match = re.search(r"(?s)log_format scrubbed (.*?);", CONF)
+    assert match
+    return match.group(1)
+
+
+def test_every_host_logs_with_the_scrubbed_format_so_no_token_reaches_the_access_log() -> None:
+    # F2: invitation tokens are in the query string, opt-in tokens in the path, and the Referer
+    # of the page's own calls holds the page address. A server without its own access_log would
+    # inherit the image's default line, which has all three.
+    for host in ("MANY_HOST", "SAAS_WEB_HOST", "SAAS_API_HOST"):
+        lines = re.findall(r"access_log (\S+) (\S+);", _server(host))
+        assert lines == [("/var/log/nginx/access.log", "scrubbed")], (host, lines)
+    top = CONF.split("\nserver {", 1)[0]
+    assert not re.search(r"(?m)^\s*access_log\b", top)
+
+
+def test_the_scrubbed_format_has_no_query_referer_cookie_or_raw_request_line() -> None:
+    fmt = _log_format()
+    for forbidden in (
+        "$request ",
+        "$request\"",
+        "$request_uri",
+        "$args",
+        "$query_string",
+        "$http_referer",
+        "$http_cookie",
+        "$http_authorization",
+        "$http_x_",
+    ):
+        assert forbidden not in fmt, forbidden
+    assert "$log_path" in fmt
+
+
+def test_the_log_path_map_redacts_both_opt_in_spellings_and_nothing_else() -> None:
+    block = re.search(r"(?s)map \$uri \$log_path \{(.*?)\}", CONF)
+    assert block
+    rules = re.findall(r'(?m)^\s*~(\S+)\s+"([^"]+)";', block[1])
+    assert len(rules) == 2
+
+    def logged(path: str) -> str:
+        for pattern, value in rules:
+            if re.search(pattern, path):
+                return value
+        return path
+
+    secret = "tok.ABC-123_secret"
+    assert secret not in logged(f"/opt-in/{secret}")
+    assert secret not in logged(f"/api/v1/many/public/whatsapp/opt-in/{secret}")
+    assert logged("/accept-invite") == "/accept-invite"
+    assert logged("/api/v1/me") == "/api/v1/me"
