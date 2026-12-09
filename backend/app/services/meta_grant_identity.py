@@ -87,6 +87,14 @@ class MetaGrantIdentity:
                    (provider_id(profile.get("ig_user_id")),), (("profile_id", profile_id), ("user_id", profile_user)))
 
 
+def _unified_instagram_identity(business_id: str, ig_user_id: str) -> "MetaGrantIdentity":
+    """Unified Login grant: the token belongs to the client's business, not a person."""
+    return MetaGrantIdentity(
+        settings.META_APP_ID, provider_id(business_id), "business_system_user", "instagram",
+        (provider_id(ig_user_id),), (("business_id", provider_id(business_id)),),
+    )
+
+
 def save_grant(db: Session, identity: MetaGrantIdentity, account, grant_id: str) -> None:
     expected_app = settings.META_APP_ID if identity.platform == "instagram" else settings.facebook_app_id
     if identity.app_id != expected_app or grant_id not in identity.grant_ids:

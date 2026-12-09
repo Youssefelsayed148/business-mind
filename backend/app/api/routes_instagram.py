@@ -513,7 +513,7 @@ async def list_account_media(
     limit = max(1, min(limit, 50))
 
     try:
-        result = await fetch_instagram_media(access_token, limit=limit, after=after)
+        result = await fetch_instagram_media(access_token, limit=limit, after=after, ig_user_id=account.ig_user_id)
     except MetaAPIError as exc:
         logger.warning(
             "Failed to fetch Instagram media",
