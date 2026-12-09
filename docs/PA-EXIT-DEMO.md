@@ -17,19 +17,14 @@ A third test checks that with `META_NATIVE_ENABLED` off the webhook answers 404.
 
 No Meta, OpenAI or mail call. Fake secrets only, generated or fixed in the test.
 
-## Known gap found by the demo (not fixed here)
+## Gap found by the demo (fixed 2026-12-10)
 
-The real receiver path drops inbound WhatsApp messages. `app/meta/webhooks/whatsapp.py` stores a message change as `{"sender_wa_id", "sender_profile_name", "text", "message_id", ..., "raw": <Meta message>}`, but `app/meta/whatsapp/processors.parse_message` accepts only the raw Meta message or `{"message": <raw>, "profile_name": ...}`. It finds no `from`, logs "Native WhatsApp message skipped: invalid WA ID" and creates nothing. The D2a tests call `dispatch` directly with the processor's shape, so they never saw it. Facebook and WhatsApp statuses are not affected (their processors read the receiver's keys).
+The real receiver path dropped inbound WhatsApp messages: `app/meta/webhooks/whatsapp.py` stores a message change as `{"sender_wa_id", "sender_profile_name", ..., "raw": <Meta message>}`, while `app/meta/whatsapp/processors.parse_message` read only `{"message": <raw>, "profile_name"}` or the raw object, found no `from` and logged "invalid WA ID". The D2a tests called `dispatch` with the processor's shape and never saw it. Fixed: `parse_message` now also reads `raw` and `sender_profile_name`. The test-only bridge and the xfail mark are gone; the file now has:
 
-So the test file has:
-
-| Test | Result today |
+| Test | Result |
 |---|---|
-| `test_exit_demo_end_to_end_through_the_real_receiver` | `xfail(strict=True, raises=AssertionError)`: fails at "channel_inbound ran". It turns into a failure (XPASS) as soon as the processor is fixed, so the mark must then be removed |
-| `test_exit_demo_with_the_payload_shape_bridged` | passes: a test-only adapter hands the processor `{"message": raw, "profile_name": sender_profile_name}`; every later step is real |
+| `test_exit_demo_end_to_end_through_the_real_receiver` | passes: sign-up, Owner, native connect (mocked Graph), signed webhook, inbox, takeover, Owner reply, mocked Graph send |
 | `test_flag_off_the_demo_routes_are_unknown` | passes |
-
-The fix is small (teach `parse_message` the receiver's shape, with a test that goes through `store_delivery`) and belongs to a Phase C or D follow-up PR, not to this lane.
 
 ## Run
 

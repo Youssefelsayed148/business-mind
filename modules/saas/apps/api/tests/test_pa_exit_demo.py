@@ -14,7 +14,6 @@ import hmac
 import json
 import time
 from collections.abc import Iterator
-from dataclasses import replace
 from typing import Any
 from uuid import UUID
 
@@ -30,10 +29,7 @@ from app.db.models import ChannelConnection, Job, Membership, Message, MetaChann
 from app.jobs.queue import claim_job
 from app.jobs.runner import execute_claimed_job
 from app.knowledge.storage import LocalStorage
-from app.meta import events
-from app.meta.events import MetaEvent
 from app.meta.graph.testing import MockGraphTransport
-from app.meta.registry import load_meta_engine
 from tests.conftest import csrf_headers
 from tests.helpers import PASSWORD
 from tests.test_channel_events import _patch_success_pipeline
@@ -109,50 +105,9 @@ def signed_inbound(text: str, wamid: str) -> tuple[bytes, str]:
     return body, signature
 
 
-def bridge_receiver_payload_shape(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Hand the WhatsApp message processor the shape its docstring accepts.
-
-    Found by this demo (docs/PA-EXIT-DEMO.md, "Known gap"): the webhook receiver
-    (`app/meta/webhooks/whatsapp.py`) stores a message change as
-    ``{"sender_wa_id", "sender_profile_name", ..., "raw": <Meta message>}``, but
-    `app/meta/whatsapp/processors.parse_message` reads ``{"message": <raw>, "profile_name"}``
-    or the raw object itself, so it finds no ``from`` and drops the message ("invalid WA ID").
-    The existing D2a tests call ``dispatch`` with the processor's shape and never see it.
-    This bridge is test-only; it lets the rest of the demo run until the processor is fixed.
-    """
-    load_meta_engine()
-    original = events._PROCESSORS[("whatsapp", "message")]
-
-    def adapted(
-        db: Session, settings: Settings, account: MetaChannelAccount, event: MetaEvent
-    ) -> None:
-        payload = dict(event.payload)
-        if isinstance(payload.get("raw"), dict) and "message" not in payload:
-            payload = {
-                "message": payload["raw"],
-                "profile_name": payload.get("sender_profile_name"),
-            }
-        original(db, settings, account, replace(event, payload=payload))
-
-    monkeypatch.setitem(events._PROCESSORS, ("whatsapp", "message"), adapted)
-
-
-@pytest.mark.xfail(
-    strict=True,
-    raises=AssertionError,
-    reason="Known gap: the native WhatsApp processor drops messages in the webhook receiver's "
-    "payload shape (see bridge_receiver_payload_shape). Remove this mark once fixed.",
-)
 def test_exit_demo_end_to_end_through_the_real_receiver(
     app: FastAPI, db: Session, graph: MockGraphTransport, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    run_demo(app, db, graph, monkeypatch)
-
-
-def test_exit_demo_with_the_payload_shape_bridged(
-    app: FastAPI, db: Session, graph: MockGraphTransport, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    bridge_receiver_payload_shape(monkeypatch)
     run_demo(app, db, graph, monkeypatch)
 
 

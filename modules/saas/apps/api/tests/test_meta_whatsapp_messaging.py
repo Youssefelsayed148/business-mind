@@ -192,7 +192,7 @@ def test_lane_registers_processors_sender_and_job() -> None:
     load_meta_engine()
     assert {("whatsapp", "message"), ("whatsapp", "status")} <= registered_kinds()
     assert get_sender("whatsapp") is not None
-    assert get_sender("instagram") is None
+    assert get_sender("whatsapp") is not get_sender("instagram")  # D5b registers its own sender
 
 
 def test_inbound_message_lands_in_inbox_and_bot_reply_is_sent_natively(

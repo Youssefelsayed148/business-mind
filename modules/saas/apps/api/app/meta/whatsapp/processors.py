@@ -69,7 +69,9 @@ def _dict(value: object) -> dict[str, Any]:
 
 
 def parse_message(payload: dict[str, Any]) -> InboundMessage | None:
-    raw = _dict(payload.get("message")) or payload
+    # The receiver (app/meta/webhooks/whatsapp.py) stores the Meta message object under "raw";
+    # older callers and tests pass it under "message" or as the payload itself.
+    raw = _dict(payload.get("message")) or _dict(payload.get("raw")) or payload
     wa_id = normalize_wa_id(raw.get("from"))
     if wa_id is None:
         return None
@@ -97,7 +99,7 @@ def parse_message(payload: dict[str, Any]) -> InboundMessage | None:
             customer_text = title or reply_id
             engine_owned = reply_id.startswith(ENGINE_OWNED_PAYLOAD_PREFIXES)
             message_type = f"interactive_{kind}"
-    profile_name = payload.get("profile_name")
+    profile_name = payload.get("profile_name") or payload.get("sender_profile_name")
     return InboundMessage(
         wa_id=wa_id,
         message_id=str(raw["id"]) if raw.get("id") else None,
