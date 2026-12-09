@@ -43,6 +43,8 @@ COMMENT_STATUSES = (
     "cooldown",
     "queued",
     "sending",
+    # Instagram follow gate (D5b, migration 0048): card sent, the DM waits for the tap.
+    "prompt_sent",
     "sent",
     "failed",
     "expired",
