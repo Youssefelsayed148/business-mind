@@ -2,7 +2,8 @@
 
 import { useEffect, useState } from "react";
 import { Bot, UserCheck } from "lucide-react";
-import { Badge } from "@/components/ui/Badge";
+import { Badge, statusLabel } from "@/components/ui/Badge";
+import { SegmentedTabs } from "@/components/ui/SegmentedTabs";
 import { Button } from "@/components/ui/Button";
 import { DataState } from "@/components/ui/DataState";
 import { EmptyState } from "@/components/ui/EmptyState";
@@ -15,20 +16,15 @@ import { api } from "@/lib/api";
 import { useCan } from "@/lib/permissions";
 import { useToast } from "@/components/ToastProvider";
 import type { Conversation, ConversationDetail } from "@/lib/types";
+import { formatDateTime } from "@/lib/format";
+import { Tag, tagColorFor } from "@/components/ui/Tag";
 
 const STATUS_FILTERS = ["all", "bot_active", "handed_off", "closed"] as const;
 const PLATFORM_FILTERS = ["all", "instagram", "whatsapp", "facebook"] as const;
+const platformName = (value: string) => ({ instagram: "Instagram", whatsapp: "WhatsApp", facebook: "Facebook" })[value] || value;
 
 function SourceBadge({ source }: { source?: string | null }) {
-  const isCold = source === "cold_dm";
-  const cls = isCold
-    ? "border-amber-200 bg-amber-50 text-amber-700"
-    : "border-slate-200 bg-slate-50 text-slate-700";
-  return (
-    <span className={`inline-flex rounded-full border px-2 py-0.5 text-xs font-semibold ${cls}`}>
-      {isCold ? "Cold DM" : "Campaign"}
-    </span>
-  );
+  return <Tag color={tagColorFor.source(source)}>{source === "cold_dm" ? "Cold DM" : "Campaign"}</Tag>;
 }
 
 export default function ConversationsPage() {
@@ -109,34 +105,22 @@ export default function ConversationsPage() {
         <Panel>
           <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h2 className="text-lg font-bold text-ink">Active threads</h2>
+              <h2 className="font-display text-base font-semibold text-ink">Active threads</h2>
               <p className="mt-1 text-sm text-muted">Leads currently in an AI-continued DM conversation.</p>
             </div>
-            <div className="flex flex-wrap items-center gap-3">
-              <div className="flex gap-1.5">
-                {PLATFORM_FILTERS.map((platform) => (
-                  <button
-                    key={platform}
-                    type="button"
-                    onClick={() => setPlatformFilter(platform)}
-                    className={`rounded-full border px-3 py-1 text-xs font-semibold capitalize transition ${platformFilter === platform ? "border-accent bg-accent text-white" : "border-line bg-white text-slate-600 hover:border-slate-300"}`}
-                  >
-                    {platform === "all" ? "All platforms" : platform}
-                  </button>
-                ))}
-              </div>
-              <div className="flex gap-1.5">
-                {STATUS_FILTERS.map((status) => (
-                  <button
-                    key={status}
-                    type="button"
-                    onClick={() => setStatusFilter(status)}
-                    className={`rounded-full border px-3 py-1 text-xs font-semibold transition ${statusFilter === status ? "border-accent bg-accent text-white" : "border-line bg-white text-slate-600 hover:border-slate-300"}`}
-                  >
-                    {status === "all" ? "All" : status.replaceAll("_", " ")}
-                  </button>
-                ))}
-              </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <SegmentedTabs
+                ariaLabel="Filter by platform"
+                tabs={PLATFORM_FILTERS.map((platform) => ({ value: platform, label: platform === "all" ? "All platforms" : platformName(platform) }))}
+                value={platformFilter}
+                onChange={setPlatformFilter}
+              />
+              <SegmentedTabs
+                ariaLabel="Filter by status"
+                tabs={STATUS_FILTERS.map((status) => ({ value: status, label: status === "all" ? "All" : statusLabel(status) }))}
+                value={statusFilter}
+                onChange={setStatusFilter}
+              />
             </div>
           </div>
 
@@ -147,7 +131,7 @@ export default function ConversationsPage() {
           ) : null}
           {filtered.length > 0 ? (
             <TableWrap>
-              <table className={`${tableClass} min-w-[820px] border-separate border-spacing-y-2`}>
+              <table className={`${tableClass} min-w-[820px]`}>
                 <thead>
                   <tr className={theadRowClass}>
                     <th className={thClass}>Status</th>
@@ -164,9 +148,9 @@ export default function ConversationsPage() {
                     <tr
                       key={conversation.id}
                       onClick={() => openThread(conversation.id)}
-                      className={`${trClass} cursor-pointer rounded-xl bg-white shadow-sm shadow-slate-200/50 hover:bg-slate-50 hover:shadow-md ${selected?.id === conversation.id ? "ring-2 ring-accent/40" : ""}`}
+                      className={`${trClass} cursor-pointer ${selected?.id === conversation.id ? "bg-brand-50/60 hover:bg-brand-50/60" : ""}`}
                     >
-                      <td className={`${tdClass} rounded-l-xl border-y border-l border-line/80`}>
+                      <td className={`${tdClass}`}>
                         <Badge value={conversation.status} />
                       </td>
                       <td className={`${tdClass} border-y border-line/80 font-semibold text-ink`}>
@@ -182,8 +166,8 @@ export default function ConversationsPage() {
                         {conversation.campaign_name || conversation.campaign_id || "Direct DM"}
                       </td>
                       <td className={`${tdClass} border-y border-line/80`}>{conversation.turn_count}</td>
-                      <td className={`${tdClass} rounded-r-xl border-y border-r border-line/80 text-sm text-muted`}>
-                        {conversation.last_message_at ? new Date(conversation.last_message_at).toLocaleString() : "—"}
+                      <td className={`${tdClass} text-sm text-muted`}>
+                        {formatDateTime(conversation.last_message_at, "—")}
                       </td>
                     </tr>
                   ))}
@@ -195,7 +179,7 @@ export default function ConversationsPage() {
 
         <Panel className="h-fit">
           <div className="mb-4">
-            <h2 className="text-lg font-bold text-ink">Thread</h2>
+            <h2 className="font-display text-base font-semibold text-ink">Thread</h2>
             <p className="mt-1 text-sm text-muted">Select a conversation to view the full back-and-forth.</p>
           </div>
 
@@ -226,7 +210,7 @@ export default function ConversationsPage() {
                     >
                       <p className="whitespace-pre-wrap">{message.content}</p>
                       <div className="mt-1 flex items-center gap-2 text-[11px] text-muted">
-                        {message.created_at ? new Date(message.created_at).toLocaleTimeString() : ""}
+                        {formatDateTime(message.created_at, "")}
                         {message.status === "failed" ? <span className="font-semibold text-danger">Failed to send</span> : null}
                       </div>
                     </div>

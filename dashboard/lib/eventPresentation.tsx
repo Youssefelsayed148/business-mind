@@ -1,4 +1,5 @@
 import type { ComponentType } from "react";
+import { formatDate, formatDateTime } from "@/lib/format";
 import {
   AlertTriangle,
   CheckCircle2,
@@ -95,42 +96,36 @@ const iconRules: Array<[RegExp, ComponentType<{ className?: string }>]> = [
 ];
 
 export const severityStyles: Record<EventSeverity, {
-  border: string;
   icon: string;
   iconWrap: string;
   chip: string;
   badge: string;
 }> = {
   success: {
-    border: "border-l-emerald-500",
     icon: "text-emerald-700",
     iconWrap: "border-emerald-200 bg-emerald-50",
     chip: "border-emerald-200 bg-emerald-50 text-emerald-700",
     badge: "border-emerald-200 bg-emerald-50 text-emerald-700",
   },
   warning: {
-    border: "border-l-amber-500",
     icon: "text-amber-700",
     iconWrap: "border-amber-200 bg-amber-50",
     chip: "border-amber-200 bg-amber-50 text-amber-700",
     badge: "border-amber-200 bg-amber-50 text-amber-700",
   },
   error: {
-    border: "border-l-red-500",
     icon: "text-red-700",
     iconWrap: "border-red-200 bg-red-50",
     chip: "border-red-200 bg-red-50 text-red-700",
     badge: "border-red-200 bg-red-50 text-red-700",
   },
   info: {
-    border: "border-l-sky-500",
-    icon: "text-sky-700",
-    iconWrap: "border-sky-200 bg-sky-50",
-    chip: "border-sky-200 bg-sky-50 text-sky-700",
-    badge: "border-sky-200 bg-sky-50 text-sky-700",
+    icon: "text-brand-600",
+    iconWrap: "border-brand-200 bg-brand-50",
+    chip: "border-brand-200 bg-brand-50 text-brand-700",
+    badge: "border-brand-200 bg-brand-50 text-brand-700",
   },
   lifecycle: {
-    border: "border-l-violet-500",
     icon: "text-violet-700",
     iconWrap: "border-violet-200 bg-violet-50",
     chip: "border-violet-200 bg-violet-50 text-violet-700",
@@ -140,7 +135,13 @@ export const severityStyles: Record<EventSeverity, {
 
 export function eventLabel(eventType?: string | null) {
   if (!eventType) return "Unknown event";
-  return labelMap[eventType] || eventType.replaceAll("_", " ").replace(/\b\w/g, (char) => char.toUpperCase());
+  if (labelMap[eventType]) return labelMap[eventType];
+  // Sentence case like the mapped labels, keeping acronyms upper-case ("ai_reply_sent" -> "AI reply sent").
+  const text = eventType
+    .split("_")
+    .map((word) => (["ai", "dm", "id", "url", "api"].includes(word) ? word.toUpperCase() : word))
+    .join(" ");
+  return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
 export function eventCategory(eventType?: string | null): EventCategory {
@@ -175,9 +176,9 @@ export function formatRelativeTime(value?: string | null) {
   if (abs < day) return `${Math.round(abs / hour)} hours ${suffix}`;
   if (abs < 2 * day && diff >= 0) return "Yesterday";
   if (abs < 7 * day) return `${Math.round(abs / day)} days ${suffix}`;
-  return new Date(value).toLocaleDateString();
+  return formatDate(value);
 }
 
 export function formatExactTime(value?: string | null) {
-  return value ? new Date(value).toLocaleString() : "Unknown time";
+  return formatDateTime(value, "Unknown time");
 }

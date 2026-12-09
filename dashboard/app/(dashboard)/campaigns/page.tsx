@@ -6,6 +6,7 @@ import { BarChart3, Pencil, Plus, Trash2, X } from "lucide-react";
 import { Avatar } from "@/components/ui/Avatar";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
+import { SegmentedTabs } from "@/components/ui/SegmentedTabs";
 import { DataState } from "@/components/ui/DataState";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { PageHeader } from "@/components/ui/PageHeader";
@@ -16,6 +17,8 @@ import { api } from "@/lib/api";
 import { useCan } from "@/lib/permissions";
 import { useToast } from "@/components/ToastProvider";
 import type { Campaign, InstagramAccount } from "@/lib/types";
+import { formatDateTime } from "@/lib/format";
+import { Tag, tagColorFor } from "@/components/ui/Tag";
 
 type CampaignFilter = "all" | "active" | "paused" | "archived";
 type CampaignUiStatus = "active" | "paused" | "archived";
@@ -31,28 +34,18 @@ function campaignStatus(campaign: Campaign): CampaignUiStatus {
   return campaign.status === "archived" || campaign.status === "active" ? campaign.status : "paused";
 }
 
-function formatDateTime(value?: string | null): string {
-  if (!value) return "Unknown";
-  return new Intl.DateTimeFormat(undefined, {
-    month: "short",
-    day: "numeric",
-    year: "numeric",
-    hour: "numeric",
-    minute: "2-digit",
-  }).format(new Date(value));
-}
 
 function MetricPill({ label, value, tone = "slate" }: { label: string; value: number; tone?: "slate" | "emerald" | "red" }) {
-  const tones = {
-    slate: "border-slate-200 bg-slate-50 text-slate-700",
-    emerald: "border-emerald-200 bg-mint text-emerald-700",
-    red: "border-red-200 bg-red-50 text-red-700",
-  };
+  const dot = { slate: "bg-slate-400", emerald: "bg-emerald-500", red: "bg-red-500" }[tone];
+  const valueTone = tone === "red" && value > 0 ? "text-red-600" : "text-ink";
 
   return (
-    <div className={`min-w-0 rounded-md border px-2 py-1.5 ${tones[tone]}`}>
-      <div className="truncate text-[11px] font-bold uppercase text-slate-500">{label}</div>
-      <div className="mt-0.5 text-base font-bold leading-none text-ink">{value}</div>
+    <div className="min-w-0 px-1 py-0.5">
+      <div className="flex items-center gap-1 whitespace-nowrap text-2xs font-medium text-muted">
+        <span aria-hidden="true" className={`h-1.5 w-1.5 shrink-0 rounded-full ${dot}`} />
+        {label}
+      </div>
+      <div className={`tabular mt-1 font-display text-base font-semibold leading-none ${valueTone}`}>{value.toLocaleString()}</div>
     </div>
   );
 }
@@ -65,9 +58,9 @@ function KeywordChips({ campaign }: { campaign: Campaign }) {
   return (
     <div className="flex flex-wrap gap-1.5">
       {campaign.keywords.slice(0, 4).map((keyword) => (
-        <span key={keyword.id} dir="auto" className="inline-flex max-w-full rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-semibold text-slate-700">
+        <Tag key={keyword.id} dir="auto" color={tagColorFor.keyword}>
           <Highlight text={keyword.normalized_keyword} />
-        </span>
+        </Tag>
       ))}
       {campaign.keywords.length > 4 ? <span className="text-xs font-semibold text-muted">+{campaign.keywords.length - 4}</span> : null}
     </div>
@@ -75,12 +68,7 @@ function KeywordChips({ campaign }: { campaign: Campaign }) {
 }
 
 function DeliveryModeBadge({ value }: { value?: Campaign["delivery_mode"] }) {
-  const isFollowPrompt = value === "follow_prompt";
-  return (
-    <span className={`inline-flex rounded-full border px-2.5 py-1 text-xs font-semibold shadow-sm ${isFollowPrompt ? "border-violet-200 bg-violet-50 text-violet-700" : "border-slate-200 bg-slate-50 text-slate-700"}`}>
-      {isFollowPrompt ? "Follow Prompt" : "Instant"}
-    </span>
-  );
+  return <Tag color={tagColorFor.deliveryMode(value)}>{value === "follow_prompt" ? "Follow prompt" : "Instant"}</Tag>;
 }
 
 function campaignTargetLabel(campaign: Campaign): string {
@@ -121,7 +109,7 @@ function DeleteCampaignModal({
       <div className="w-full max-w-lg rounded-xl border border-red-100 bg-white shadow-xl shadow-slate-950/15">
         <div className="flex items-start justify-between gap-4 border-b border-line p-5">
           <div>
-            <h2 className="text-lg font-bold text-ink">Permanently delete campaign?</h2>
+            <h2 className="font-display text-base font-semibold text-ink">Permanently delete campaign?</h2>
             <p className="mt-1 text-sm leading-6 text-muted">This cannot be undone. Deleted campaigns are removed from the campaign list permanently.</p>
           </div>
           <button type="button" onClick={onCancel} className="rounded-lg border border-line bg-white p-2 text-slate-500 hover:bg-slate-50 hover:text-ink" aria-label="Close delete confirmation">
@@ -130,7 +118,7 @@ function DeleteCampaignModal({
         </div>
         <div className="grid gap-4 p-5">
           <div className="rounded-lg border border-slate-200 bg-slate-50 p-3">
-            <div className="text-xs font-bold uppercase text-slate-500">Selected campaigns</div>
+            <div className="eyebrow text-subtle">Selected campaigns</div>
             <ul className="mt-2 grid gap-1 text-sm font-semibold text-slate-800">
               {campaigns.map((campaign) => <li key={campaign.id} className="truncate">{campaign.name}</li>)}
             </ul>
@@ -285,33 +273,22 @@ export default function CampaignsPage() {
       <Panel className="w-full max-w-full overflow-hidden p-4">
         <div className="mb-4 flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
           <div className="min-w-0">
-            <h2 className="text-lg font-bold text-ink">Campaign list</h2>
+            <h2 className="font-display text-base font-semibold text-ink">Campaign list</h2>
             <p className="mt-1 text-sm text-muted">Track campaign lifecycle separately from account connectivity, trigger volume, and delivery results.</p>
           </div>
           <div className="flex min-w-0 flex-wrap items-center justify-end gap-2">
-            <div className="inline-flex min-w-0 flex-wrap rounded-lg border border-line bg-slate-50 p-1">
-              {filters.map((item) => (
-                <button
-                  key={item.value}
-                  type="button"
-                  onClick={() => setFilter(item.value)}
-                  className={`inline-flex h-8 items-center gap-1.5 rounded-md px-3 text-sm font-semibold transition ${filter === item.value ? "bg-white text-ink shadow-sm" : "text-muted hover:text-ink"}`}
-                >
-                  {item.label}
-                  {tabCounts[item.value] > 0 ? (
-                    <span className={`rounded-full px-1.5 py-0.5 text-[11px] font-bold leading-none tabular-nums ${filter === item.value ? "bg-slate-100 text-slate-600" : "bg-slate-200 text-slate-500"}`}>
-                      {tabCounts[item.value]}
-                    </span>
-                  ) : null}
-                </button>
-              ))}
-            </div>
-            {canDeleteCampaigns ? <Button
+            <SegmentedTabs
+              ariaLabel="Filter campaigns by status"
+              tabs={filters.map((item) => ({ value: item.value, label: item.label, count: tabCounts[item.value] }))}
+              value={filter}
+              onChange={setFilter}
+            />
+            {canDeleteCampaigns && filter === "archived" ? <Button
               type="button"
               variant="danger"
-              className="gap-2"
               disabled={selectedArchivedIds.length === 0}
               onClick={openDeleteModal}
+              title={selectedArchivedIds.length === 0 ? "Only archived campaigns can be deleted. Archive a campaign, then tick it in the list." : undefined}
             >
               <Trash2 className="h-4 w-4" aria-hidden="true" />
               Delete selected
@@ -323,9 +300,10 @@ export default function CampaignsPage() {
         {!loading && !error && campaigns.length === 0 ? <EmptyState title="No campaigns yet" message="Create a campaign to start matching comments and sending replies." /> : null}
         {!loading && !error && campaigns.length > 0 && visibleCampaigns.length === 0 ? <EmptyState title="No campaigns in this view" message="Change the filter to see other campaign statuses." /> : null}
         {visibleCampaigns.length > 0 ? (
-          <div className="grid w-full min-w-0 max-w-full gap-2 overflow-hidden">
-            <div className="campaign-list-grid hidden rounded-lg border border-line bg-slate-50 px-3 py-2 text-[11px] font-bold uppercase text-slate-500 xl:grid xl:gap-1">
-              <div />
+          // Same shape as every other table: one bordered surface, grey header row, hairline-separated rows.
+          <div className="grid w-full min-w-0 max-w-full overflow-hidden rounded-xl border border-line bg-white">
+            <div className={`campaign-list-grid ${filter === "archived" ? "" : "campaign-list-grid--no-select"} eyebrow hidden border-b border-line bg-surface-2 px-4 py-2.5 text-subtle xl:grid xl:gap-1`}>
+              {filter === "archived" ? <div /> : null}
               <div className="min-w-0">Campaign</div>
               <div className="min-w-0">Account</div>
               <div className="min-w-0">Keywords</div>
@@ -341,8 +319,10 @@ export default function CampaignsPage() {
               const isPending = Boolean(pending[campaign.id]);
 
               return (
-                <article key={campaign.id} className="w-full min-w-0 max-w-full overflow-hidden rounded-xl border border-line/80 bg-white p-3 shadow-sm shadow-slate-200/60 transition hover:border-emerald-200 hover:shadow-md">
-                  <div className="campaign-list-grid grid min-w-0 max-w-full gap-3 xl:items-center xl:gap-1">
+                <article key={campaign.id} className="w-full min-w-0 max-w-full overflow-hidden border-b border-line px-4 py-3 transition-colors duration-100 last:border-0 hover:bg-surface-2">
+                  <div className={`campaign-list-grid ${filter === "archived" ? "" : "campaign-list-grid--no-select"} grid min-w-0 max-w-full gap-3 xl:items-center xl:gap-1`}>
+                    {/* Only archived campaigns can be deleted, so selection only exists in the Archived tab. */}
+                    {filter === "archived" ? (
                     <input
                       type="checkbox"
                       aria-label={`Select ${campaign.name}`}
@@ -355,8 +335,10 @@ export default function CampaignsPage() {
                         });
                       }}
                       disabled={!canDeleteCampaigns || status !== "archived"}
-                      className="min-w-0 h-4 w-4 rounded border-slate-300 text-accent focus:ring-accent/30 disabled:cursor-not-allowed disabled:opacity-40"
+                      title={status !== "archived" ? "Archive this campaign first to select it for permanent deletion" : undefined}
+                      className="min-w-0 h-4 w-4 cursor-pointer rounded border-slate-300 accent-brand-600 focus:ring-accent/30 disabled:cursor-not-allowed disabled:opacity-40"
                     />
+                    ) : null}
                     <div className="flex min-w-0 gap-3">
                       <Avatar label={campaign.name} size="lg" />
                       <div className="min-w-0">
@@ -379,18 +361,19 @@ export default function CampaignsPage() {
                       </div>
                     </div>
                     <div className="min-w-0">
-                      <div className="text-[11px] font-bold uppercase text-slate-500 lg:hidden">Account</div>
-                      <div className="mt-1 flex min-w-0 flex-wrap items-center gap-2">
+                      <div className="eyebrow text-subtle lg:hidden">Account</div>
+                      <div className="mt-1 flex min-w-0 flex-col items-start gap-1 xl:mt-0">
                         <span className="truncate text-sm font-semibold text-ink">{accountName}</span>
                         <AccountBadge connected={accountConnected} />
                       </div>
                     </div>
                     <div className="min-w-0">
-                      <div className="mb-1.5 text-[11px] font-bold uppercase text-slate-500 lg:hidden">Keywords</div>
+                      <div className="mb-1.5 eyebrow text-subtle lg:hidden">Keywords</div>
                       <KeywordChips campaign={campaign} />
                     </div>
                     <div className="flex min-w-0 flex-wrap items-center gap-2">
-                      <Badge value={status} />
+                      {/* Drafts behave like paused campaigns (same filter and actions) but say what they are. */}
+                      <Badge value={campaign.status === "draft" ? "draft" : status} />
                     </div>
                     <div className="grid min-w-0 grid-cols-3 gap-1">
                       <MetricPill label="Triggers" value={campaign.total_triggers} />

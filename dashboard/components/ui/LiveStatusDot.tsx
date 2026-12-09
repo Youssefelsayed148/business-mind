@@ -4,7 +4,7 @@ const toneClass: Record<Tone, string> = {
   success: "bg-emerald-500 shadow-emerald-500/40",
   warning: "bg-amber-500 shadow-amber-500/40",
   error: "bg-red-500 shadow-red-500/40",
-  info: "bg-sky-500 shadow-sky-500/40",
+  info: "bg-brand-500 shadow-brand-500/40",
   muted: "bg-slate-400 shadow-slate-400/30",
 };
 

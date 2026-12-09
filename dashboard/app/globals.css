@@ -1,3 +1,5 @@
+@import "./theme.css";
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
@@ -20,9 +22,12 @@ body {
 }
 
 body {
-  background: #f8fafc;
-  color: #0f172a;
+  background: rgb(var(--canvas));
+  color: rgb(var(--ink));
+  font-family: "Inter Tight Variable", "Inter Tight", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  font-size: 14px;
   -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
   text-rendering: optimizeLegibility;
 }
 
@@ -30,6 +35,11 @@ body > div {
   max-width: 100vw;
   overflow-x: hidden;
 }
+
+::selection {
+  background: rgb(31 94 255 / 0.22);
+}
+
 
 button,
 input,
@@ -40,7 +50,129 @@ textarea {
 
 button:disabled {
   cursor: not-allowed;
-  opacity: 0.55;
+  opacity: 0.5;
+}
+
+/* Thin line icons everywhere (Osiris uses a 1.6 stroke on a 24px grid). */
+svg.lucide {
+  stroke-width: 1.6;
+}
+
+/* Keyboard focus that matches the brand everywhere, including raw links and buttons. */
+a:focus-visible,
+button:focus-visible,
+[role="button"]:focus-visible {
+  outline: 2px solid #1f5eff;
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+@layer components {
+  /* Micro-label: small uppercase Inter Tight. Used for eyebrows, table heads, nav groups. */
+  .eyebrow {
+    font-size: 11px;
+    line-height: 16px;
+    font-weight: 500;
+    text-transform: uppercase;
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* Osiris bot: the O mark blinks and waves "hi" with its small square. */
+/* ------------------------------------------------------------------ */
+.osiris-bot .bot-hand {
+  transform-box: fill-box;
+  transform-origin: 0% 100%;
+  animation: bot-wave 7s ease-in-out 0.4s infinite;
+}
+
+.osiris-bot .bot-eye {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: bot-blink 4.5s ease-in-out infinite;
+}
+
+.osiris-bot .bot-body {
+  animation: bot-bob 7s ease-in-out 0.4s infinite;
+}
+
+/* Hovering the logo makes it say hi right away. */
+.osiris-tile:hover .bot-hand,
+.osiris-tile:hover .bot-body {
+  animation-duration: 1.4s;
+  animation-delay: 0s;
+}
+
+@keyframes bot-wave {
+  0%,
+  30%,
+  100% {
+    transform: translate(0, 0) rotate(0deg);
+  }
+  4% {
+    transform: translate(3px, -6px) rotate(-24deg);
+  }
+  8% {
+    transform: translate(3px, -6px) rotate(14deg);
+  }
+  12% {
+    transform: translate(3px, -6px) rotate(-24deg);
+  }
+  16% {
+    transform: translate(3px, -6px) rotate(14deg);
+  }
+  20% {
+    transform: translate(3px, -6px) rotate(-10deg);
+  }
+}
+
+@keyframes bot-blink {
+  0%,
+  44%,
+  50%,
+  100% {
+    transform: scaleY(1);
+  }
+  47% {
+    transform: scaleY(0.12);
+  }
+}
+
+@keyframes bot-bob {
+  0%,
+  24%,
+  100% {
+    transform: translateY(0);
+  }
+  4%,
+  16% {
+    transform: translateY(-1.5px);
+  }
+  10% {
+    transform: translateY(0.5px);
+  }
+}
+
+/* Quiet scrollbars. */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: rgb(var(--ink) / 0.18) transparent;
+}
+
+*::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+*::-webkit-scrollbar-thumb {
+  background: rgb(var(--ink) / 0.18);
+  border: 3px solid transparent;
+  border-radius: 999px;
+  background-clip: content-box;
+}
+
+*::-webkit-scrollbar-track {
+  background: transparent;
 }
 
 @keyframes soft-ping {
@@ -65,9 +197,30 @@ button:disabled {
 }
 
 .animate-skeleton {
-  background-image: linear-gradient(90deg, rgb(226 232 240 / 0.55), rgb(248 250 252 / 0.95), rgb(226 232 240 / 0.55));
+  background-image: linear-gradient(90deg, rgb(var(--line) / 0.7), rgb(var(--surface-2) / 0.95), rgb(var(--line) / 0.7));
   background-size: 200% 100%;
   animation: skeleton 1.4s ease-in-out infinite;
+}
+
+/* Faint technical grid used on brand surfaces (login panel). */
+.bg-grid-dark {
+  background-image:
+    linear-gradient(to right, rgb(255 255 255 / 0.04) 1px, transparent 1px),
+    linear-gradient(to bottom, rgb(255 255 255 / 0.04) 1px, transparent 1px);
+  background-size: 48px 48px;
+}
+
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
 }
 
 .campaign-list-grid {
@@ -78,4 +231,73 @@ button:disabled {
   .campaign-list-grid {
     grid-template-columns: 36px minmax(180px, 1.3fr) minmax(130px, 0.8fr) minmax(150px, 1fr) 100px minmax(180px, 0.9fr) minmax(170px, 0.8fr);
   }
+
+  /* Outside the Archived tab there is no selection column, so the first column starts at the edge like every other table. */
+  .campaign-list-grid.campaign-list-grid--no-select {
+    grid-template-columns: minmax(200px, 1.3fr) minmax(130px, 0.8fr) minmax(150px, 1fr) 100px minmax(180px, 0.9fr) minmax(170px, 0.8fr);
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* Login hero scene: floating bot and its DM bubble. */
+/* ------------------------------------------------------------------ */
+.hero-float {
+  animation: hero-float 6s ease-in-out infinite;
+}
+
+.hero-halo {
+  animation: hero-halo 6s ease-in-out infinite;
+}
+
+
+@keyframes hero-float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-12px); }
+}
+
+@keyframes hero-halo {
+  0%, 100% { transform: scale(1); opacity: 0.55; }
+  50% { transform: scale(1.08); opacity: 0.8; }
+}
+
+
+
+/* Login DM loop (7s): typing dots, then the DM card holds, then both clear and it repeats. */
+.hero-chat {
+  opacity: 0;
+  animation-duration: 7s;
+  animation-iteration-count: infinite;
+  animation-timing-function: cubic-bezier(0.2, 0, 0, 1);
+}
+
+.hero-chat--typing { animation-name: chat-typing; }
+.hero-chat--reply { animation-name: chat-reply; }
+
+.typing-dot {
+  animation: typing-dot 1s ease-in-out infinite;
+}
+
+.typing-dot:nth-child(2) { animation-delay: 0.15s; }
+.typing-dot:nth-child(3) { animation-delay: 0.3s; }
+
+@keyframes chat-typing {
+  0%, 4% { opacity: 0; transform: translateY(8px); }
+  8%, 26% { opacity: 1; transform: translateY(0); }
+  30%, 100% { opacity: 0; transform: translateY(0); }
+}
+
+@keyframes chat-reply {
+  0%, 28% { opacity: 0; transform: translateY(10px) scale(0.96); }
+  34%, 86% { opacity: 1; transform: translateY(0) scale(1); }
+  94%, 100% { opacity: 0; transform: translateY(-6px) scale(0.98); }
+}
+
+@keyframes typing-dot {
+  0%, 100% { transform: translateY(0); opacity: 0.45; }
+  50% { transform: translateY(-3px); opacity: 1; }
+}
+
+/* Reduced motion: skip the loop and just show the DM card. */
+@media (prefers-reduced-motion: reduce) {
+  .hero-chat--reply { animation: none !important; opacity: 1; }
 }

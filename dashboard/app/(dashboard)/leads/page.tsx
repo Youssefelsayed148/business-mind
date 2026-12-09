@@ -14,6 +14,8 @@ import { TableWrap, tableClass, tdClass, thClass, theadRowClass, trClass } from 
 import { api, apiBaseUrl, getCurrentWorkspaceMembership } from "@/lib/api";
 import { getAccessToken } from "@/lib/auth";
 import type { Campaign, InstagramAccount, Lead } from "@/lib/types";
+import { formatDateTime } from "@/lib/format";
+import { Tag, tagColorFor } from "@/components/ui/Tag";
 
 function KeywordChip({ keyword, search }: { keyword?: string | null; search?: string }) {
   if (!keyword) {
@@ -21,27 +23,18 @@ function KeywordChip({ keyword, search }: { keyword?: string | null; search?: st
   }
 
   return (
-    <span dir="auto" className="inline-flex rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-semibold text-slate-700">
+    <Tag dir="auto" color={tagColorFor.keyword}>
       <Highlight text={keyword} term={search} />
-    </span>
+    </Tag>
   );
 }
 
 function SourceBadge({ source }: { source?: string | null }) {
-  const isCold = source === "cold_dm";
-  const label = isCold ? "Cold DM" : "Campaign";
-  const cls = isCold
-    ? "border-amber-200 bg-amber-50 text-amber-700"
-    : "border-slate-200 bg-slate-50 text-slate-700";
-  return (
-    <span className={`inline-flex rounded-full border px-2.5 py-1 text-xs font-semibold ${cls}`}>
-      {label}
-    </span>
-  );
+  return <Tag color={tagColorFor.source(source)}>{source === "cold_dm" ? "Cold DM" : "Campaign"}</Tag>;
 }
 
 function CapturedAt({ value }: { value?: string | null }) {
-  return <span className="whitespace-nowrap text-sm font-medium text-slate-700">{value ? new Date(value).toLocaleString() : "Unknown"}</span>;
+  return <span className="whitespace-nowrap text-sm font-medium text-slate-700">{formatDateTime(value, "Unknown")}</span>;
 }
 
 function AccountCell({ username }: { username?: string | null }) {
@@ -133,7 +126,7 @@ export default function LeadsPage() {
       </Panel>
       <Panel>
         <div className="mb-4">
-          <h2 className="text-lg font-bold text-ink">Lead records</h2>
+          <h2 className="font-display text-base font-semibold text-ink">Lead records</h2>
           <p className="mt-1 text-sm text-muted">Filter captured leads by platform, campaign, Instagram account, or search term.</p>
         </div>
         <DataState loading={loading} error={error} />
@@ -141,7 +134,7 @@ export default function LeadsPage() {
         {!loading && !error && visibleLeads.length === 0 ? <EmptyState title="No leads found" message="Leads will appear here after matching campaign activity." /> : null}
         {visibleLeads.length > 0 ? (
         <TableWrap>
-          <table className={`${tableClass} min-w-[900px] border-separate border-spacing-y-2`}>
+          <table className={`${tableClass} min-w-[900px]`}>
             <thead>
               <tr className={theadRowClass}>
                 <th className={thClass}>Username</th>
@@ -155,8 +148,8 @@ export default function LeadsPage() {
             </thead>
             <tbody>
               {visibleLeads.map((lead) => (
-                <tr key={lead.id} className={`${trClass} rounded-xl bg-white shadow-sm shadow-slate-200/50 hover:bg-white hover:shadow-md`}>
-                  <td className={`${tdClass} rounded-l-xl border-y border-l border-line/80 font-semibold text-ink`}>
+                <tr key={lead.id} className={trClass}>
+                  <td className={`${tdClass} font-semibold text-ink`}>
                     <div className="min-w-[180px]">
                       <div className="text-sm font-bold text-ink"><Highlight text={lead.username || lead.ig_user_id} term={filters.search} /></div>
                       <div className="mt-1 font-mono text-xs font-medium text-muted">{lead.ig_user_id}</div>
@@ -183,7 +176,7 @@ export default function LeadsPage() {
                       username={lead.instagram_account_username || lead.whatsapp_account_username || lead.facebook_page_username}
                     />
                   </td>
-                  <td className={`${tdClass} rounded-r-xl border-y border-r border-line/80`}>
+                  <td className={`${tdClass}`}>
                     <CapturedAt value={lead.captured_at || lead.first_seen} />
                   </td>
                 </tr>

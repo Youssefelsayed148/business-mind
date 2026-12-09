@@ -84,22 +84,22 @@ export default function CampaignDetailPage() {
       <div className="grid gap-3 sm:grid-cols-3 lg:grid-cols-6">
         {metrics.map(([label, value]) => (
           <Panel key={label} className="p-4">
-            <p className="text-xs font-bold uppercase text-muted">{label}</p>
-            <p className="mt-2 text-3xl font-bold">{value}</p>
+            <p className="eyebrow text-subtle">{label}</p>
+            <p className="mt-2 tabular font-display text-3xl font-semibold">{value}</p>
           </Panel>
         ))}
         <Panel className="border-violet-200 bg-violet-50 p-4">
-          <p className="text-xs font-bold uppercase text-violet-700">
+          <p className="eyebrow text-violet-700">
             Unknown outcomes
           </p>
-          <p className="mt-2 text-3xl font-bold text-violet-950">{unknown}</p>
+          <p className="mt-2 tabular font-display text-3xl font-semibold text-violet-950">{unknown}</p>
           <p className="mt-1 text-xs font-semibold text-violet-800">
             Not retryable
           </p>
         </Panel>
       </div>
       <Panel>
-        <h2 className="text-lg font-bold">Recipient status detail</h2>
+        <h2 className="font-display text-base font-semibold">Recipient status detail</h2>
         <div className="mt-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
           {Object.entries(statuses).map(([status, count]) => (
             <div
@@ -124,7 +124,7 @@ export default function CampaignDetailPage() {
       </Panel>
       {Object.keys(stats.reasons).length ? (
         <Panel>
-          <h2 className="text-lg font-bold">Failure and skip reasons</h2>
+          <h2 className="font-display text-base font-semibold">Failure and skip reasons</h2>
           <ul className="mt-3 grid gap-2">
             {Object.entries(stats.reasons).map(([reason, count]) => (
               <li
@@ -140,7 +140,7 @@ export default function CampaignDetailPage() {
       ) : null}
       {canRun ? (
         <Panel>
-          <h2 className="text-lg font-bold">Campaign controls</h2>
+          <h2 className="font-display text-base font-semibold">Campaign controls</h2>
           <p className="mt-1 text-sm text-muted">
             Cancel stops future dispatch; pending recipient rows remain for
             audit purposes.
@@ -158,7 +158,7 @@ export default function CampaignDetailPage() {
             {c.status === "paused" ? (
               <>
                 <input
-                  className="h-10 min-w-72 rounded-lg border border-line px-3 text-sm"
+                  className="h-9 min-w-72 rounded-md border border-line-strong bg-white px-3 text-[13.5px] outline-none focus:border-brand-600 focus:ring-[3px] focus:ring-brand-600/15"
                   value={note}
                   onChange={(e) => setNote(e.target.value)}
                   placeholder="Required audited resume note"

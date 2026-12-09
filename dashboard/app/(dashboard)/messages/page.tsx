@@ -15,6 +15,8 @@ import { api } from "@/lib/api";
 import { useCan } from "@/lib/permissions";
 import { useToast } from "@/components/ToastProvider";
 import type { Campaign, Lead, Message } from "@/lib/types";
+import { formatDateTime } from "@/lib/format";
+import { Tag, tagColorFor } from "@/components/ui/Tag";
 
 function TriggerChip({ value }: { value?: string | null }) {
   if (!value) {
@@ -22,9 +24,9 @@ function TriggerChip({ value }: { value?: string | null }) {
   }
 
   return (
-    <span dir="auto" className="inline-flex rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 font-mono text-xs font-semibold text-slate-700">
+    <Tag dir="auto" color={tagColorFor.keyword}>
       {value}
-    </span>
+    </Tag>
   );
 }
 
@@ -43,22 +45,17 @@ function campaignLabel(campaignId: string | null | undefined, names: Record<stri
 function RetryMeta({ message }: { message: Message }) {
   return (
     <div className="flex flex-wrap items-center gap-2 text-sm">
-      <span className="rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-semibold text-slate-700">
+      <Tag color={message.retry_count > 0 ? "amber" : "neutral"}>
         {message.retry_count} {message.retry_count === 1 ? "retry" : "retries"}
-      </span>
+      </Tag>
       {message.error_message ? <span className="text-red-700">{message.error_message}</span> : <span className="text-muted">No error</span>}
     </div>
   );
 }
 
 function MessageTypeBadge({ value }: { value?: string | null }) {
-  const isFollowPrompt = value === "follow_prompt";
-  const isRetry = value === "retry";
-  return (
-    <span className={`rounded-full border px-2.5 py-1 text-xs font-semibold ${isFollowPrompt ? "border-violet-200 bg-violet-50 text-violet-700" : isRetry ? "border-amber-200 bg-amber-50 text-amber-700" : "border-slate-200 bg-slate-50 text-slate-700"}`}>
-      {isFollowPrompt ? "Follow Prompt" : isRetry ? "Retry" : "Final Delivery"}
-    </span>
-  );
+  const label = value === "follow_prompt" ? "Follow prompt" : value === "retry" ? "Retry" : value === "ai_conversation" ? "AI reply" : "Final delivery";
+  return <Tag color={tagColorFor.messageType(value)}>{label}</Tag>;
 }
 
 export default function MessagesPage() {
@@ -118,7 +115,7 @@ export default function MessagesPage() {
       <PageHeader title="Messages" description="Inspect delivery records and retry failed messages when available." />
       <Panel>
         <div className="mb-4">
-          <h2 className="text-lg font-bold text-ink">Message delivery</h2>
+          <h2 className="font-display text-base font-semibold text-ink">Message delivery</h2>
           <p className="mt-1 text-sm text-muted">Review campaign message outcomes, retries, and provider errors.</p>
         </div>
         <DataState loading={loading} error={error} />
@@ -126,7 +123,7 @@ export default function MessagesPage() {
         {!loading && !error && messages.length === 0 ? <EmptyState title="No messages yet" message="Message delivery records will appear after campaign triggers." /> : null}
         {messages.length > 0 ? (
         <TableWrap>
-          <table className={`${tableClass} min-w-[980px] border-separate border-spacing-y-2`}>
+          <table className={`${tableClass} min-w-[980px]`}>
             <thead>
               <tr className={theadRowClass}>
                 <th className={thClass}>Status</th>
@@ -140,8 +137,8 @@ export default function MessagesPage() {
             </thead>
             <tbody>
               {messages.map((message) => (
-                <tr key={message.id} className={`${trClass} rounded-xl bg-white shadow-sm shadow-slate-200/50 hover:bg-white hover:shadow-md`}>
-                  <td className={`${tdClass} rounded-l-xl border-y border-l border-line/80`}>
+                <tr key={message.id} className={trClass}>
+                  <td className={`${tdClass}`}>
                     <div className="flex min-w-[110px] flex-col items-start gap-2">
                       <Badge value={message.status} />
                     </div>
@@ -165,10 +162,15 @@ export default function MessagesPage() {
                   <td className={`${tdClass} border-y border-line/80`}>
                     <MessageTypeBadge value={message.message_type} />
                   </td>
-                  <td className={`${tdClass} border-y border-line/80`}>{message.status === "sent" && message.created_at ? new Date(message.created_at).toLocaleString() : "Not sent"}</td>
-                  <td className={`${tdClass} rounded-r-xl border-y border-r border-line/80`}>
+                  <td className={`${tdClass} whitespace-nowrap`}>{message.status === "sent" ? formatDateTime(message.created_at, "Not sent") : <span className="text-muted">Not sent</span>}</td>
+                  <td className={`${tdClass}`}>
                     <div className="grid max-w-[320px] gap-2 text-sm text-slate-700">
-                      <RetryMeta message={message} />
+                      {/* Retries and errors only matter when something went wrong; healthy rows stay quiet. */}
+                      {message.status === "failed" || message.retry_count > 0 || message.error_message ? (
+                        <RetryMeta message={message} />
+                      ) : (
+                        <span className="text-subtle">—</span>
+                      )}
                       {canRetryMessages && message.status === "failed" && message.retryable ? (
                         <Button type="button" variant="secondary" disabled={retrying[message.id]} className="h-8 w-fit gap-2 px-3 text-xs" onClick={() => retry(message.id)}>
                           <RefreshCcw className="h-3.5 w-3.5" aria-hidden="true" />
@@ -176,7 +178,7 @@ export default function MessagesPage() {
                         </Button>
                       ) : null}
                       <details className="text-xs text-muted">
-                        <summary className="cursor-pointer font-semibold text-slate-600">Technical details</summary>
+                        <summary className="w-fit cursor-pointer text-subtle hover:text-body">Details</summary>
                         <div className="mt-2 grid gap-1 rounded-lg border border-line bg-slate-50 p-2 font-mono">
                           <span>Comment: {message.comment_id || "None"}</span>
                           <span>Campaign: {hasCampaign(message.campaign_id) ? message.campaign_id : "Cold DM (no campaign)"}</span>

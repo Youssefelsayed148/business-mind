@@ -39,7 +39,7 @@ export class ErrorBoundary extends Component<Props, State> {
         <div className="grid w-full max-w-lg gap-5 rounded-xl border border-line bg-white p-6 text-center shadow-xl shadow-slate-200/70">
           <div>
             <div className="mx-auto mb-4 h-1.5 w-16 rounded-full bg-danger" />
-            <h1 className="text-2xl font-bold text-ink">{this.props.title || "Something went wrong"}</h1>
+            <h1 className="font-display text-2xl font-semibold text-ink">{this.props.title || "Something went wrong"}</h1>
             <p className="mt-2 text-sm leading-6 text-muted">
               {this.props.description || "The dashboard hit an unexpected problem. Try again, or return to the overview."}
             </p>

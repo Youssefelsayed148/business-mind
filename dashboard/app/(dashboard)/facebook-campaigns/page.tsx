@@ -15,6 +15,7 @@ import { api } from "@/lib/api";
 import { useCan } from "@/lib/permissions";
 import { useToast } from "@/components/ToastProvider";
 import type { FacebookCampaign, FacebookPage } from "@/lib/types";
+import { Tag, tagColorFor } from "@/components/ui/Tag";
 
 export default function FacebookCampaignsPage() {
   const [campaigns, setCampaigns] = useState<FacebookCampaign[]>([]);
@@ -136,12 +137,9 @@ export default function FacebookCampaignsPage() {
                     <td className={tdClass}>
                       <div className="flex flex-wrap gap-1">
                         {campaign.keywords.map((kw) => (
-                          <span
-                            key={kw.id}
-                            className="inline-flex rounded-full border border-slate-200 bg-slate-50 px-2 py-0.5 text-xs font-semibold text-slate-700"
-                          >
+                          <Tag key={kw.id} color={tagColorFor.keyword}>
                             {kw.normalized_keyword}
-                          </span>
+                          </Tag>
                         ))}
                       </div>
                     </td>
@@ -151,24 +149,34 @@ export default function FacebookCampaignsPage() {
                       </button>
                     </td>
                     <td className={tdClass}>{campaign.total_triggers}</td>
-                    <td className={`${tdClass} flex flex-wrap gap-2`}>
-                      {canManage ? (
-                        <Button
-                          type="button"
-                          variant="secondary"
-                          onClick={() => {
-                            setEditing(campaign);
-                            setShowForm(true);
-                          }}
-                        >
-                          <Pencil className="h-4 w-4" aria-hidden="true" />
-                        </Button>
-                      ) : null}
-                      {canDelete ? (
-                        <Button type="button" variant="danger" onClick={() => remove(String(campaign.id))}>
-                          <Trash2 className="h-4 w-4" aria-hidden="true" />
-                        </Button>
-                      ) : null}
+                    <td className={tdClass}>
+                      <div className="flex items-center gap-1">
+                        {canManage ? (
+                          <Button
+                            type="button"
+                            variant="secondary"
+                            aria-label="Edit campaign"
+                            onClick={() => {
+                              setEditing(campaign);
+                              setShowForm(true);
+                            }}
+                          >
+                            <Pencil aria-hidden="true" />
+                            Edit
+                          </Button>
+                        ) : null}
+                        {canDelete ? (
+                          <button
+                            type="button"
+                            aria-label="Delete campaign"
+                            title="Delete campaign"
+                            onClick={() => remove(String(campaign.id))}
+                            className="inline-flex h-8 w-8 items-center justify-center rounded-md text-subtle transition-colors hover:bg-red-50 hover:text-red-600"
+                          >
+                            <Trash2 className="h-4 w-4" aria-hidden="true" />
+                          </button>
+                        ) : null}
+                      </div>
                     </td>
                   </tr>
                 ))}

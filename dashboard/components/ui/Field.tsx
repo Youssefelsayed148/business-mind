@@ -5,34 +5,40 @@ type BaseProps = {
   hint?: string;
 };
 
+// min-w-0 / w-full: a select is otherwise as wide as its longest option and can push the page sideways.
+const labelClass = "grid min-w-0 gap-1.5 text-[13px] font-medium text-ink";
+const control =
+  "w-full min-w-0 rounded-md border border-line-strong bg-white px-3 text-[13.5px] font-normal text-ink outline-none transition-colors duration-100 placeholder:text-subtle hover:border-subtle/60 focus:border-brand-600 focus:ring-[3px] focus:ring-brand-600/15 disabled:cursor-not-allowed disabled:bg-surface-3 disabled:text-muted";
+const hintClass = "text-xs font-normal leading-5 text-muted";
+
 export function Field({ label, hint, ...props }: BaseProps & InputHTMLAttributes<HTMLInputElement>) {
   return (
-    <label className="grid gap-1.5 text-sm font-semibold text-ink">
+    <label className={labelClass}>
       <span>{label}</span>
-      <input className="h-10 rounded-lg border border-line bg-white px-3 font-normal text-ink shadow-sm outline-none transition duration-150 placeholder:text-slate-400 hover:border-slate-300 focus:border-accent focus:ring-4 focus:ring-accent/15" {...props} />
-      {hint ? <span className="text-xs font-normal text-muted">{hint}</span> : null}
+      <input className={`h-9 ${control}`} {...props} />
+      {hint ? <span className={hintClass}>{hint}</span> : null}
     </label>
   );
 }
 
 export function TextArea({ label, hint, ...props }: BaseProps & TextareaHTMLAttributes<HTMLTextAreaElement>) {
   return (
-    <label className="grid gap-1.5 text-sm font-semibold text-ink">
+    <label className={labelClass}>
       <span>{label}</span>
-      <textarea className="min-h-28 rounded-lg border border-line bg-white px-3 py-2 font-normal text-ink shadow-sm outline-none transition duration-150 placeholder:text-slate-400 hover:border-slate-300 focus:border-accent focus:ring-4 focus:ring-accent/15" {...props} />
-      {hint ? <span className="text-xs font-normal text-muted">{hint}</span> : null}
+      <textarea className={`min-h-28 py-2 leading-6 ${control}`} {...props} />
+      {hint ? <span className={hintClass}>{hint}</span> : null}
     </label>
   );
 }
 
 export function Select({ label, hint, children, ...props }: BaseProps & SelectHTMLAttributes<HTMLSelectElement>) {
   return (
-    <label className="grid gap-1.5 text-sm font-semibold text-ink">
+    <label className={labelClass}>
       <span>{label}</span>
-      <select className="h-10 rounded-lg border border-line bg-white px-3 font-normal text-ink shadow-sm outline-none transition duration-150 hover:border-slate-300 focus:border-accent focus:ring-4 focus:ring-accent/15" {...props}>
+      <select className={`h-9 cursor-pointer pr-8 ${control}`} {...props}>
         {children}
       </select>
-      {hint ? <span className="text-xs font-normal text-muted">{hint}</span> : null}
+      {hint ? <span className={hintClass}>{hint}</span> : null}
     </label>
   );
 }
