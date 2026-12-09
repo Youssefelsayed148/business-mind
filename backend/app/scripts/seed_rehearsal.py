@@ -25,8 +25,9 @@ from app.models.instagram_account import InstagramAccount
 from app.models.lead import Lead
 from app.models.message import Message
 from app.models.user import User
+from app.models.user_workspace_membership import UserWorkspaceMembership
 from app.models.workspace import Workspace
-from app.roles import ROLE_ADMIN, ROLE_OPERATOR, ROLE_OWNER, ROLE_VIEWER
+from app.roles import normalize_role, ROLE_ADMIN, ROLE_OPERATOR, ROLE_OWNER, ROLE_VIEWER
 
 # ---------------------------------------------------------------------------
 # Constants
@@ -509,6 +510,30 @@ def seed_users(db) -> dict[str, User]:
     return users
 
 
+def seed_memberships(db, workspace: Workspace, users: dict[str, User]) -> None:
+    """Give each seeded user a membership of the workspace.
+
+    /whatsapp/* and /facebook/* routes are workspace-scoped and answer 400 for a user with no
+    membership, as create_admin.ensure_default_membership already avoids for real admins.
+    """
+    created = 0
+    for user in users.values():
+        exists = (
+            db.query(UserWorkspaceMembership)
+            .filter(
+                UserWorkspaceMembership.user_id == user.id,
+                UserWorkspaceMembership.workspace_id == workspace.id,
+            )
+            .first()
+        )
+        if exists:
+            continue
+        db.add(UserWorkspaceMembership(user_id=user.id, workspace_id=workspace.id, role=normalize_role(user.role)))
+        created += 1
+    db.flush()
+    print(f"  Memberships:        created={created}")
+
+
 def seed_ig_accounts(db, workspace_id: uuid.UUID) -> list[InstagramAccount]:
     created = updated = 0
     accounts: list[InstagramAccount] = []
@@ -727,6 +752,7 @@ def main() -> None:
         print(f"  Workspace:          {'created' if ws_new else 'exists'}  ({workspace.slug})")
 
         users = seed_users(db)
+        seed_memberships(db, workspace, users)
         owner = users["owner@osiris.com"]
 
         accounts = seed_ig_accounts(db, workspace.id)
