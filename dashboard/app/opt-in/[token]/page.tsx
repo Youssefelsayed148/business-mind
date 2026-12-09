@@ -44,7 +44,7 @@ export default function PublicOptInPage() {
         <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-emerald-100 text-emerald-700">
           <MessageCircle aria-hidden="true" className="h-6 w-6" />
         </div>
-        <h1 className="mt-5 text-2xl font-bold text-ink">
+        <h1 className="mt-5 font-display text-2xl font-semibold text-ink">
           Confirm WhatsApp messages
         </h1>
         {!result ? (

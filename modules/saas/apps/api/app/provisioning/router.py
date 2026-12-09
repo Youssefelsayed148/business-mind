@@ -2,13 +2,14 @@
 
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, Depends, Request, status
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session as OrmSession
 
-from app.auth import cookies
+from app.auth import cookies, signup_guards
 from app.core.config import Settings, get_settings
 from app.core.errors import ApiError
+from app.core.ratelimit import client_ip
 from app.core.tenancy import CurrentUserDep
 from app.db.session import get_session
 from app.provisioning.service import ProvisioningPayload, ProvisioningService
@@ -27,6 +28,7 @@ class SelfServiceSignupRequest(BaseModel):
 @router.post("/self-service", status_code=status.HTTP_201_CREATED)
 def self_service_signup(
     body: SelfServiceSignupRequest,
+    request: Request,
     actor: CurrentUserDep,
     db: DbSession,
     settings: CurrentSettings,
@@ -34,6 +36,7 @@ def self_service_signup(
 ) -> dict[str, Any]:
     if not settings.self_serve_signup:
         raise ApiError(403, "FORBIDDEN", "Self-service signup is disabled.")
+    signup_guards.enforce_provision_limit(db, settings, ip=client_ip(request))
     payload = ProvisioningPayload(
         client_name=body.client_name,
         admin_email=actor.email,

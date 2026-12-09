@@ -85,7 +85,12 @@ def test_allowlist_contains_only_workspace_scoped_routes():
 
 
 def test_allowlist_is_the_reviewed_constant():
-    assert CLIENT_SCOPED_ROUTE_PREFIXES == ("/whatsapp", "/facebook", "/privacy/contact-erasure")
+    assert CLIENT_SCOPED_ROUTE_PREFIXES == (
+        "/whatsapp",
+        "/facebook",
+        "/privacy/contact-erasure",
+        "/org-channels",
+    )
     assert CLIENT_SCOPED_EXACT_ROUTES == ("/auth/me", "/workspaces/me")
 
 

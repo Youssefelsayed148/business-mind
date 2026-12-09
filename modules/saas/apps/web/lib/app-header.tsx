@@ -12,6 +12,7 @@ import { ChannelIcon } from "./channel-icon";
 import { visibleMenu, type MenuEntry } from "./menu";
 import { ORG_ROLE_LABEL } from "./org-role";
 import { useOrgRole } from "./use-org-role";
+import { VerifyBanner } from "./verify-banner";
 
 /** Icon for a Business Mind channel menu entry (menu.ts is data only). */
 function menuSymbol(entry: MenuEntry) {
@@ -36,6 +37,8 @@ function menuSymbol(entry: MenuEntry) {
       return <Icon name="conversations" />;
   }
 }
+
+const SHORTCUTS = "Shortcuts";
 
 type Destination = {
   label: string;
@@ -64,6 +67,7 @@ export function AppShell({
   const pathname = usePathname();
   const router = useRouter();
   const [collapsed, setCollapsed] = useState(false);
+  const [assistantOn, setAssistantOn] = useState(false);
   const [query, setQuery] = useState("");
   const [selected, setSelected] = useState(0);
   const palette = useRef<HTMLDialogElement>(null);
@@ -82,6 +86,18 @@ export function AppShell({
   const role = tenantId ? roleIn(tenantId) : null;
   const { role: orgRole } = useOrgRole(tenantId);
   const base = `/app/${tenantId}`;
+  // The Assistant entry appears only when the API says it is on for this person (off = 404).
+  useEffect(() => {
+    if (platform || !tenantId) return;
+    let live = true;
+    api
+      .assistantEnabled(tenantId)
+      .then((on) => live && setAssistantOn(on))
+      .catch(() => live && setAssistantOn(false));
+    return () => {
+      live = false;
+    };
+  }, [platform, tenantId]);
   // Inbox, History and the per-bot saved threads are one module.
   const inConversations = (path: string) =>
     path.startsWith(`${base}/inbox`) ||
@@ -89,47 +105,80 @@ export function AppShell({
     /\/bots\/[^/]+\/conversations(\/|$)/.test(path);
   const links: Destination[] = platform
     ? [
-        {
-          label: "Members",
-          href: "/platform/members",
-          symbol: <Icon name="member" />,
-        },
-        {
-          label: "Bots",
-          href: "/platform/bots",
-          symbol: <Icon name="bot" />,
-        },
+        // W7: supervise first; day-to-day client work is now the client's own.
         {
           label: "Organizations",
           href: "/platform",
           symbol: <Icon name="organization" />,
-        },
-        {
-          label: "Change requests",
-          href: "/platform/change-requests",
-          symbol: <Icon name="change" />,
-        },
-        {
-          label: "Channels",
-          href: "/platform/channels",
-          symbol: <Icon name="conversations" />,
+          group: "Supervise",
         },
         {
           label: "Operations",
           href: "/platform/operations",
           symbol: <Icon name="operations" />,
+          group: "Supervise",
+        },
+        {
+          label: "Audit",
+          href: "/platform/audit",
+          symbol: <Icon name="file-text" />,
+          group: "Supervise",
+        },
+        {
+          label: "Plans and quotas",
+          href: "/platform/plans",
+          symbol: <Icon name="data" />,
+          group: "Plans and limits",
+        },
+        {
+          label: "Signups",
+          href: "/platform/signups",
+          symbol: <Icon name="member" />,
+          group: "Abuse and support",
+        },
+        {
+          label: "Open a workspace (support view)",
+          href: "/app",
+          symbol: <Icon name="external" />,
+          group: "Abuse and support",
+        },
+        // Shortcuts: nothing removed, only tucked away (collapsed section).
+        {
+          label: "Create an organization",
+          href: "/platform?new=1",
+          symbol: <Icon name="organization" />,
+          group: SHORTCUTS,
+        },
+        {
+          label: "Members",
+          href: "/platform/members",
+          symbol: <Icon name="member" />,
+          group: SHORTCUTS,
+        },
+        {
+          label: "Bots",
+          href: "/platform/bots",
+          symbol: <Icon name="bot" />,
+          group: SHORTCUTS,
+        },
+        {
+          label: "Change requests",
+          href: "/platform/change-requests",
+          symbol: <Icon name="change" />,
+          group: SHORTCUTS,
+        },
+        {
+          label: "Channels",
+          href: "/platform/channels",
+          symbol: <Icon name="conversations" />,
+          group: SHORTCUTS,
         },
         ...visibleMenu({ isStaff: true, role: null }).map(({ entry, href }) => ({
           label: entry.label,
           href,
           symbol: menuSymbol(entry),
-          group: "Many and channels",
+          group: SHORTCUTS,
         })),
-        {
-          label: "Organization workspaces",
-          href: "/app",
-          symbol: <Icon name="external" />,
-        },
       ]
     : tenantId
       ? [
@@ -160,6 +209,15 @@ export function AppShell({
             href: `${base}/analytics`,
             symbol: <Icon name="insights" />,
           },
+          ...(assistantOn
+            ? [
+                {
+                  label: "Assistant",
+                  href: `${base}/assistant`,
+                  symbol: <Icon name="sparkle" />,
+                },
+              ]
+            : []),
           // Channel pages: shown by role; the API still decides.
           ...visibleMenu({
             isStaff: false,
@@ -335,27 +393,47 @@ export function AppShell({
         <nav
           aria-label={platform ? "Platform navigation" : "Workspace navigation"}
         >
-          {sections.map((section) => (
-            <div className="nav-section" key={section}>
-              <p className="nav-caption">{section}</p>
-              {sidebarLinks
-                .filter((link) => sectionFor(link) === section)
-                .map((link) => (
-                  <Link
-                    key={link.href}
-                    href={link.href}
-                    title={link.label}
-                    aria-current={active(link) ? "page" : undefined}
-                    onClick={() => drawer.current?.close()}
-                  >
-                    <span aria-hidden="true" className="nav-symbol">
-                      {link.symbol}
-                    </span>
-                    <span>{link.label}</span>
-                  </Link>
-                ))}
-            </div>
-          ))}
+          {sections.map((section) => {
+            const items = sidebarLinks
+              .filter((link) => sectionFor(link) === section)
+              .map((link) => (
+                <Link
+                  key={link.href}
+                  href={link.href}
+                  title={link.label}
+                  aria-current={active(link) ? "page" : undefined}
+                  onClick={() => drawer.current?.close()}
+                >
+                  <span aria-hidden="true" className="nav-symbol">
+                    {link.symbol}
+                  </span>
+                  <span>{link.label}</span>
+                </Link>
+              ));
+            if (platform && section === SHORTCUTS) {
+              const inside = sidebarLinks.some(
+                (link) =>
+                  sectionFor(link) === SHORTCUTS && pathname === link.href,
+              ) || /^\/platform\/(members|bots|change-requests|channels|many|leads|messages|logs|instagram)/.test(pathname);
+              return (
+                <details
+                  className="nav-section nav-shortcuts"
+                  key={section}
+                  open={inside}
+                  data-testid={place === "sidebar" ? "platform-shortcuts" : undefined}
+                >
+                  <summary className="nav-caption">{section}</summary>
+                  {items}
+                </details>
+              );
+            }
+            return (
+              <div className="nav-section" key={section}>
+                <p className="nav-caption">{section}</p>
+                {items}
+              </div>
+            );
+          })}
         </nav>
         <div className="sidebar-bottom">
           {me && (
@@ -449,6 +527,13 @@ export function AppShell({
             <kbd>Ctrl K</kbd>
           </button>
         </header>
+        <VerifyBanner />
+        {!platform && tenantId && me?.is_platform_staff && !membership && (
+          <p className="support-banner" role="status" data-testid="support-banner">
+            <strong>Support view.</strong> You are inside {organizationName ?? "a client organization"} as
+            platform staff. Everything you do here is logged as you.
+          </p>
+        )}
         <div id="workspace-content" className="workspace-content" tabIndex={-1}>
           {children}
         </div>

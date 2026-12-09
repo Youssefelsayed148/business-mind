@@ -92,7 +92,7 @@ function ContactDrawer({
       <aside className="h-full w-full max-w-xl overflow-y-auto bg-white shadow-2xl">
         <div className="sticky top-0 flex items-start justify-between border-b border-line bg-white p-5">
           <div>
-            <h2 className="text-xl font-bold" dir="auto">
+            <h2 className="font-display text-xl font-semibold" dir="auto">
               {contact?.display_name || "Contact"}
             </h2>
             <p className="mt-1 font-mono text-sm text-muted">
@@ -109,7 +109,7 @@ function ContactDrawer({
             <>
               <div className="grid grid-cols-2 gap-3 rounded-xl bg-slate-50 p-4">
                 <div>
-                  <p className="text-xs font-bold uppercase text-muted">
+                  <p className="eyebrow text-subtle">
                     Consent status
                   </p>
                   <div className="mt-2">
@@ -117,7 +117,7 @@ function ContactDrawer({
                   </div>
                 </div>
                 <div>
-                  <p className="text-xs font-bold uppercase text-muted">
+                  <p className="eyebrow text-subtle">
                     Consent source
                   </p>
                   <p className="mt-2 text-sm font-semibold">
@@ -249,7 +249,7 @@ function ImportDialog({
       <div className="w-full max-w-lg rounded-xl bg-white shadow-xl">
         <div className="flex justify-between border-b border-line p-5">
           <div>
-            <h2 className="text-lg font-bold">Import contacts</h2>
+            <h2 className="font-display text-base font-semibold">Import contacts</h2>
             <p className="mt-1 text-sm text-muted">
               Upload a CSV with phone numbers and optional display names.
             </p>
@@ -339,7 +339,7 @@ export default function ContactsPage() {
           <label className="grid gap-1 text-sm font-semibold">
             Search
             <input
-              className="h-10 rounded-lg border border-line px-3 font-normal"
+              className="h-9 rounded-md border border-line-strong bg-white px-3 text-[13.5px] outline-none focus:border-brand-600 focus:ring-[3px] focus:ring-brand-600/15 font-normal"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Name or phone number"
@@ -348,7 +348,7 @@ export default function ContactsPage() {
           <label className="grid gap-1 text-sm font-semibold">
             Consent status
             <select
-              className="h-10 rounded-lg border border-line px-3 font-normal"
+              className="h-9 rounded-md border border-line-strong bg-white px-3 text-[13.5px] outline-none focus:border-brand-600 focus:ring-[3px] focus:ring-brand-600/15 font-normal"
               value={consent}
               onChange={(e) => setConsent(e.target.value)}
             >

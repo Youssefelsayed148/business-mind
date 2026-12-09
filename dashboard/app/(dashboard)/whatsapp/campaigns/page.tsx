@@ -99,7 +99,7 @@ export default function CampaignsPage() {
                     <td className={tdClass}>
                       <Link
                         href={`/whatsapp/campaigns/${c.id}`}
-                        className="font-bold text-emerald-700 hover:underline"
+                        className="font-semibold text-brand-600 hover:text-brand-700 hover:underline"
                         dir="auto"
                       >
                         {c.name}

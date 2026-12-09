@@ -402,6 +402,9 @@ def prepare_widget_stream(
     from app.widget import service
 
     service.require_available(bot, session_scope=False)
+    from app.identity.email_verification import require_tenant_verified
+
+    require_tenant_verified(db, settings, bot.tenant_id)
     count, _ = rate_limit(
         db,
         key=f"widget:msg:{ip}:{visitor_session.id}",

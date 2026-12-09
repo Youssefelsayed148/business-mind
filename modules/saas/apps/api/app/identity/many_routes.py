@@ -116,6 +116,25 @@ ROUTES: Final[tuple[ManyRoute, ...]] = (
     _r("DELETE", f"{_FB}/campaigns/{{campaign_id}}", "campaigns.run"),
     _r("POST", f"{_FB}/campaigns/{{campaign_id}}/keywords", "campaigns.manage"),
     _r("DELETE", f"{_FB}/campaigns/{{campaign_id}}/keywords/{{keyword_id}}", "campaigns.manage"),
+    # --- One Meta organization (W3): the three channels of one workspace, same roles as above.
+    # Many answers 404 for these until INSTAGRAM_WORKSPACE_SCOPING is on.
+    _r("GET", "/org-channels/accounts", "channels.read"),
+    _r("GET", "/org-channels/instagram/accounts/{account_id}", "channels.read"),
+    _r("GET", "/org-channels/instagram/accounts/{account_id}/health", "channels.read"),
+    _r("GET", "/org-channels/instagram/accounts/{account_id}/media", "channels.read"),
+    _r("PATCH", "/org-channels/instagram/accounts/{account_id}/ai-settings", "channels.connect"),
+    _r("DELETE", "/org-channels/instagram/accounts/{account_id}", "channels.disconnect"),
+    _r("GET", "/org-channels/instagram/connect/start", "channels.connect"),
+    _r("POST", "/org-channels/instagram/accounts/{account_id}/reconnect", "channels.connect"),
+    # --- Unified Automations (W4): same flag as W3; Instagram campaigns of this workspace.
+    _r("GET", "/org-channels/automations", "campaigns.read"),
+    _r("POST", "/org-channels/automations/instagram", "campaigns.manage"),
+    _r("PATCH", "/org-channels/automations/instagram/{campaign_id}", "campaigns.manage"),
+    _r("POST", "/org-channels/automations/instagram/{campaign_id}/activate", "campaigns.manage"),
+    _r("POST", "/org-channels/automations/instagram/{campaign_id}/pause", "campaigns.manage"),
+    _r("GET", "/org-channels/automations/conflicts", "campaigns.read"),
+    _r("GET", "/org-channels/automations/{platform}/{automation_id}/log", "campaigns.read"),
+    _r("POST", "/org-channels/automations/{platform}/{automation_id}/clone", "campaigns.manage"),
     # --- Instagram routes that are workspace-scoped in Many: staff only ---------------------
     _r("GET", "/meta/connect/start", "channels.connect", staff=True),
     _r("POST", "/instagram/accounts/{account_id}/reconnect", "channels.connect", staff=True),

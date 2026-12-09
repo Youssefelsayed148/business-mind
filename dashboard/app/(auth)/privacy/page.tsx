@@ -74,32 +74,32 @@ export default function PrivacyPage() {
       <header className="border-b border-slate-200 bg-white sticky top-0 z-10">
         <div className="mx-auto max-w-4xl px-6 py-4 flex items-center justify-between">
           <Link href="/overview" className="flex items-center gap-3 group">
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#0F172A]">
-              <svg viewBox="0 0 24 24" className="h-4 w-4 text-[#10B981] fill-current">
+            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-ink">
+              <svg viewBox="0 0 24 24" className="h-4 w-4 text-brand-600 fill-current">
                 <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-1 14H9V8h2v8zm4 0h-2V8h2v8z"/>
               </svg>
             </div>
-            <span className="text-sm font-semibold text-[#0F172A] group-hover:text-[#10B981] transition-colors">
-              ManyOsirisChat
+            <span className="text-sm font-semibold text-ink group-hover:text-brand-600 transition-colors">
+              Business Mind
             </span>
           </Link>
-          <div className="flex items-center gap-4 text-sm text-[#64748B]">
-            <Link href="/privacy" className="font-medium text-[#10B981]">Privacy Policy</Link>
-            <Link href="/terms" className="hover:text-[#0F172A] transition-colors">Terms of Service</Link>
+          <div className="flex items-center gap-4 text-sm text-muted">
+            <Link href="/privacy" className="font-medium text-brand-600">Privacy Policy</Link>
+            <Link href="/terms" className="hover:text-ink transition-colors">Terms of Service</Link>
           </div>
         </div>
       </header>
 
       {/* Hero */}
-      <div className="border-b border-slate-200 bg-[#F8FAFC]">
+      <div className="border-b border-slate-200 bg-surface-2">
         <div className="mx-auto max-w-4xl px-6 py-12">
-          <div className="inline-flex items-center gap-2 rounded-full border border-emerald-200 bg-[#ECFDF5] px-3 py-1 text-xs font-medium text-emerald-700 mb-4">
-            <span className="h-1.5 w-1.5 rounded-full bg-[#10B981]" />
+          <div className="inline-flex items-center gap-2 rounded-full border border-brand-200 bg-brand-50 px-3 py-1 text-xs font-medium text-brand-700 mb-4">
+            <span className="h-1.5 w-1.5 rounded-full bg-brand-600" />
             Effective date: [OWNER INPUT: approved publication date]
           </div>
-          <h1 className="text-3xl font-bold text-[#0F172A] mb-3">Privacy Policy</h1>
-          <p className="text-[#64748B] max-w-2xl leading-relaxed">
-            ManyOsirisChat is an Instagram, Facebook, and WhatsApp automation platform. This policy explains
+          <h1 className="tabular font-display text-3xl font-semibold text-ink mb-3">Privacy Policy</h1>
+          <p className="text-muted max-w-2xl leading-relaxed">
+            Business Mind is an Instagram, Facebook, and WhatsApp automation platform. This policy explains
             what data we collect, how we use it, and your rights as a user. We are committed to handling
             your data with care and transparency.
           </p>
@@ -112,15 +112,15 @@ export default function PrivacyPage() {
           {sections.map((section, index) => (
             <div key={index} id={section.id} className="group scroll-mt-24">
               <div className="flex items-start gap-4">
-                <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-emerald-200 bg-[#ECFDF5] text-xs font-bold text-emerald-700 mt-0.5">
+                <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-brand-200 bg-brand-50 text-xs font-bold text-brand-700 mt-0.5">
                   {String(index + 1).padStart(2, "0")}
                 </div>
                 <div className="flex-1">
-                  <h2 className="text-lg font-bold text-[#0F172A] mb-3">{section.title}</h2>
+                  <h2 className="font-display text-base font-semibold text-ink mb-3">{section.title}</h2>
                   <ul className="space-y-2">
                     {section.content.map((item, i) => (
-                      <li key={i} className="flex items-start gap-3 text-sm text-[#64748B] leading-relaxed">
-                        <span className="mt-2 h-1 w-1 shrink-0 rounded-full bg-[#10B981]" />
+                      <li key={i} className="flex items-start gap-3 text-sm text-muted leading-relaxed">
+                        <span className="mt-2 h-1 w-1 shrink-0 rounded-full bg-brand-600" />
                         {item}
                       </li>
                     ))}
@@ -136,15 +136,15 @@ export default function PrivacyPage() {
       </main>
 
       {/* Footer */}
-      <footer className="border-t border-slate-200 bg-[#F8FAFC]">
+      <footer className="border-t border-slate-200 bg-surface-2">
         <div className="mx-auto max-w-4xl px-6 py-8 flex flex-col sm:flex-row items-center justify-between gap-4">
-          <p className="text-sm text-[#64748B]">
+          <p className="text-sm text-muted">
             © {new Date().getFullYear()} Osiris Labs. All rights reserved.
           </p>
-          <div className="flex items-center gap-6 text-sm">
-            <Link href="/privacy" className="font-medium text-[#10B981]">Privacy Policy</Link>
-            <Link href="/terms" className="text-[#64748B] hover:text-[#0F172A] transition-colors">Terms of Service</Link>
-            <Link href="/overview" className="text-[#64748B] hover:text-[#0F172A] transition-colors">Back to Dashboard</Link>
+          <div className="flex flex-wrap items-center justify-center gap-x-6 gap-y-2 text-sm [&>a]:whitespace-nowrap">
+            <Link href="/privacy" className="font-medium text-brand-600">Privacy Policy</Link>
+            <Link href="/terms" className="text-muted hover:text-ink transition-colors">Terms of Service</Link>
+            <Link href="/overview" className="text-muted hover:text-ink transition-colors">Back to Dashboard</Link>
           </div>
         </div>
       </footer>

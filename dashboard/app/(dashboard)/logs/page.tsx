@@ -1,5 +1,6 @@
 "use client";
 
+import { Tag, tagColorFor } from "@/components/ui/Tag";
 import { useEffect, useMemo, useState } from "react";
 import { MetadataBlock } from "@/components/logs/MetadataBlock";
 import { Avatar } from "@/components/ui/Avatar";
@@ -108,7 +109,7 @@ export default function LogsPage() {
       <PageHeader title="Logs" description="Filter automation events and inspect metadata from the existing activity log stream." />
       <Panel className="sticky top-4 z-20 bg-white/95 backdrop-blur">
         <div className="mb-4">
-          <h2 className="text-lg font-bold text-ink">Log filters</h2>
+          <h2 className="font-display text-base font-semibold text-ink">Log filters</h2>
           <p className="mt-1 text-sm text-muted">Narrow events by level, campaign, event type, or result limit.</p>
         </div>
         <div className="grid gap-4 md:grid-cols-4">
@@ -139,12 +140,12 @@ export default function LogsPage() {
       </Panel>
       <Panel>
         <div className="mb-4">
-          <h2 className="text-lg font-bold text-ink">Event stream</h2>
+          <h2 className="font-display text-base font-semibold text-ink">Event stream</h2>
           <p className="mt-1 text-sm text-muted">Most recent logs matching the selected filters.</p>
         </div>
         <DataState loading={loading} error={error} />
         {loading ? <FeedSkeleton rows={5} /> : null}
-        <div className="relative grid gap-4 before:absolute before:left-[21px] before:top-2 before:h-[calc(100%-1rem)] before:w-px before:bg-slate-200">
+        <div className="grid gap-3">
           {!loading && !error && logs.length === 0 ? <EmptyState title="No logs found" message="Try adjusting filters or wait for campaign activity." /> : null}
           {groupLogFlow(logs).map((group) => {
             const log = group.logs[0];
@@ -154,21 +155,21 @@ export default function LogsPage() {
             const expanded = openGroups[group.id];
             const displayTitle = group.kind === "group" ? "Message flow" : eventLabel(log.event_type);
             return (
-            <div key={group.id} className={`relative grid gap-4 rounded-xl border border-l-4 border-line bg-white p-4 text-sm shadow-sm shadow-slate-200/60 transition duration-150 hover:border-slate-300 ${styles.border}`}>
-              <div className="grid gap-3 md:grid-cols-[44px_1fr_auto]">
-                <span className={`z-10 flex h-11 w-11 items-center justify-center rounded-xl border ${styles.iconWrap}`}>
-                  <EventIcon eventType={log.event_type} className={`h-5 w-5 ${styles.icon}`} />
+            <div key={group.id} className="grid gap-3 rounded-xl border border-line bg-white p-4 text-sm transition-colors duration-100 hover:border-line-strong">
+              <div className="grid gap-3 md:grid-cols-[36px_1fr_auto]">
+                <span className="flex h-9 w-9 items-center justify-center rounded-full border border-line bg-white">
+                  <EventIcon eventType={log.event_type} className={`h-4 w-4 ${styles.icon}`} />
                 </span>
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-2">
-                    <Avatar label={log.campaign || category} size="sm" />
-                    <h3 className="font-semibold text-ink"><Highlight text={displayTitle} term={filters.event_type} /></h3>
-                    {group.logs.length > 1 ? <span className="rounded-full border border-slate-200 bg-slate-50 px-2 py-0.5 text-xs font-semibold text-slate-600">{group.logs.length} events</span> : null}
-                    <span className="rounded-full border border-slate-200 bg-slate-50 px-2 py-0.5 text-xs font-semibold text-slate-500">{category}</span>
-                    <span className={`rounded-full border px-2 py-0.5 text-xs font-semibold ${styles.badge}`}>{severity}</span>
+                    <h3 className="font-medium text-ink"><Highlight text={displayTitle} term={filters.event_type} /></h3>
+                    {group.logs.length > 1 ? <span className="rounded-md bg-surface-3 px-1.5 py-0.5 text-[11px] font-medium text-muted">{group.logs.length} events</span> : null}
+                    <Tag color={tagColorFor.eventCategory(category)}>{category}</Tag>
+                    <span className={`rounded-md px-1.5 py-0.5 text-[11px] font-medium capitalize ${styles.badge.replace(/border-\S+/g, "")}`}>{severity}</span>
                   </div>
                   <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted">
-                    <code className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-slate-600"><Highlight text={log.event_type} term={filters.event_type} /></code>
+                    <Avatar label={log.campaign || category} size="sm" />
+                    <code className="rounded bg-surface-3 px-1.5 py-0.5 text-body"><Highlight text={log.event_type} term={filters.event_type} /></code>
                     {log.actor_email ? <span>{log.actor_email}</span> : null}
                     <span>{log.entity_name || log.campaign || "No campaign"}</span>
                     <span>{formatRelativeTime(log.created_at)}</span>
@@ -177,7 +178,7 @@ export default function LogsPage() {
                 </div>
                 <span className="text-left text-xs font-medium text-muted md:text-right">{group.kind === "group" ? group.id.slice(0, 24) : log.id}</span>
               </div>
-              <p className="rounded-lg border border-slate-200 bg-slate-50/70 px-3 py-2 text-slate-700">{log.message}</p>
+              <p className="text-[13.5px] leading-6 text-body md:pl-12">{log.message}</p>
               {group.logs.length > 1 ? (
                 <button type="button" className="w-fit text-xs font-semibold text-slate-500 hover:text-ink" onClick={() => setOpenGroups({ ...openGroups, [group.id]: !expanded })}>
                   {expanded ? "Collapse grouped events" : "Expand grouped events"}
@@ -198,7 +199,9 @@ export default function LogsPage() {
                   ))}
                 </div>
               ) : null}
-              <MetadataBlock metadata={log.metadata} />
+              <div className="md:pl-12">
+                <MetadataBlock metadata={log.metadata} />
+              </div>
             </div>
             );
           })}

@@ -124,7 +124,7 @@ export default function NewCampaignPage() {
         {labels.map((label, i) => (
           <div
             key={label}
-            className={`rounded-lg border p-2 text-center text-xs font-bold ${step === i + 1 ? "border-emerald-300 bg-emerald-50 text-emerald-800" : "border-line bg-white text-muted"}`}
+            className={`rounded-lg border p-2 text-center text-xs font-bold ${step === i + 1 ? "border-brand-300 bg-brand-50 text-brand-700" : "border-line bg-white text-muted"}`}
           >
             {i + 1}. {label}
           </div>
@@ -134,7 +134,7 @@ export default function NewCampaignPage() {
       <Panel>
         {step === 1 ? (
           <div className="grid gap-4">
-            <h2 className="text-lg font-bold">Choose an approved template</h2>
+            <h2 className="font-display text-base font-semibold">Choose an approved template</h2>
             {templates.length === 0 ? (
               <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900">
                 No approved marketing or utility template is available. Submit
@@ -144,7 +144,7 @@ export default function NewCampaignPage() {
             <label className="grid gap-1 text-sm font-semibold">
               Template
               <select
-                className="h-10 rounded-lg border border-line px-3 font-normal"
+                className="h-9 rounded-md border border-line-strong bg-white px-3 text-[13.5px] outline-none focus:border-brand-600 focus:ring-[3px] focus:ring-brand-600/15 font-normal"
                 value={templateId}
                 onChange={(e) => setTemplateId(e.target.value)}
               >
@@ -158,7 +158,7 @@ export default function NewCampaignPage() {
             <label className="grid gap-1 text-sm font-semibold">
               Campaign name
               <input
-                className="h-10 rounded-lg border border-line px-3 font-normal"
+                className="h-9 rounded-md border border-line-strong bg-white px-3 text-[13.5px] outline-none focus:border-brand-600 focus:ring-[3px] focus:ring-brand-600/15 font-normal"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
               />
@@ -173,7 +173,7 @@ export default function NewCampaignPage() {
         ) : null}
         {step === 2 ? (
           <div className="grid gap-4">
-            <h2 className="text-lg font-bold">Audience</h2>
+            <h2 className="font-display text-base font-semibold">Audience</h2>
             <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-5">
               <p className="font-bold">
                 All eligible contacts for this WhatsApp number
@@ -200,7 +200,7 @@ export default function NewCampaignPage() {
         ) : null}
         {step === 3 ? (
           <div className="grid gap-4">
-            <h2 className="text-lg font-bold">Map template variables</h2>
+            <h2 className="font-display text-base font-semibold">Map template variables</h2>
             {vars.length === 0 ? (
               <p className="text-sm text-muted">
                 This template has no variables.
@@ -215,7 +215,7 @@ export default function NewCampaignPage() {
                 >
                   <strong>{`{{${i}}}`}</strong>
                   <select
-                    className="h-10 rounded-lg border border-line px-3"
+                    className="h-9 rounded-md border border-line-strong bg-white px-3 text-[13.5px] outline-none focus:border-brand-600 focus:ring-[3px] focus:ring-brand-600/15"
                     value={spec.source}
                     onChange={(e) =>
                       setMapping((m) => ({
@@ -228,7 +228,7 @@ export default function NewCampaignPage() {
                     <option value="contact.display_name">Contact name</option>
                   </select>
                   <input
-                    className="h-10 rounded-lg border border-line px-3"
+                    className="h-9 rounded-md border border-line-strong bg-white px-3 text-[13.5px] outline-none focus:border-brand-600 focus:ring-[3px] focus:ring-brand-600/15"
                     placeholder={
                       spec.source === "literal"
                         ? "Value"
@@ -278,21 +278,21 @@ export default function NewCampaignPage() {
         ) : null}
         {step === 4 && dry ? (
           <div className="grid gap-5">
-            <h2 className="text-lg font-bold">Dry-run summary</h2>
+            <h2 className="font-display text-base font-semibold">Dry-run summary</h2>
             <div className="grid gap-3 sm:grid-cols-3">
               <div className="rounded-lg border border-emerald-200 bg-emerald-50 p-4">
                 <p className="text-sm font-semibold">Eligible now</p>
-                <p className="mt-2 text-3xl font-bold">{dry.eligible}</p>
+                <p className="mt-2 tabular font-display text-3xl font-semibold">{dry.eligible}</p>
               </div>
               <div className="rounded-lg border border-red-200 bg-red-50 p-4">
                 <p className="text-sm font-semibold">Permanently skipped</p>
-                <p className="mt-2 text-3xl font-bold">
+                <p className="mt-2 tabular font-display text-3xl font-semibold">
                   {dry.terminal_skips.count}
                 </p>
               </div>
               <div className="rounded-lg border border-amber-200 bg-amber-50 p-4">
                 <p className="text-sm font-semibold">Blocked for now</p>
-                <p className="mt-2 text-3xl font-bold">
+                <p className="mt-2 tabular font-display text-3xl font-semibold">
                   {dry.deferrable_blocks.count}
                 </p>
               </div>
@@ -322,7 +322,7 @@ export default function NewCampaignPage() {
         ) : null}
         {step === 5 && dry ? (
           <div className="grid gap-4">
-            <h2 className="text-lg font-bold">Confirm and start</h2>
+            <h2 className="font-display text-base font-semibold">Confirm and start</h2>
             <p className="text-sm">
               You are about to start <strong dir="auto">{name}</strong> with
               template <strong dir="auto">{template?.name}</strong>. Up to{" "}

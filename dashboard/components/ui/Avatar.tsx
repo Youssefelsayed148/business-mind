@@ -7,11 +7,11 @@ function initialsFor(value?: string | null) {
 }
 
 const tones = [
-  "from-emerald-100 to-teal-50 text-emerald-800 border-emerald-200",
-  "from-blue-100 to-sky-50 text-blue-800 border-blue-200",
-  "from-violet-100 to-fuchsia-50 text-violet-800 border-violet-200",
-  "from-amber-100 to-orange-50 text-amber-800 border-amber-200",
-  "from-slate-100 to-slate-50 text-slate-700 border-slate-200",
+  "bg-brand-50 text-brand-700",
+  "bg-sky-50 text-sky-700",
+  "bg-violet-50 text-violet-700",
+  "bg-amber-50 text-amber-800",
+  "bg-surface-3 text-body",
 ];
 
 function toneFor(value?: string | null) {
@@ -27,7 +27,7 @@ export function Avatar({ label, size = "md" }: { label?: string | null; size?: "
     lg: "h-10 w-10 text-sm",
   };
   return (
-    <span className={`inline-flex shrink-0 items-center justify-center rounded-full border bg-gradient-to-br font-bold shadow-sm ${sizes[size]} ${toneFor(label)}`}>
+    <span className={`inline-flex shrink-0 items-center justify-center rounded-full font-mono font-medium ${sizes[size]} ${toneFor(label)}`}>
       {initialsFor(label)}
     </span>
   );

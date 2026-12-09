@@ -241,7 +241,7 @@ export function CampaignForm({ campaign }: { campaign?: Campaign }) {
         </Panel>
       ) : null}
       <Panel>
-        <h2 className="mb-4 text-lg font-bold text-ink">Step 1: Campaign basics</h2>
+        <h2 className="mb-4 font-display text-base font-semibold text-ink">Step 1: Campaign basics</h2>
         <div className="grid gap-4 md:grid-cols-2">
           <Field label="Name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} required />
           <Select label="Instagram account" value={form.instagram_account_id} onChange={(e) => setForm({ ...form, instagram_account_id: e.target.value })} required>
@@ -255,7 +255,7 @@ export function CampaignForm({ campaign }: { campaign?: Campaign }) {
       </Panel>
 
       <Panel>
-        <h2 className="mb-4 text-lg font-bold text-ink">Step 2: Target post/reel</h2>
+        <h2 className="mb-4 font-display text-base font-semibold text-ink">Step 2: Target post/reel</h2>
         <div className="grid gap-3">
           <label className="flex gap-3 rounded-lg border border-line bg-white p-3">
             <input
@@ -346,7 +346,7 @@ export function CampaignForm({ campaign }: { campaign?: Campaign }) {
       </Panel>
 
       <Panel>
-        <h2 className="mb-4 text-lg font-bold text-ink">Step 3: Keywords</h2>
+        <h2 className="mb-4 font-display text-base font-semibold text-ink">Step 3: Keywords</h2>
         <div className="grid gap-4 md:grid-cols-[1fr_auto]">
           <Field label="Keyword" value={form.keywordInput} onChange={(e) => setForm({ ...form, keywordInput: e.target.value })} onKeyDown={(e) => {
             if (e.key === "Enter") {
@@ -358,7 +358,7 @@ export function CampaignForm({ campaign }: { campaign?: Campaign }) {
         </div>
         <div className="mt-3 flex flex-wrap gap-2">
           {form.keywords.map((keyword) => (
-            <button key={keyword} type="button" className="rounded-full border border-emerald-200 bg-mint px-3 py-1 text-sm font-semibold text-emerald-700 transition hover:border-emerald-300 hover:bg-emerald-100" onClick={() => setForm({ ...form, keywords: form.keywords.filter((item) => item !== keyword) })}>
+            <button key={keyword} type="button" className="rounded-full border border-brand-200 bg-brand-50 px-3 py-1 text-sm font-medium text-brand-700 transition hover:border-brand-300 hover:bg-brand-100" onClick={() => setForm({ ...form, keywords: form.keywords.filter((item) => item !== keyword) })}>
               {keyword} x
             </button>
           ))}
@@ -373,7 +373,7 @@ export function CampaignForm({ campaign }: { campaign?: Campaign }) {
       </Panel>
 
       <Panel>
-        <h2 className="mb-4 text-lg font-bold text-ink">Step 4: Message</h2>
+        <h2 className="mb-4 font-display text-base font-semibold text-ink">Step 4: Message</h2>
         <TextArea label="Message template" value={form.message_template} onChange={(e) => setForm({ ...form, message_template: e.target.value })} required />
         <div className="mt-3 flex flex-wrap gap-2">
           {variables.map((item) => (
@@ -387,21 +387,21 @@ export function CampaignForm({ campaign }: { campaign?: Campaign }) {
       </Panel>
 
       <Panel>
-        <h2 className="mb-4 text-lg font-bold text-ink">Step 5: Delivery Flow</h2>
+        <h2 className="mb-4 font-display text-base font-semibold text-ink">Step 5: Delivery Flow</h2>
         <div className="grid gap-4">
           <Select label="Delivery mode" value={form.delivery_mode} onChange={(e) => setForm({ ...form, delivery_mode: e.target.value as FormState["delivery_mode"] })}>
             <option value="instant">Instant delivery</option>
             <option value="follow_prompt">Follow prompt then details</option>
           </Select>
           {form.delivery_mode === "follow_prompt" ? (
-            <div className="grid gap-4 rounded-xl border border-emerald-100 bg-mint/50 p-4 md:grid-cols-2">
+            <div className="grid gap-4 rounded-xl border border-brand-100 bg-brand-50/50 p-4 md:grid-cols-2">
               <Field label="Card Title" value={form.follow_prompt_title} onChange={(e) => setForm({ ...form, follow_prompt_title: e.target.value })} required />
               <Field label="Profile URL" type="url" value={form.follow_prompt_profile_url} onChange={(e) => setForm({ ...form, follow_prompt_profile_url: e.target.value })} required />
               <div className="md:col-span-2">
                 <TextArea label="Card Description" value={form.follow_prompt_description} onChange={(e) => setForm({ ...form, follow_prompt_description: e.target.value })} required />
               </div>
               <div className="flex flex-wrap items-center gap-3 md:col-span-2">
-                <span className="inline-flex h-10 items-center justify-center rounded-lg border border-emerald-200 bg-white px-4 text-sm font-semibold text-emerald-700">Follow</span>
+                <span className="inline-flex h-10 items-center justify-center rounded-lg border border-brand-200 bg-white px-4 text-sm font-semibold text-brand-700">Follow</span>
                 <span className="rounded-full border border-slate-200 bg-white px-3 py-1 text-xs font-semibold text-slate-700">10 seconds fixed</span>
               </div>
               <p className="text-sm font-medium text-muted md:col-span-2">
@@ -413,7 +413,7 @@ export function CampaignForm({ campaign }: { campaign?: Campaign }) {
       </Panel>
 
       <Panel>
-        <h2 className="mb-4 text-lg font-bold text-ink">Public comment reply</h2>
+        <h2 className="mb-4 font-display text-base font-semibold text-ink">Public comment reply</h2>
         <label className="flex gap-3 rounded-lg border border-line bg-white p-3">
           <input
             type="checkbox"
@@ -444,7 +444,7 @@ export function CampaignForm({ campaign }: { campaign?: Campaign }) {
       </Panel>
 
       <Panel>
-        <h2 className="mb-4 text-lg font-bold text-ink">AI conversation continuation</h2>
+        <h2 className="mb-4 font-display text-base font-semibold text-ink">AI conversation continuation</h2>
         <label className="flex gap-3 rounded-lg border border-line bg-white p-3">
           <input
             type="checkbox"
@@ -477,7 +477,7 @@ export function CampaignForm({ campaign }: { campaign?: Campaign }) {
       </Panel>
 
       <Panel>
-        <h2 className="mb-4 text-lg font-bold text-ink">Step 6: Publishing controls</h2>
+        <h2 className="mb-4 font-display text-base font-semibold text-ink">Step 6: Publishing controls</h2>
         <div className="grid gap-4 md:grid-cols-2">
           <Field
             label="Cooldown period"
@@ -500,7 +500,7 @@ export function CampaignForm({ campaign }: { campaign?: Campaign }) {
       {testOpen ? (
         <div className="fixed inset-0 z-10 flex items-center justify-center bg-black/30 p-4">
           <Panel className="w-full max-w-lg shadow-2xl">
-            <h2 className="mb-4 text-lg font-bold text-ink">Test Message</h2>
+            <h2 className="mb-4 font-display text-base font-semibold text-ink">Test Message</h2>
             <div className="grid gap-4">
               <Field label="Comment text" value={testInput.comment_text} onChange={(e) => setTestInput({ ...testInput, comment_text: e.target.value })} />
               <Field label="Username" value={testInput.username} onChange={(e) => setTestInput({ ...testInput, username: e.target.value })} />

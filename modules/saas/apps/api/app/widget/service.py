@@ -41,6 +41,7 @@ from app.db.models import (
     UsageEvent,
     VisitorSession,
 )
+from app.identity.email_verification import require_tenant_verified
 from app.quotas.rag import counts_toward_message_quota
 from app.quotas.service import lock_tenant, require_capacity
 
@@ -276,6 +277,7 @@ def create_visitor_session(
     ip: str,
 ) -> dict[str, Any]:
     require_available(bot, session_scope=False)
+    require_tenant_verified(db, settings, bot.tenant_id)
     if not origin_allowed(bot, page_origin):
         raise ApiError(
             403, "DOMAIN_NOT_ALLOWED", "This site is not allowed to embed the assistant."
@@ -349,6 +351,7 @@ def widget_message_turn(
     dashboard playground produces grounded answers with citations and
     needs_human routing (docs/09; docs/14 §6)."""
     require_available(bot, session_scope=False)  # paused mid-session → controlled 409
+    require_tenant_verified(db, settings, bot.tenant_id)
     # Fixed window per (IP, session); defaults per docs/14 §7: 20/min.
     count, _ = rate_limit(
         db,
