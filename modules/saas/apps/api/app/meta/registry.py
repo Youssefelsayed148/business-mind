@@ -10,6 +10,7 @@ _MODULES: tuple[str, ...] = (
     "app.meta.webhooks",
     "app.meta.whatsapp",
     "app.meta.compliance.service",
+    "app.meta.facebook",
 )
 
 _loaded = False

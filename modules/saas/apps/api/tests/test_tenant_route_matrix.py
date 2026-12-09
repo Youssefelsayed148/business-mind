@@ -88,6 +88,14 @@ FLAG_ON_ONLY_ROUTES = {
     ("DELETE", "/api/v1/tenants/{tenant_id}/meta/whatsapp/accounts/{account_id}"),
     ("DELETE", "/api/v1/tenants/{tenant_id}/meta/whatsapp/accounts/{account_id}/hard"),
     ("GET", "/api/v1/tenants/{tenant_id}/meta/accounts"),
+    # Phase D3a native Facebook Pages: 404 while META_NATIVE_ENABLED is off.
+    ("GET", "/api/v1/tenants/{tenant_id}/meta/facebook/connect/start"),
+    ("POST", "/api/v1/tenants/{tenant_id}/meta/facebook/connect/callback"),
+    ("GET", "/api/v1/tenants/{tenant_id}/meta/facebook/pages"),
+    ("GET", "/api/v1/tenants/{tenant_id}/meta/facebook/pages/{account_id}"),
+    ("PATCH", "/api/v1/tenants/{tenant_id}/meta/facebook/pages/{account_id}/ai-settings"),
+    ("DELETE", "/api/v1/tenants/{tenant_id}/meta/facebook/pages/{account_id}"),
+    ("DELETE", "/api/v1/tenants/{tenant_id}/meta/facebook/pages/{account_id}/hard"),
 }
 
 
@@ -460,7 +468,7 @@ def test_exact_route_contract_and_operator_knowledge(app: Any) -> None:
         for method, operation in methods.items()
         if method.upper() in {"GET", "POST", "PUT", "PATCH", "DELETE"}
     }
-    assert len(actual) == len(TENANT_ROUTE_ROLES) == 116
+    assert len(actual) == len(TENANT_ROUTE_ROLES) == 123
     assert actual == TENANT_ROUTE_ROLES
     base = "/api/v1/tenants/{tenant_id}/bots/{bot_id}"
     for suffix in (
