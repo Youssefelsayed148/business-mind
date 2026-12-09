@@ -157,3 +157,17 @@ at worst a different service's address, so the SaaS API host served the Many API
 `restart nginx` right after `up -d`. If you run `docker compose up -d` by hand, restart nginx too.
 Not done: making nginx re-resolve by itself (resolver plus variable upstreams). That rewrites every
 `proxy_pass` URI and cannot be tested without nginx; try it on staging if wanted.
+
+## Access log without tokens (F2)
+
+`nginx/unified.conf` logs `$remote_addr [time] "METHOD path" status bytes host rt` only: no query string,
+no Referer, no cookies, and the opt-in token segment is replaced by `[token]`. Invitation links
+(`/accept-invite?token=...`) therefore no longer leave a token in the access log.
+Check after a start (the secret below is made up):
+```bash
+curl -s -o /dev/null "http://saas.localhost:8080/accept-invite?token=SECRETCHECK123"
+docker compose -f docker-compose.unified.yml --env-file .env.unified logs nginx | grep -c SECRETCHECK123
+```
+The count must be 0. Limits: nginx's error log still prints the request line of a failed upstream call (it
+appears only on errors), and on the shared VM the host's own Caddy writes its own access log, which this repo does not
+control. Ask the VM owner to drop query strings there too, or accept it in writing.
