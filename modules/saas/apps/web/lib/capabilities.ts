@@ -56,7 +56,9 @@ export function useCapabilities(tenantId: string | undefined): {
       loading: false,
     };
   }
-  if (!tenantId || !me) return { caps: NONE, loading: !!me };
+  // Outside a tenant (the /app organization list) there is nothing to load: not loading,
+  // or the layout would wait forever and render a blank page (A2 finding 1).
+  if (!tenantId || !me) return { caps: NONE, loading: false };
   if (!answer || answer.tenantId !== tenantId) {
     return { caps: NONE, loading: true };
   }

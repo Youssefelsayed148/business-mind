@@ -220,7 +220,9 @@ function ManyWhatsappShell({
   );
   const base = `/app/${tenantId}/whatsapp`;
   const channelsLink = (
-    <LinkButton href={`/app/${tenantId}/channels`}>Open channels</LinkButton>
+    <LinkButton href={`/app/${tenantId}/channels#whatsapp`}>
+      Open channels
+    </LinkButton>
   );
   const shown: PageStatus =
     status.kind === "empty" ? { ...status, action: channelsLink } : status;

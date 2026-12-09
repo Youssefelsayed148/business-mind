@@ -425,6 +425,35 @@ export const META_COPY = {
     cooldown: "In cooldown",
     skipped: "Skipped",
   } as Record<string, string>,
+  /** Native WhatsApp numbers on the Channels page (Phase C, A2 findings 2 and 3). */
+  whatsappNumbers: {
+    title: "WhatsApp numbers",
+    purpose:
+      "Inbound WhatsApp messages land in the inbox; the bot answers within Meta's 24-hour customer service window.",
+    health: (value: string) => `Number health: ${value}`,
+    healthLink: "Number health",
+    aiLabel: "Bot answers",
+    aiHint: "Off: messages still reach the inbox for your team.",
+    disconnect: "Disconnect",
+    disconnectTitle: (name: string) => `Disconnect ${name}?`,
+    disconnectBody:
+      "The number stops receiving and sending messages here. Connect it again with WhatsApp signup later.",
+    disconnected: "WhatsApp number disconnected.",
+    hardDelete: "Delete permanently",
+    hardDeleteTitle: (name: string) => `Delete ${name} permanently?`,
+    hardDeleteBody:
+      "This permanently deletes the number, its conversations, consent records and token. This cannot be undone.",
+    deleted: "WhatsApp number permanently deleted.",
+    actionFailed: "The number could not be changed. Try again.",
+    readOnly: "Read only",
+    connectHint:
+      "Connect opens Meta's WhatsApp signup in a popup: choose or create your WhatsApp Business account and verify the number there.",
+    connected: (name: string) => `${name} connected.`,
+    cancelled: "WhatsApp signup was closed before it finished. Nothing was connected.",
+    noDetails:
+      "WhatsApp signup did not send the number details. Nothing was connected. Try again.",
+    sdkFailed: "Could not open WhatsApp signup. Check your connection and try again.",
+  },
   shell: {
     title: "Channels (native)",
     description:
