@@ -292,6 +292,8 @@ export function authConfig(): Promise<{
   data_unification?: boolean;
   /** Present (true) only while client-owned bots are on (W2). */
   client_owned_bots?: boolean;
+  /** True while META_NATIVE_ENABLED is on (Phase D): Meta channels run in Business Mind. */
+  meta_native?: boolean;
 }> {
   return api<{
     self_serve_signup: boolean;
@@ -300,6 +302,7 @@ export function authConfig(): Promise<{
     identity_v2?: boolean;
     data_unification?: boolean;
     client_owned_bots?: boolean;
+    meta_native?: boolean;
   }>("auth/config");
 }
 
