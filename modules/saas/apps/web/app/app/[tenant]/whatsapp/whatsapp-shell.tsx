@@ -19,6 +19,7 @@ import {
 } from "react";
 
 import { manyRequest, ManyError } from "@/lib/many";
+import { useMetaNative } from "@/lib/meta";
 import { PageState, type PageStatus } from "@/lib/page-state";
 import { useManyData } from "@/lib/use-many";
 import {
@@ -82,7 +83,75 @@ export function accountLabel(account: WhatsappAccount): string {
   return account.display_phone_number || account.phone_number_id;
 }
 
+/**
+ * Sections served by Business Mind itself while `meta_native` is on (Phase D). They load
+ * their own data, so the frame makes no Many call for them; the other sections keep the
+ * Many-backed frame until their lane moves them.
+ */
+const NATIVE_SECTIONS: ReadonlySet<string> = new Set(["campaigns", "health"]);
+
+function WhatsappTabs({ base, pathname }: { base: string; pathname: string }) {
+  return (
+    <div className="channel-tabbar">
+      <ChannelBadge channel="whatsapp" name="WhatsApp" />
+      <nav
+        className="section-tabs"
+        aria-label="WhatsApp section"
+        data-testid="wa-tabs"
+      >
+        {SECTIONS.map((section) => {
+          const href = `${base}/${section.segment}`;
+          const active = pathname === href || pathname.startsWith(`${href}/`);
+          return (
+            <Link
+              key={section.segment}
+              href={href}
+              data-active={active ? "true" : "false"}
+              data-testid={`wa-tab-${section.segment}`}
+              aria-current={active ? "page" : undefined}
+            >
+              {section.label}
+            </Link>
+          );
+        })}
+      </nav>
+    </div>
+  );
+}
+
 export function WhatsappShell({
+  tenantId,
+  children,
+}: {
+  tenantId: string;
+  children: ReactNode;
+}) {
+  const pathname = usePathname() ?? "";
+  const flag = useMetaNative();
+  const base = `/app/${tenantId}/whatsapp`;
+  const segment = pathname.startsWith(`${base}/`)
+    ? pathname.slice(base.length + 1).split("/")[0]
+    : "";
+  if (!NATIVE_SECTIONS.has(segment))
+    return <ManyWhatsappShell tenantId={tenantId}>{children}</ManyWhatsappShell>;
+  if (flag.loading)
+    return (
+      <main className="wa-page" data-testid="whatsapp-shell">
+        <WhatsappTabs base={base} pathname={pathname} />
+        <Loading />
+      </main>
+    );
+  if (!flag.enabled)
+    return <ManyWhatsappShell tenantId={tenantId}>{children}</ManyWhatsappShell>;
+  return (
+    <main className="wa-page" data-testid="whatsapp-shell" data-native="true">
+      <WhatsappTabs base={base} pathname={pathname} />
+      {children}
+    </main>
+  );
+}
+
+function ManyWhatsappShell({
   tenantId,
   children,
 }: {
@@ -121,30 +190,7 @@ export function WhatsappShell({
     status.kind === "empty" ? { ...status, action: channelsLink } : status;
   return (
     <main className="wa-page" data-testid="whatsapp-shell">
-      <div className="channel-tabbar">
-        <ChannelBadge channel="whatsapp" name="WhatsApp" />
-        <nav
-          className="section-tabs"
-          aria-label="WhatsApp section"
-          data-testid="wa-tabs"
-        >
-          {SECTIONS.map((section) => {
-            const href = `${base}/${section.segment}`;
-            const active = pathname === href || pathname.startsWith(`${href}/`);
-            return (
-              <Link
-                key={section.segment}
-                href={href}
-                data-active={active ? "true" : "false"}
-                data-testid={`wa-tab-${section.segment}`}
-                aria-current={active ? "page" : undefined}
-              >
-                {section.label}
-              </Link>
-            );
-          })}
-        </nav>
-      </div>
+      <WhatsappTabs base={base} pathname={pathname} />
       {(shown.kind === "empty" || shown.kind === "failed") && (
         <PageHeader
           title="WhatsApp"
