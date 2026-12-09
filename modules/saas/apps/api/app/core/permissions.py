@@ -1,5 +1,31 @@
 """Reviewed authorization declarations. The tenant dependency enforces this metadata."""
 
+# Phase D2b native WhatsApp outreach: (method, path under .../meta/whatsapp, permission).
+# Like Many (and the Many proxy in app/identity/many_routes.py), reads need Admin too:
+# contact lists carry phone numbers. Legacy minimum role is "admin" for every entry.
+_WA_OUTREACH = "/api/v1/tenants/{tenant_id}/meta/whatsapp"
+_WA_OUTREACH_ROUTES: tuple[tuple[str, str, str], ...] = (
+    ("GET", "/contacts", "campaigns.run"),
+    ("GET", "/contacts/{contact_id}", "campaigns.run"),
+    ("POST", "/contacts/import", "campaigns.run"),
+    ("POST", "/contacts/{contact_id}/grant", "campaigns.run"),
+    ("POST", "/contacts/{contact_id}/revoke", "campaigns.run"),
+    ("GET", "/templates", "templates.manage"),
+    ("POST", "/templates", "templates.manage"),
+    ("GET", "/templates/{template_id}", "templates.manage"),
+    ("PATCH", "/templates/{template_id}", "templates.manage"),
+    ("DELETE", "/templates/{template_id}", "templates.manage"),
+    ("POST", "/templates/{template_id}/submit", "templates.manage"),
+    ("POST", "/templates/{template_id}/preview", "templates.manage"),
+    ("POST", "/templates/{template_id}/test-send", "templates.manage"),
+    ("POST", "/accounts/{account_id}/templates/sync", "templates.manage"),
+    ("POST", "/accounts/{account_id}/opt-in-link", "campaigns.run"),
+    ("GET", "/accounts/{account_id}/qr-codes", "campaigns.run"),
+    ("POST", "/accounts/{account_id}/qr-codes", "campaigns.run"),
+    ("GET", "/accounts/{account_id}/qr-codes/{qr_id}/image", "campaigns.run"),
+    ("DELETE", "/accounts/{account_id}/qr-codes/{qr_id}", "campaigns.run"),
+)
+
 TENANT_ROUTE_ROLES: dict[tuple[str, str], str] = {
     ("GET", "/api/v1/tenants/{tenant_id}/customer-overview"): "admin",
     ("POST", "/api/v1/tenants/{tenant_id}/customer-links/{link_id}/erase"): "admin",
@@ -174,6 +200,8 @@ TENANT_ROUTE_ROLES: dict[tuple[str, str], str] = {
         "DELETE",
         "/api/v1/tenants/{tenant_id}/meta/whatsapp/accounts/{account_id}/hard",
     ): "platform_staff_only",
+    # Phase D2b native WhatsApp outreach (404 while META_NATIVE_ENABLED is off).
+    **{(method, _WA_OUTREACH + suffix): "admin" for method, suffix, _ in _WA_OUTREACH_ROUTES},
     # Phase D3a native Facebook Pages (404 while META_NATIVE_ENABLED is off).
     ("GET", "/api/v1/tenants/{tenant_id}/meta/facebook/connect/start"): "admin",
     ("POST", "/api/v1/tenants/{tenant_id}/meta/facebook/connect/callback"): "admin",
@@ -317,6 +345,7 @@ TENANT_ROUTE_PERMISSIONS: dict[tuple[str, str], str] = {
     ("PATCH", _T + "/meta/whatsapp/accounts/{account_id}/ai-settings"): "channels.connect",
     ("DELETE", _T + "/meta/whatsapp/accounts/{account_id}"): "channels.disconnect",
     ("DELETE", _T + "/meta/whatsapp/accounts/{account_id}/hard"): "channels.hard_delete",
+    **{(method, _WA_OUTREACH + suffix): perm for method, suffix, perm in _WA_OUTREACH_ROUTES},
     ("GET", _T + "/meta/facebook/connect/start"): "channels.connect",
     ("POST", _T + "/meta/facebook/connect/callback"): "channels.connect",
     ("GET", _T + "/meta/facebook/pages"): "channels.read",

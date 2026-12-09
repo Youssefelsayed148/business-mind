@@ -78,8 +78,15 @@ def create_app() -> FastAPI:
     )
     # Phase D: every native Meta router with tenant routes (roles in TENANT_ROUTE_ROLES).
     from app.meta.accounts import router as meta_accounts_router
+    from app.meta.whatsapp_outreach.public import router as meta_wa_opt_in_router
+    from app.meta.whatsapp_outreach.router import router as meta_wa_outreach_router
 
-    meta_tenant_routers = (meta_accounts_router, meta_whatsapp_router, meta_facebook_router)
+    meta_tenant_routers = (
+        meta_accounts_router,
+        meta_whatsapp_router,
+        meta_wa_outreach_router,
+        meta_facebook_router,
+    )
     tenant_routers = (
         changes_router,
         linking_client_router,
@@ -164,6 +171,7 @@ def create_app() -> FastAPI:
     application.include_router(capabilities_router)
     for meta_router in meta_tenant_routers:
         application.include_router(meta_router)
+    application.include_router(meta_wa_opt_in_router)
     application.include_router(meta_compliance_router)
     install_error_handlers(application)
     return application

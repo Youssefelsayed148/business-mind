@@ -154,6 +154,7 @@ def process_message(
         text=message.keyword_text,
         account_settings=dict(account.settings or {}),
         event_time=when,
+        message_id=message.message_id,
     )
     if action in {"opt_in", "opt_out"}:
         # Consent commands are control messages, never bot prompts (Many contract A5).
