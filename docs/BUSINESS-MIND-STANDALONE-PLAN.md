@@ -26,7 +26,7 @@ Business Mind is the only product. A person signs up, gets their own organizatio
 ## 3. Facts today
 | Area | Today | Evidence |
 |---|---|---|
-| Self sign-up | Works behind `SELF_SERVE_SIGNUP` (ON at staging since 2026-12-09). Creates user, organization (plan `free`), one bot "Assistant", admin membership. Creator is Admin, not Owner. | `docs/W1-ONBOARDING-DESIGN.md` rows 30-34 |
+| Self sign-up | Works behind `SELF_SERVE_SIGNUP` (ON at staging since 2026-12-09). Creates user, organization (plan `free`), one bot "Assistant", admin membership. Creator is Admin, not Owner (A4 on branch `claude/a4-owner-signup-2026-12-09` makes the creator Owner by default). | `docs/W1-ONBOARDING-DESIGN.md` rows 30-34 |
 | Many link | `tenants.many_workspace_id` is never set by sign-up; set by hand with `scripts/identity_migrate.py map-apply`. Without it the checklist locks "channels" as `workspace_pending` and connect returns 409 `TENANT_NOT_MAPPED`. | `onboarding/service.py:83`, `channels/router.py:636` |
 | Many cannot create workspaces | Many has no API to create a workspace; only the admin script creates the default one. Many trusts a SaaS-signed Ed25519 token (`/auth/sso/exchange`) that opens a session in an existing workspace only. | `backend/app/scripts/create_admin.py`, `backend/app/api/routes_sso.py`, `backend/app/services/sso_assertion.py`, `modules/saas/apps/api/app/identity/sso.py` |
 | Client channel screens | Pages exist under `/app/[tenant]` (channels, whatsapp, facebook, automations, contacts, inbox, settings). Checklist flags `CLIENT_CHANNELS_AVAILABLE` and `CLIENT_KNOWLEDGE_AVAILABLE` are `False` (UNVERIFIED whether the screens work). | `onboarding/service.py:30-31` |
