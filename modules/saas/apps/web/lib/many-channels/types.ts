@@ -103,6 +103,15 @@ export interface OrgAutomation {
   updated_at: string | null;
 }
 
+/** Two comment-to-DM automations whose keywords and target post overlap (`.../conflicts`). */
+export interface AutomationConflict {
+  platform: "instagram" | "facebook";
+  account_id: string;
+  keywords: string[];
+  live: boolean;
+  automations: { id: string; name: string; status: string }[];
+}
+
 export interface AutomationLogEntry {
   id: string;
   action: string;

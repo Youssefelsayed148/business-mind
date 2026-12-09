@@ -132,7 +132,9 @@ ROUTES: Final[tuple[ManyRoute, ...]] = (
     _r("PATCH", "/org-channels/automations/instagram/{campaign_id}", "campaigns.manage"),
     _r("POST", "/org-channels/automations/instagram/{campaign_id}/activate", "campaigns.manage"),
     _r("POST", "/org-channels/automations/instagram/{campaign_id}/pause", "campaigns.manage"),
+    _r("GET", "/org-channels/automations/conflicts", "campaigns.read"),
     _r("GET", "/org-channels/automations/{platform}/{automation_id}/log", "campaigns.read"),
+    _r("POST", "/org-channels/automations/{platform}/{automation_id}/clone", "campaigns.manage"),
     # --- Instagram routes that are workspace-scoped in Many: staff only ---------------------
     _r("GET", "/meta/connect/start", "channels.connect", staff=True),
     _r("POST", "/instagram/accounts/{account_id}/reconnect", "channels.connect", staff=True),

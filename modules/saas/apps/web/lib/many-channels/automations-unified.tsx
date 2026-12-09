@@ -11,6 +11,7 @@ import { useManyData } from "@/lib/use-many";
 
 import {
   formatWhen,
+  type AutomationConflict,
   type AutomationLogEntry,
   type OrgAutomation,
   type OrgChannelAccount,
@@ -59,15 +60,20 @@ export function AutomationsUnified({
   const { data, status, reload } = useManyData<{
     rows: OrgAutomation[] | null;
     accounts: OrgChannelAccount[];
+    conflicts: AutomationConflict[];
   }>(async () => {
     try {
       const [rows, accounts] = await Promise.all([
         manyRequest<OrgAutomation[]>(scope, "GET", AUTO),
         manyRequest<OrgChannelAccount[]>(scope, "GET", "org-channels/accounts"),
       ]);
-      return { rows, accounts: accounts.filter((a) => a.platform === "instagram") };
+      // Overlap warnings are advisory: a failure here never hides the list.
+      const conflicts = await manyRequest<AutomationConflict[]>(scope, "GET", `${AUTO}/conflicts`).catch(
+        () => [] as AutomationConflict[],
+      );
+      return { rows, accounts: accounts.filter((a) => a.platform === "instagram"), conflicts };
     } catch (caught) {
-      if (manyFailureKind(caught) === "not_available") return { rows: null, accounts: [] };
+      if (manyFailureKind(caught) === "not_available") return { rows: null, accounts: [], conflicts: [] };
       throw caught;
     }
   }, tenantId);
@@ -127,6 +133,26 @@ export function AutomationsUnified({
       {data && (
         <div data-testid="automations-page">
           {note && <Notice message={note.text} tone={note.tone} scope="item" />}
+          {data.conflicts.length > 0 && (
+            <section data-testid="automation-conflicts" aria-label="Overlapping automations">
+              <h2>Overlapping automations</h2>
+              <ul className="mc-list">
+                {data.conflicts.map((c) => (
+                  <li key={c.automations.map((a) => a.id).join("-")}>
+                    <span dir="auto">
+                      {c.automations.map((a) => a.name).join(" and ")}
+                    </span>{" "}
+                    react to the same comments (<span dir="auto">{c.keywords.join(", ")}</span>).{" "}
+                    <span className="muted">
+                      {c.live
+                        ? "Both are on, so one comment can send two messages."
+                        : "One is a draft: turning it on would overlap."}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
           <div className="action-row">
             <p className="channel-filter" role="group" aria-label="Channel filter">
               {options.map((o) => (
@@ -214,6 +240,22 @@ export function AutomationsUnified({
                             }
                           >
                             {r.enabled ? "Turn off" : "Turn on"}
+                          </Button>
+                        )}
+                        {canManage && r.platform !== "whatsapp" && (
+                          <Button
+                            variant="quiet"
+                            data-testid={`clone-${key}`}
+                            disabled={busy === key}
+                            onClick={() =>
+                              void act(
+                                key,
+                                () => manyRequest(scope, "POST", `${AUTO}/${r.platform}/${r.id}/clone`),
+                                "Copied as a draft. Edit it, then turn it on.",
+                              )
+                            }
+                          >
+                            Duplicate
                           </Button>
                         )}
                         <Button variant="quiet" data-testid={`log-${key}`} onClick={() => void openLog(r)}>
