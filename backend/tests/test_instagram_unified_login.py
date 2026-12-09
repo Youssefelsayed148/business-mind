@@ -134,3 +134,89 @@ def test_unified_grant_identity(monkeypatch):
     ident = _unified_instagram_identity("9000009", "17841")
     assert ident.platform == "instagram" and ident.subject_namespace == "business_system_user"
     assert ident.grant_ids == ("17841",)
+
+
+# ---- callback database path (needs the throwaway test database) ----------
+import json
+from types import SimpleNamespace
+from unittest.mock import AsyncMock
+
+from starlette.requests import Request
+
+from app.api import routes_meta as ig
+from app.models.instagram_account import InstagramAccount
+from app.models.meta_authorization import MetaAuthorization
+from app.models.meta_token import MetaToken
+from app.utils.crypto import decrypt_text
+from tests.test_contact_erasure import world  # noqa: F401  (fixture)
+
+
+def _callback(db_session, monkeypatch, world, shared, *, state_extra=None, subscribe=None):
+    monkeypatch.setattr(settings, "INSTAGRAM_UNIFIED_LOGIN", True)
+    monkeypatch.setattr(settings, "META_APP_ID", "111")
+    state = json.dumps({"workspace_id": str(world.workspace.id), **(state_extra or {})})
+    monkeypatch.setattr(ig, "_redis", lambda: SimpleNamespace(get=lambda _: state, delete=lambda _: None))
+    monkeypatch.setattr(oauth_unified, "exchange_unified_code", AsyncMock(return_value={"access_token": "bisu-token"}))
+    monkeypatch.setattr(oauth_unified, "fetch_client_business_id", AsyncMock(return_value="9000009"))
+    monkeypatch.setattr(oauth_unified, "fetch_assigned_accounts", AsyncMock(return_value=shared))
+    sub = subscribe or AsyncMock()
+    monkeypatch.setattr(oauth_unified, "subscribe_account", sub)
+    request = Request({"type": "http", "query_string": b"code=code&state=state", "headers": []})
+    return asyncio.run(ig.meta_connect_callback(request, db_session)), sub
+
+
+def test_callback_connects_all_shared_accounts(db_session, monkeypatch, world):  # noqa: F811
+    shared = [{"ig_user_id": "17841001", "username": "one"}, {"ig_user_id": "17841002", "username": "two"}]
+    response, sub = _callback(db_session, monkeypatch, world, shared)
+    assert response.headers["location"].endswith("/accounts?connected=true")
+    assert sub.await_count == 2
+    for item in shared:
+        acct = db_session.query(InstagramAccount).filter_by(ig_user_id=item["ig_user_id"]).one()
+        assert acct.workspace_id == world.workspace.id and acct.status == "connected"
+        tok = db_session.query(MetaToken).filter_by(instagram_account_id=acct.id).one()
+        assert decrypt_text(tok.access_token) == "bisu-token" and tok.expires_at is None
+        mapping = db_session.query(MetaAuthorization).filter_by(channel_id=acct.id).one()
+        assert mapping.subject_namespace == "business_system_user"
+        assert decrypt_text(mapping.subject_encrypted) == "9000009"
+
+
+def test_callback_subscribe_failure_still_connects(db_session, monkeypatch, world):  # noqa: F811
+    boom = AsyncMock(side_effect=MetaAPIError("nope"))
+    response, _ = _callback(db_session, monkeypatch, world,
+                            [{"ig_user_id": "17841003", "username": "x"}], subscribe=boom)
+    assert response.headers["location"].endswith("connected=true")
+    assert db_session.query(InstagramAccount).filter_by(ig_user_id="17841003").count() == 1
+
+
+def test_callback_account_in_other_workspace_is_409(db_session, monkeypatch, world):  # noqa: F811
+    from fastapi import HTTPException
+    other = world.channels[("b", "instagram")]
+    with pytest.raises(HTTPException) as err:
+        _callback(db_session, monkeypatch, world, [{"ig_user_id": other.ig_user_id, "username": "x"}])
+    assert err.value.status_code == 409
+    db_session.rollback()
+
+
+def test_callback_reconnect_only_touches_requested_account(db_session, monkeypatch, world):  # noqa: F811
+    mine = world.channels[("a", "instagram")]
+    mine.ig_user_id = "17841500"  # provider IDs are numeric; fixture default is not
+    db_session.commit()
+    mine_id = mine.id
+    mine_ig = mine.ig_user_id
+    shared = [{"ig_user_id": mine_ig, "username": "mine"}, {"ig_user_id": "17841009", "username": "new"}]
+    response, sub = _callback(db_session, monkeypatch, world, shared,
+                              state_extra={"account_id": str(mine_id)})
+    assert response.headers["location"].endswith("reconnected=true")
+    assert db_session.query(InstagramAccount).filter_by(ig_user_id="17841009").count() == 0
+    assert db_session.query(MetaToken).filter_by(instagram_account_id=mine_id).count() == 1
+
+
+def test_callback_erasure_pending_is_409(db_session, monkeypatch, world):  # noqa: F811
+    from fastapi import HTTPException
+    mine = world.channels[("a", "instagram")]
+    mine.status = "erasure_pending"
+    db_session.commit()
+    with pytest.raises(HTTPException) as err:
+        _callback(db_session, monkeypatch, world, [{"ig_user_id": mine.ig_user_id, "username": "m"}])
+    assert err.value.status_code == 409
+    db_session.rollback()
