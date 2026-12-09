@@ -29,8 +29,8 @@ _OLD_JOB_TYPES = (
 )
 
 
-def _uuid(name: str, **kw: object) -> sa.Column:  # type: ignore[type-arg]
-    return sa.Column(name, postgresql.UUID(as_uuid=True), **kw)  # type: ignore[arg-type]
+def _uuid(name: str, *args: object, **kw: object) -> sa.Column:  # type: ignore[type-arg]
+    return sa.Column(name, postgresql.UUID(as_uuid=True), *args, **kw)  # type: ignore[arg-type]
 
 
 def _ts(name: str, nullable: bool = True) -> sa.Column:  # type: ignore[type-arg]
