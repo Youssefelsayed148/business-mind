@@ -28,6 +28,7 @@ import {
   LinkButton,
   Loading,
   Notice,
+  PageHeader,
   Toast,
 } from "@/lib/ui";
 import type {
@@ -144,6 +145,12 @@ export function WhatsappShell({
           })}
         </nav>
       </div>
+      {(shown.kind === "empty" || shown.kind === "failed") && (
+        <PageHeader
+          title="WhatsApp"
+          purpose="Contacts, templates, campaigns, QR codes and health for your connected WhatsApp number."
+        />
+      )}
       <PageState status={shown} homeHref={`/app/${tenantId}`}>
         {data && (
           <AccountScope

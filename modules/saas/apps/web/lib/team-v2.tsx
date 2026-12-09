@@ -13,6 +13,7 @@ import * as api from "./api";
 import type { OrgRoleName, TeamMember } from "./api";
 import { invitableRoles, inviteUrl, roleLabel } from "./identity";
 import { orgRoleSatisfies, type OrgRole } from "./org-role";
+import { useSession } from "./session";
 import {
   Button,
   ConfirmAction,
@@ -97,6 +98,17 @@ export function TeamV2({
   }
 
   const canManage = orgRoleSatisfies(actor, "admin");
+  const { me } = useSession();
+  const staff = me?.is_platform_staff === true;
+  /**
+   * The API lets only an Owner (team.manage_admins) or platform staff reset someone's 2-step
+   * verification, never one's own, and never an Owner's unless staff. An Admin would only be
+   * refused, so the button is not offered to one.
+   */
+  const canResetMfa = (row: TeamMember) =>
+    (staff || actor === "owner") &&
+    row.user_id !== me?.id &&
+    (staff || row.role !== "owner");
   return (
     <main className="team-page">
       <PageHeader title="Team" purpose={PURPOSE} />
@@ -247,21 +259,23 @@ export function TeamV2({
               cell: (row) =>
                 canManage && row.status === "active" ? (
                   <span className="team-actions">
-                    <ConfirmAction
-                      testId={`reset-mfa-${row.user_id}`}
-                      title="Reset two-step verification?"
-                      description={`${row.email} will have to set it up again. Their sessions end.`}
-                      confirmLabel="Reset"
-                      onConfirm={() =>
-                        void run(
-                          `mfa-${row.user_id}`,
-                          () => api.teamResetMfa(tenantId, row.user_id),
-                          "Two-step verification was reset.",
-                        )
-                      }
-                    >
-                      Reset 2-step
-                    </ConfirmAction>
+                    {canResetMfa(row) && (
+                      <ConfirmAction
+                        testId={`reset-mfa-${row.user_id}`}
+                        title="Reset two-step verification?"
+                        description={`${row.email} will have to set it up again. Their sessions end.`}
+                        confirmLabel="Reset"
+                        onConfirm={() =>
+                          void run(
+                            `mfa-${row.user_id}`,
+                            () => api.teamResetMfa(tenantId, row.user_id),
+                            "Two-step verification was reset.",
+                          )
+                        }
+                      >
+                        Reset 2-step
+                      </ConfirmAction>
+                    )}
                     <ConfirmAction
                       testId={`remove-${row.user_id}`}
                       title="Remove this member?"

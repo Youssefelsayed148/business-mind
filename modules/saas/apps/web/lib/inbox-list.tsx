@@ -12,7 +12,9 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { humanLabel } from "@/lib/labels";
 import * as api from "@/lib/api";
 import type { InboxConversation } from "@/lib/api";
+import { orgRoleSatisfies } from "@/lib/org-role";
 import { roleSatisfies, useSession } from "@/lib/session";
+import { useOrgRole } from "@/lib/use-org-role";
 import { Button, Empty, Loading, Notice, StatusBadge } from "@/lib/ui";
 import { ChannelIcon } from "./channel-icon";
 import { Icon } from "./icons";
@@ -54,6 +56,7 @@ export function InboxList({
   const tenantId = params.tenant;
   const { roleIn } = useSession();
   const role = roleIn(tenantId);
+  const { role: orgRole, loading: orgLoading } = useOrgRole(tenantId);
   const canEdit = roleSatisfies(role, "editor");
   const [rows, setRows] = useState<InboxConversation[] | null>(null);
   const [total, setTotal] = useState(0);
@@ -146,13 +149,19 @@ export function InboxList({
 
   useEffect(() => {
     const timer = setTimeout(() => {
+      // The member list is for Admins and above (the API refuses everyone else with a 403), so
+      // others get only "Anyone, Assigned to me, Unassigned" and no request is made.
+      if (orgLoading || !orgRoleSatisfies(orgRole, "admin")) {
+        setMembers([]);
+        return;
+      }
       void api
         .listMembers(tenantId)
         .then(setMembers)
         .catch(() => setMembers([]));
     }, 0);
     return () => clearTimeout(timer);
-  }, [tenantId]);
+  }, [tenantId, orgRole, orgLoading]);
 
   /* Popover: close on a press outside it. */
   useEffect(() => {

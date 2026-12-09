@@ -70,9 +70,14 @@ const ROUTES: [RegExp, string][] = [
   [/\/channels$/, "Channels"],
 ];
 
+/** The name of the page at `pathname`, or undefined when the address is not one of the known pages. */
+export function pageLabel(pathname: string): string | undefined {
+  return ROUTES.find(([pattern]) => pattern.test(pathname))?.[1];
+}
+
 export default function PageTitle() {
   const pathname = usePathname();
-  const label = ROUTES.find(([pattern]) => pattern.test(pathname))?.[1];
+  const label = pageLabel(pathname);
   return (
     <title>
       {label ? `${label} · Business Mind` : "Business Mind"}

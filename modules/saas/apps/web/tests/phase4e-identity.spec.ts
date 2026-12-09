@@ -472,9 +472,22 @@ test("team (owner): roles to invite, invitation link, role change", async ({
   expect(calls.find((c) => c.method === "PATCH")?.json).toEqual({
     role: "manager",
   });
+
+  // An Owner may reset a non-Owner's 2-step verification (after asking), but is not offered the
+  // button for another Owner: only platform staff can do that.
+  await expect(page.getByTestId("reset-mfa-m1")).toHaveCount(0);
+  await page.getByTestId("reset-mfa-m2").click();
+  expect(calls.filter((c) => c.path.endsWith("mfa-reset"))).toHaveLength(0);
+  await page
+    .getByRole("dialog", { name: "Reset two-step verification?" })
+    .getByRole("button", { name: "Reset" })
+    .click();
+  await expect(
+    page.getByText("Two-step verification was reset."),
+  ).toBeVisible();
 });
 
-test("team (admin): cannot offer Admin or Owner; removal and MFA reset ask first", async ({
+test("team (admin): cannot offer Admin or Owner; removal asks first; no MFA reset button", async ({
   page,
 }) => {
   const { tenantId, calls } = await openTeam(page, "admin");
@@ -485,15 +498,10 @@ test("team (admin): cannot offer Admin or Owner; removal and MFA reset ask first
     "Viewer",
   ]);
 
-  await page.getByTestId("reset-mfa-m2").click();
-  expect(calls.filter((c) => c.path.endsWith("mfa-reset"))).toHaveLength(0);
-  await page
-    .getByRole("dialog", { name: "Reset two-step verification?" })
-    .getByRole("button", { name: "Reset" })
-    .click();
-  await expect(
-    page.getByText("Two-step verification was reset."),
-  ).toBeVisible();
+  // Only an Owner (or platform staff) may reset someone's 2-step verification: the API refuses an
+  // Admin, so the button is not offered to one.
+  await expect(page.getByTestId("reset-mfa-m2")).toHaveCount(0);
+  await expect(page.getByTestId("remove-m2")).toBeVisible();
 
   await page.getByTestId("remove-m2").click();
   expect(calls.filter((c) => c.method === "DELETE")).toHaveLength(0);
