@@ -36,27 +36,8 @@ class Settings(BaseSettings):
     # checks are the only authorization. On: the role/permission table, location scope
     # and agency grants apply. Off is byte-for-byte the previous behavior.
     identity_v2_enabled: bool = False
-    # SSO issuing (design 2, 9). Off: /api/v1/sso/* answers 404 and nothing is minted.
-    # The private key and its id come from the environment only (never git); Many holds
-    # the public key. Return URLs are exact callback URLs (design 10, open redirect).
-    sso_issuer_enabled: bool = False
-    sso_issuer: str = "business-mind-saas"
-    sso_audience: str = "many-api"
-    sso_signing_kid: str = ""
-    sso_signing_key_pem: SecretStr | None = Field(default=None, repr=False)
-    sso_return_allowlist: list[str] = Field(default_factory=list)
-    sso_mint_rate_limit_attempts: int = Field(default=30, ge=1, le=1000)
-    sso_mint_rate_limit_window_seconds: int = Field(default=60, ge=1, le=3600)
-    # Server-side proxy to the Many API (Phase 4A, decision P1). Off by default: with it off every
-    # /api/v1/many/* path answers like an unknown route. It needs identity v2 and SSO issuing.
-    many_proxy_enabled: bool = False
     # Phase 5: link Many leads to SaaS contacts (docs/DATA-UNIFICATION.md). Off: every route 404.
     data_unification_enabled: bool = False
-    many_api_base_url: str = ""
-    # One-step "connect to SaaS" for Facebook and WhatsApp channels (default off: the route
-    # answers 404). Needs the Many proxy and the public https URL Many uses to reach this API.
-    channel_auto_delegate_enabled: bool = False
-    channel_saas_public_url: str = ""
     # --- Phase D: native Meta channel engine (docs/PHASE-D-PLAN.md) ---
     # Off = behaviour identical to today: no native Meta route answers, no Meta schedule runs.
     meta_native_enabled: bool = False
@@ -83,15 +64,6 @@ class Settings(BaseSettings):
     # Seconds between scheduler checks in the worker loop.
     scheduler_poll_seconds: float = Field(default=5.0, ge=0.5, le=300)
     scheduler_lease_seconds: int = Field(default=600, ge=30, le=7200)
-    # How long a Many session token is reused; Many's own token lives 10 minutes by default.
-    many_proxy_token_cache_seconds: int = Field(default=420, ge=30, le=540)
-    # Per user, per minute, across every proxied Many call (G-06). 0 turns the limit off.
-    many_proxy_rate_limit_per_minute: int = Field(default=600, ge=0, le=100000)
-    many_proxy_timeout_seconds: float = Field(default=30.0, ge=1.0, le=120.0)
-    many_proxy_max_body_bytes: int = Field(default=20 * 1024 * 1024, ge=1024, le=128 * 1024 * 1024)
-    many_proxy_max_response_bytes: int = Field(
-        default=10 * 1024 * 1024, ge=1024, le=64 * 1024 * 1024
-    )
     # Outgoing identity email (design 6.1, 6.3). D4 (provider) is open: console only, which
     # sends nothing. Links are built from this base URL, never from a request Host header.
     mailer_backend: Literal["console"] = "console"
@@ -299,11 +271,9 @@ class Settings(BaseSettings):
     # Worker loop.
     worker_poll_seconds: float = Field(default=1.0, ge=0.1, le=60)
     worker_heartbeat_file: str = "/tmp/chatbot-worker-heartbeat"
-    # P6-05 connection health polls: every 5 minutes, active connections only,
-    # jittered inside the interval, at most ``_batch`` jobs scheduled per cycle.
+    # How often the worker marks long-accepted, never-confirmed deliveries ``unconfirmed``.
+    # (The name is kept from the retired Many health poll, D8, so existing env files still work.)
     channel_health_poll_interval_seconds: int = Field(default=300, ge=60)
-    channel_health_poll_jitter_seconds: int = Field(default=60, ge=0)
-    channel_health_poll_batch: int = Field(default=100, ge=1)
     # E2E/test harness guard: when set, the worker refuses a non-_test database.
     worker_allow_only_test_db: bool = False
 
@@ -374,29 +344,6 @@ def validate_startup_settings(settings: Settings) -> None:
             "Self-service signup with required email verification needs a real MAILER_BACKEND "
             "in production (the console backend sends nothing)."
         )
-    if settings.many_proxy_enabled:
-        if not (settings.identity_v2_enabled and settings.sso_issuer_enabled):
-            raise RuntimeError("The Many proxy needs IDENTITY_V2_ENABLED and SSO_ISSUER_ENABLED.")
-        if not settings.many_api_base_url.strip():
-            raise RuntimeError("The Many proxy needs MANY_API_BASE_URL.")
-    if settings.channel_auto_delegate_enabled:
-        if not settings.many_proxy_enabled:
-            raise RuntimeError("CHANNEL_AUTO_DELEGATE_ENABLED needs MANY_PROXY_ENABLED.")
-        if not settings.channel_saas_public_url.strip():
-            raise RuntimeError("CHANNEL_AUTO_DELEGATE_ENABLED needs CHANNEL_SAAS_PUBLIC_URL.")
-        if settings.environment == "production" and not settings.channel_saas_public_url.startswith(
-            "https://"
-        ):
-            raise RuntimeError("CHANNEL_SAAS_PUBLIC_URL must be https in production.")
-    if settings.sso_issuer_enabled:
-        from app.identity.sso import load_signing_key
-
-        try:
-            load_signing_key(settings)
-        except ValueError as exc:
-            raise RuntimeError(
-                f"SSO issuing is enabled but the signing key is unusable: {exc}"
-            ) from exc
     if settings.environment == "production":
         from app.channels.secrets import encryption_keys
 

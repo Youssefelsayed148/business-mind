@@ -11,7 +11,6 @@ from app.billing.router import router as billing_router
 from app.billing.router import webhook_router as billing_webhook_router
 from app.bots.capabilities import router as capabilities_router
 from app.bots.router import router as bots_router
-from app.channels.events import router as channel_events_router
 from app.channels.router import router as channels_router
 from app.chat.router import router as chat_router
 from app.contacts.router import router as contacts_router
@@ -22,8 +21,6 @@ from app.core.permissions import TENANT_ROUTE_ROLES
 from app.embeddings.router import router as rag_router
 from app.followups.router import router as followups_router
 from app.identity.auth_router import router as identity_auth_router
-from app.identity.many_router import router as many_proxy_router
-from app.identity.router import router as sso_router
 from app.identity.team_router import router as team_router
 from app.inbox.listing import router as inbox_listing_router
 from app.inbox.router import router as inbox_router
@@ -155,8 +152,6 @@ def create_app() -> FastAPI:
     application.include_router(health_router)
     application.include_router(auth_router)
     application.include_router(identity_auth_router)
-    application.include_router(sso_router)
-    application.include_router(many_proxy_router)
     application.include_router(linking_router)
     application.include_router(linking_audit_router)
     application.include_router(linking_client_router)
@@ -176,7 +171,6 @@ def create_app() -> FastAPI:
     application.include_router(handoff_analytics_router)
     application.include_router(widget_router)
     application.include_router(channels_router)
-    application.include_router(channel_events_router)
     application.include_router(meta_webhook_router)
     application.include_router(platform_router)
     application.include_router(platform_users_router)

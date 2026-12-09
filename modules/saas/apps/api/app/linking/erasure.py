@@ -1,22 +1,19 @@
-"""One erasure request for one person on one channel, in the SaaS and in Many (Phase 5C).
+"""One erasure request for one person on one channel (Phase 5C, cut down in D8).
 
-Order (docs/DATA-UNIFICATION.md section 6): record the case, erase the SaaS side with the existing
-audited routine (``channels.erasure.erase_channel_contact``), then ask Many to erase with the same
-request id through Many's existing ``/privacy/contact-erasure`` route. A failure on the Many side
-never undoes the SaaS erase: the case keeps a reason and can be retried, and a repeat with the same
-request id is safe on both sides.
+Order (docs/DATA-UNIFICATION.md section 6): record the case, then erase the Business Mind side with
+the existing audited routine (``channels.erasure.erase_channel_contact``); the case is then
+complete. A repeat with the same request id is safe.
 
-The raw external id stays on the link row only until the case completes (Many has to be told whom to
-erase). The case holds no identifier, name or message.
+D8 (switch-off): the second leg, asking Many to erase through its ``/privacy/contact-erasure``
+route, is removed with Many. Cases left in ``needs_action`` with a ``many_*`` reason complete on
+their next retry. The case holds no identifier, name or message.
 
-Erasing one channel identity deletes the SaaS contact (the existing routine does that); the same
+Erasing one channel identity deletes the contact (the existing routine does that); the same
 person's links on other channels stay until each is erased too.
 """
 
 from __future__ import annotations
 
-import json
-import re
 from datetime import UTC, datetime, timedelta
 from uuid import UUID, uuid4
 
@@ -29,11 +26,7 @@ from app.core.audit import record_audit
 from app.core.config import Settings
 from app.core.errors import ApiError
 from app.db.models import ChannelConnection, ChannelEvent, CustomerLink, ErasureCase, Tenant, User
-from app.identity import many_proxy
 from app.linking.service import SAAS_CHANNEL
-
-_SAFE_SEGMENT = re.compile(r"[A-Za-z0-9_.-]{1,128}")
-_JSON = {"content-type": "application/json", "accept": "application/json"}
 
 
 def _now() -> datetime:
@@ -77,7 +70,7 @@ def start(
         raise ApiError(
             409,
             "IDENTITY_UNAVAILABLE",
-            "The identity is not known here yet. Ask staff to run the sync, then try again.",
+            "The identity is not stored here, so this person cannot be erased from this page.",
         )
     case = ErasureCase(
         tenant_id=tenant.id,
@@ -133,8 +126,8 @@ def resume(
         return case
     if case.state in ("requested", "needs_action") and link.state != "erased":
         if not _erase_saas(db, tenant, case, link):
-            return case  # nothing was erased in the SaaS: do not ask Many either
-    _ask_many(db, settings, user, tenant, case, link, session_hash)
+            return case  # nothing was erased: the case stays open
+    _complete(db, case, link)
     return case
 
 
@@ -195,96 +188,29 @@ def _erase_saas(db: Session, tenant: Tenant, case: ErasureCase, link: CustomerLi
     return True
 
 
-def _ask_many(
-    db: Session,
-    settings: Settings,
-    user: User,
-    tenant: Tenant,
-    case: ErasureCase,
-    link: CustomerLink,
-    session_hash: str | None,
-) -> None:
-    if tenant.many_workspace_id is None or not link.external_id:
-        _set(
-            case,
-            "needs_action",
-            "workspace_not_mapped" if not tenant.many_workspace_id else "identity_unavailable",
-        )
-        db.commit()
-        return
-    if not _SAFE_SEGMENT.fullmatch(case.many_channel_id) or case.many_channel_id in (".", ".."):
-        # The channel reference is staff-set text: never let it change the Many path (G-04).
-        _set(case, "needs_action", "channel_ref_invalid")
-        db.commit()
-        return
-    path = f"privacy/contact-erasure/{case.platform}/{case.many_channel_id}"
-    body = json.dumps(
-        {"request_id": str(case.request_id), "external_contact_id": link.external_id}
-    ).encode("utf-8")
-    try:
-        token = many_proxy.many_token(
-            db,
-            settings,
-            user,
-            org_id=tenant.id,
-            staff=user.is_platform_staff,
-            fingerprint="staff" if user.is_platform_staff else "customer-erasure",
-            session_token_hash=session_hash,
-        )
-        response = many_proxy.forward(
-            settings,
-            token=token,
-            workspace_id=tenant.many_workspace_id,
-            method="POST",
-            path=path,
-            query="",
-            request_headers=_JSON,
-            body=body,
-        )
-    except (many_proxy.ManyUnavailable, ApiError):
-        _set(case, "needs_action", "many_unavailable")
-        db.commit()
-        return
-    if response.status in (200, 202):
-        try:
-            answer = json.loads(response.body)
-        except ValueError:
-            answer = {}
-        if isinstance(answer, dict) and answer.get("local_status") == "erased":
-            case.many_event_id = str(answer.get("event_id") or "")[:100] or None
-            case.many_remote_status = str(answer.get("remote_status") or "")[:50] or None
-            link.external_id = None  # no longer needed: nothing left to ask
-            link.updated_at = _now()
-            _set(case, "complete")
-            record_audit(
-                db,
-                action="customer_erasure.complete",
-                tenant_id=tenant.id,
-                actor_user_id=case.requested_by,
-                target_type="erasure_case",
-                target_id=str(case.id),
-                metadata={"platform": case.platform},
-            )
-            db.commit()
-            return
-        _set(case, "needs_action", "many_answer_unusable")
-    elif response.status == 404:
-        _set(case, "needs_action", "many_channel_not_found")
-    elif response.status in (401, 403):
-        _set(case, "needs_action", "many_forbidden")
-    elif response.status == 429:
-        _set(case, "needs_action", "many_rate_limited")
-    else:
-        _set(case, "needs_action", "many_unavailable")
+def _complete(db: Session, case: ErasureCase, link: CustomerLink) -> None:
+    """D8: Many is switched off, so nothing is left to ask; the case is complete."""
+    link.external_id = None
+    link.updated_at = _now()
+    _set(case, "complete")
+    record_audit(
+        db,
+        action="customer_erasure.complete",
+        tenant_id=case.tenant_id,
+        actor_user_id=case.requested_by,
+        target_type="erasure_case",
+        target_id=str(case.id),
+        metadata={"platform": case.platform},
+    )
     db.commit()
 
 
 def expire_stuck_cases(db: Session, settings: Settings, *, now: datetime | None = None) -> int:
     """G-05: drop the raw channel id of cases stuck in ``needs_action`` past the retention period.
 
-    The id is kept only so Many can be told whom to erase. After ``erasure_stuck_case_days`` without
-    progress it is removed, so it cannot stay indefinitely. The case stays (reason
-    ``identity_expired``) and the SaaS side is erased as far as it got; Many is no longer told.
+    The id was kept so Many could be told whom to erase (Many is switched off since D8). After
+    ``erasure_stuck_case_days`` without progress it is removed, so it cannot stay indefinitely.
+    The case stays (reason ``identity_expired``) and the SaaS side is erased as far as it got.
     Returns how many cases were expired.
     """
     cutoff = (now or _now()) - timedelta(days=settings.erasure_stuck_case_days)
