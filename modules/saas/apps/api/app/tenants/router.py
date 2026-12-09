@@ -72,7 +72,8 @@ def create_tenant(
     settings: CurrentSettingsDep,
     _: CsrfOk,
 ) -> TenantOut:
-    """Create an organization; the creator becomes its admin (docs/06)."""
+    """Create an organization; the creator becomes its Owner (decision D3), or only its
+    admin when SIGNUP_CREATOR_OWNER is off (docs/06)."""
     if not settings.self_serve_signup:
         raise ApiError(403, "FORBIDDEN", "Self-service signup is disabled.")
     service = TenantService(db)

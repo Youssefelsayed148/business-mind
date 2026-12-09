@@ -106,8 +106,11 @@ class Settings(BaseSettings):
     signup_email_hourly_limit: int = Field(default=3, ge=1, le=1000)
     signup_global_hourly_limit: int = Field(default=200, ge=1, le=100000)
     provision_ip_hourly_limit: int = Field(default=5, ge=1, le=1000)
-    # Decision D7: the self-serve creator becomes the organization's Owner (not just Admin).
-    signup_creator_owner: bool = False
+    # Decision D3 (docs/BUSINESS-MIND-STANDALONE-PLAN.md, earlier D7): the self-serve creator
+    # becomes the organization's Owner (org_role "owner", legacy role "admin"). On by default;
+    # SIGNUP_CREATOR_OWNER=false restores the old Admin-only creator. Staff-created
+    # organizations are not affected (their first person is invited as Admin).
+    signup_creator_owner: bool = True
     # Decision D2: refuse a reviewed list of disposable mail domains at signup and resend.
     signup_block_disposable: bool = False
     # W1.4: the setup wizard API (GET/POST /api/v1/onboarding/...). Off: those routes answer 404.
