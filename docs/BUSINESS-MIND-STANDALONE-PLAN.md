@@ -55,24 +55,22 @@ Why first: without it a new user cannot connect a channel, so nothing after it c
 Close the gaps A2 finds so a client has: channels, bots, documents/knowledge, contacts, inbox, automations, dashboards/analytics, AI agent chat, onboarding. This phase is a list of small PRs driven by the A2 walk plus a trace of contacts, automations and dashboards (not yet traced).
 - Exit: every item in the owner's list has a working client page, with Playwright smoke tests.
 
-### Phase D: Absorb the channel engine into Business Mind, then retire Many
-Scale: 121 Many handlers, 37 models, about 45 service modules, 9 Celery task files. Done one channel at a time, each switchable and reversible.
-- D0 Inventory and design: map every Many route, table and worker to a Business Mind home; schema for Meta tokens (encrypted), accounts, webhook events (idempotent), consent, templates, campaigns, leads; ADR for each non-obvious choice. No code.
-- D1 Webhook receiver and token store in the SaaS API (signature verification, replay safety, per-tenant isolation).
-- D2 WhatsApp (7 core + 32 outreach routes, templates, QR codes, consent, 24-hour window).
-- D3 Facebook (14 routes, comments, campaigns, leads).
-- D4 Campaigns and leads for all channels; staff dashboards (overview, logs, leads, messages) become native `/platform` pages.
-- D5 Instagram last (owner OK; frozen files stay frozen until then).
-- D6 Per channel cutover: back up, switch Meta webhook URL and redirect URI, watch health, rollback ready. WhatsApp first, Facebook second, Instagram last.
-- D7 Data migration of Many databases into Business Mind with row-count comparison, rehearsed on a restored copy.
-- D8 Remove the proxy, SSO bridge and mapping; Many idle 2-4 weeks as rollback, then archived, tokens revoked, secrets rotated.
-- Exit: Many stopped; every channel runs on Business Mind through the watch period.
+### Phase D: Port the channel engine into Business Mind, then retire Many (optional consolidation)
+This is a port of working code, not a rewrite. Many's channel code already runs and is already in this repo (121 route handlers, 37 model files, the service modules and Celery task files). Users never see Many once Phase A is done, so D is decided later, from real usage. "Deactivate Many" first means: its login and dashboard are unused (done by A and C). Merging its code and database is the optional part.
+Real work in a port (everything else is moving code):
+1. Workspace becomes tenant: tables and queries point at tenants.
+2. Background jobs: Many uses Celery and Redis; Business Mind chose a Postgres jobs table without Redis (ADR-011). Decide: move Many's workers onto the jobs table, or keep Redis. This is the main design choice and gets its own ADR.
+3. Meta webhook and OAuth redirect URLs move from the Many host to the Business Mind API host (Meta dashboard change plus a short announced switch, one channel at a time).
+4. Merge the two databases (Postgres 15 and 17), rehearsed on a restored copy with row-count comparison.
+5. Instagram stays frozen until the owner approves each change.
+Steps: D0 inventory and the ADR for item 2 (no code); D1 webhook receiver and token store in the SaaS API; D2 WhatsApp; D3 Facebook; D4 campaigns, leads and the staff dashboards as native `/platform` pages; D5 Instagram last; D6 per channel cutover with backup and rollback (WhatsApp, Facebook, Instagram); D7 data migration; D8 remove the proxy, SSO bridge and mapping, keep Many idle 2-4 weeks, then archive and rotate secrets.
+Exit: Many stopped; every channel runs on Business Mind through the watch period.
 
 ### Phase E: Hardening before public launch
 Backup restore drill on a clean machine, alerting, security review, load check, one-week soak with test traffic, offsite backups, NTP on the server. Written test report. Can overlap with C and D.
 
 ## 5. Order and dependencies
-A (needs D3, D4) then C. B needs D1 and runs beside A or C. D needs A, B's entitlement keys, and D5/D6. E overlaps C and D. Public launch needs A, B, C, E. Retiring Many needs D.
+A (needs D3, D4) then C. B needs D1 and runs beside A or C. D needs A and is optional until the owner decides to consolidate. E overlaps C and D. Public launch needs A, B, C, E. Retiring Many needs D.
 
 ## 6. Not yet traced (to be done at the start of the phase that needs it)
 Contacts, automations and analytics pages (Phase C); entitlement enforcement outside quotas (B1); the Many Celery schedules and exact table list (D0); whether the two availability flags are stale (A2).
