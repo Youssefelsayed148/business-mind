@@ -8,3 +8,4 @@ export {
   MetaStateView,
 } from "./states";
 export { MetaDeliveryLabel, MetaHealthBadge } from "./status";
+export { AutomationDetailView, NativeAutomationsList } from "./automations";

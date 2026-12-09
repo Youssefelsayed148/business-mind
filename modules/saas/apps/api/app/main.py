@@ -28,6 +28,7 @@ from app.knowledge.router import router as knowledge_router
 from app.linking.client_router import router as linking_client_router
 from app.linking.router import audit_router as linking_audit_router
 from app.linking.router import router as linking_router
+from app.meta.automations.router import router as meta_automations_router
 from app.meta.compliance.router import router as meta_compliance_router
 from app.meta.facebook.router import router as meta_facebook_router
 from app.meta.webhooks.router import router as meta_webhook_router
@@ -79,7 +80,12 @@ def create_app() -> FastAPI:
     # Phase D: every native Meta router with tenant routes (roles in TENANT_ROUTE_ROLES).
     from app.meta.accounts import router as meta_accounts_router
 
-    meta_tenant_routers = (meta_accounts_router, meta_whatsapp_router, meta_facebook_router)
+    meta_tenant_routers = (
+        meta_accounts_router,
+        meta_whatsapp_router,
+        meta_facebook_router,
+        meta_automations_router,
+    )
     tenant_routers = (
         changes_router,
         linking_client_router,

@@ -96,6 +96,22 @@ FLAG_ON_ONLY_ROUTES = {
     ("PATCH", "/api/v1/tenants/{tenant_id}/meta/facebook/pages/{account_id}/ai-settings"),
     ("DELETE", "/api/v1/tenants/{tenant_id}/meta/facebook/pages/{account_id}"),
     ("DELETE", "/api/v1/tenants/{tenant_id}/meta/facebook/pages/{account_id}/hard"),
+    ("GET", "/api/v1/tenants/{tenant_id}/meta/automations"),
+    ("POST", "/api/v1/tenants/{tenant_id}/meta/automations"),
+    ("GET", "/api/v1/tenants/{tenant_id}/meta/automations/conflicts"),
+    ("GET", "/api/v1/tenants/{tenant_id}/meta/automations/{automation_id}"),
+    ("PATCH", "/api/v1/tenants/{tenant_id}/meta/automations/{automation_id}"),
+    ("DELETE", "/api/v1/tenants/{tenant_id}/meta/automations/{automation_id}"),
+    ("POST", "/api/v1/tenants/{tenant_id}/meta/automations/{automation_id}/activate"),
+    ("POST", "/api/v1/tenants/{tenant_id}/meta/automations/{automation_id}/pause"),
+    ("GET", "/api/v1/tenants/{tenant_id}/meta/automations/{automation_id}/log"),
+    ("POST", "/api/v1/tenants/{tenant_id}/meta/automations/{automation_id}/clone"),
+    ("POST", "/api/v1/tenants/{tenant_id}/meta/automations/{automation_id}/simulate"),
+    ("POST", "/api/v1/tenants/{tenant_id}/meta/automations/{automation_id}/keywords"),
+    (
+        "DELETE",
+        "/api/v1/tenants/{tenant_id}/meta/automations/{automation_id}/keywords/{keyword_id}",
+    ),
 }
 
 
@@ -207,6 +223,8 @@ def test_every_openapi_route_role_and_cross_tenant(
         link_id=uuid4(),
         case_id=uuid4(),
         account_id=uuid4(),
+        automation_id=uuid4(),
+        keyword_id=uuid4(),
     )
     extra, extra_payload = logged_in(app, "matrix-target@example.com")
     db.add(Membership(tenant_id=tid, user_id=UUID(extra_payload["id"]), role="viewer"))
@@ -468,7 +486,7 @@ def test_exact_route_contract_and_operator_knowledge(app: Any) -> None:
         for method, operation in methods.items()
         if method.upper() in {"GET", "POST", "PUT", "PATCH", "DELETE"}
     }
-    assert len(actual) == len(TENANT_ROUTE_ROLES) == 123
+    assert len(actual) == len(TENANT_ROUTE_ROLES) == 136
     assert actual == TENANT_ROUTE_ROLES
     base = "/api/v1/tenants/{tenant_id}/bots/{bot_id}"
     for suffix in (

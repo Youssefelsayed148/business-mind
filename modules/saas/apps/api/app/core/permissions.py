@@ -186,6 +186,23 @@ TENANT_ROUTE_ROLES: dict[tuple[str, str], str] = {
         "DELETE",
         "/api/v1/tenants/{tenant_id}/meta/facebook/pages/{account_id}/hard",
     ): "platform_staff_only",
+    # D4a comment-to-DM automations (one API for Facebook and Instagram).
+    ("GET", "/api/v1/tenants/{tenant_id}/meta/automations"): "viewer",
+    ("POST", "/api/v1/tenants/{tenant_id}/meta/automations"): "admin",
+    ("GET", "/api/v1/tenants/{tenant_id}/meta/automations/conflicts"): "viewer",
+    ("GET", "/api/v1/tenants/{tenant_id}/meta/automations/{automation_id}"): "viewer",
+    ("PATCH", "/api/v1/tenants/{tenant_id}/meta/automations/{automation_id}"): "admin",
+    ("DELETE", "/api/v1/tenants/{tenant_id}/meta/automations/{automation_id}"): "admin",
+    ("POST", "/api/v1/tenants/{tenant_id}/meta/automations/{automation_id}/activate"): "admin",
+    ("POST", "/api/v1/tenants/{tenant_id}/meta/automations/{automation_id}/pause"): "admin",
+    ("GET", "/api/v1/tenants/{tenant_id}/meta/automations/{automation_id}/log"): "viewer",
+    ("POST", "/api/v1/tenants/{tenant_id}/meta/automations/{automation_id}/clone"): "admin",
+    ("POST", "/api/v1/tenants/{tenant_id}/meta/automations/{automation_id}/simulate"): "viewer",
+    ("POST", "/api/v1/tenants/{tenant_id}/meta/automations/{automation_id}/keywords"): "admin",
+    (
+        "DELETE",
+        "/api/v1/tenants/{tenant_id}/meta/automations/{automation_id}/keywords/{keyword_id}",
+    ): "admin",
 }
 
 
@@ -324,6 +341,19 @@ TENANT_ROUTE_PERMISSIONS: dict[tuple[str, str], str] = {
     ("PATCH", _T + "/meta/facebook/pages/{account_id}/ai-settings"): "channels.connect",
     ("DELETE", _T + "/meta/facebook/pages/{account_id}"): "channels.disconnect",
     ("DELETE", _T + "/meta/facebook/pages/{account_id}/hard"): "channels.hard_delete",
+    ("GET", _T + "/meta/automations"): "campaigns.read",
+    ("POST", _T + "/meta/automations"): "campaigns.manage",
+    ("GET", _T + "/meta/automations/conflicts"): "campaigns.read",
+    ("GET", _T + "/meta/automations/{automation_id}"): "campaigns.read",
+    ("PATCH", _T + "/meta/automations/{automation_id}"): "campaigns.manage",
+    ("DELETE", _T + "/meta/automations/{automation_id}"): "campaigns.run",
+    ("POST", _T + "/meta/automations/{automation_id}/activate"): "campaigns.manage",
+    ("POST", _T + "/meta/automations/{automation_id}/pause"): "campaigns.manage",
+    ("GET", _T + "/meta/automations/{automation_id}/log"): "campaigns.read",
+    ("POST", _T + "/meta/automations/{automation_id}/clone"): "campaigns.manage",
+    ("POST", _T + "/meta/automations/{automation_id}/simulate"): "campaigns.read",
+    ("POST", _T + "/meta/automations/{automation_id}/keywords"): "campaigns.manage",
+    ("DELETE", _T + "/meta/automations/{automation_id}/keywords/{keyword_id}"): "campaigns.manage",
 }
 
 

@@ -23,3 +23,4 @@ export {
   type MetaFailure,
   type MetaPlatform,
 } from "./types";
+export * as metaAutomations from "./automations";
