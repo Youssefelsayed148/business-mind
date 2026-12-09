@@ -5,6 +5,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import { auditActionLabel } from "@/lib/labels";
 import * as api from "@/lib/api";
+import { useEntitlements } from "@/lib/billing";
+import { LockedBadge } from "@/lib/billing-ui";
 import { roleSatisfies, useSession } from "@/lib/session";
 import {
   Button,
@@ -27,6 +29,7 @@ export default function TenantDataPage() {
   const role = roleIn(tenantId);
   const canAdmin = roleSatisfies(role, "admin");
   const isOperator = !!me?.is_platform_staff;
+  const { status: billing } = useEntitlements(tenantId);
   const [counts, setCounts] = useState<Record<string, number>>({});
   const deleteDialog = useRef<HTMLDialogElement>(null);
   const [tenant, setTenant] = useState<api.Tenant | null>(null);
@@ -145,7 +148,15 @@ export default function TenantDataPage() {
         <Loading label="Loading tenant data…" />
       ) : (
         <>
-          <Card title="Export tenant data" aria-label="Tenant export">
+          <Card
+            title={
+              <>
+                Export tenant data{" "}
+                <LockedBadge status={billing} feature="data_export" />
+              </>
+            }
+            aria-label="Tenant export"
+          >
             <p className="team-copy">
               Downloads contacts, identities, conversations, messages, usage,
               and audit history as JSON.

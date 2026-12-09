@@ -12,6 +12,7 @@ from fastapi import APIRouter, Depends, Query, Response
 from sqlalchemy import ColumnElement, delete, func, select, update
 
 from app.auth import cookies
+from app.billing.entitlements import requires_entitlement
 from app.contacts.schemas import ContactCreate, ContactOut, ContactUpdate, StageRename
 from app.core.audit import record_audit
 from app.core.errors import ApiError
@@ -299,7 +300,7 @@ def rename_stage(body: StageRename, context: TenantContextDep, _: CsrfOk) -> dic
     return {"name": body.name}
 
 
-@router.get("/export.csv")
+@router.get("/export.csv", dependencies=[requires_entitlement("data_export")])
 def export_contacts(
     context: TenantContextDep,
     channel: Annotated[str | None, Query(max_length=32)] = None,

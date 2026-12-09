@@ -140,6 +140,8 @@ FLAG_ON_ONLY_ROUTES = {
     ("DELETE", "/api/v1/tenants/{tenant_id}/meta/instagram/accounts/{account_id}"),
     ("DELETE", "/api/v1/tenants/{tenant_id}/meta/instagram/accounts/{account_id}/hard"),
     ("GET", "/api/v1/tenants/{tenant_id}/meta/instagram/accounts/{account_id}/media"),
+    # Phase B entitlement read: 404 while ENTITLEMENTS_ENFORCED is off (the default).
+    ("GET", "/api/v1/tenants/{tenant_id}/entitlements"),
 }
 
 
@@ -517,7 +519,7 @@ def test_exact_route_contract_and_operator_knowledge(app: Any) -> None:
         for method, operation in methods.items()
         if method.upper() in {"GET", "POST", "PUT", "PATCH", "DELETE"}
     }
-    assert len(actual) == len(TENANT_ROUTE_ROLES) == 177
+    assert len(actual) == len(TENANT_ROUTE_ROLES) == 178
     assert actual == TENANT_ROUTE_ROLES
     base = "/api/v1/tenants/{tenant_id}/bots/{bot_id}"
     for suffix in (

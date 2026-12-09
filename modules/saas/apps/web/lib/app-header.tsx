@@ -14,6 +14,8 @@ import { ORG_ROLE_LABEL } from "./org-role";
 import { pageLabel } from "./page-title";
 import { useOrgRole } from "./use-org-role";
 import { VerifyBanner } from "./verify-banner";
+import { useEntitlements } from "./billing";
+import { BillingBanner } from "./billing-ui";
 
 /** Icon for a Business Mind channel menu entry (menu.ts is data only). */
 function menuSymbol(entry: MenuEntry) {
@@ -86,6 +88,8 @@ export function AppShell({
     membership?.tenant_name;
   const role = tenantId ? roleIn(tenantId) : null;
   const { role: orgRole } = useOrgRole(tenantId);
+  // Phase B4: lock states only while the API reports enforcement on (off = 404 = null).
+  const { status: billing } = useEntitlements(platform ? undefined : tenantId);
   const base = `/app/${tenantId}`;
   // The Assistant entry appears only when the API says it is on for this person (off = 404).
   useEffect(() => {
@@ -246,6 +250,15 @@ export function AppShell({
                   label: "Tenant data and audit",
                   href: `${base}/settings/data`,
                   symbol: <Icon name="data" />,
+                },
+              ]
+            : []),
+          ...(billing && orgRole === "owner"
+            ? [
+                {
+                  label: "Billing",
+                  href: `${base}/settings/billing`,
+                  symbol: <Icon name="file-text" />,
                 },
               ]
             : []),
@@ -530,6 +543,9 @@ export function AppShell({
           </button>
         </header>
         <VerifyBanner />
+        {!platform && tenantId && (
+          <BillingBanner tenantId={tenantId} status={billing} />
+        )}
         {!platform && tenantId && me?.is_platform_staff && !membership && (
           <p className="support-banner" role="status" data-testid="support-banner">
             <strong>Support view.</strong> You are inside {organizationName ?? "a client organization"} as
