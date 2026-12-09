@@ -5222,3 +5222,18 @@ main.login-shell .ascii-field pre {
     display: none;
   }
 }
+
+/* W7: collapsed staff shortcuts and the support-view banner (logical properties only). */
+.nav-shortcuts > summary { cursor: pointer; list-style: none; }
+.nav-shortcuts > summary::-webkit-details-marker { display: none; }
+.nav-shortcuts > summary::after { content: " ▾"; }
+.nav-shortcuts[open] > summary::after { content: " ▴"; }
+.support-banner {
+  margin-block: 0;
+  margin-inline: 0;
+  padding-block: var(--space-2, 0.5rem);
+  padding-inline: var(--space-4, 1rem);
+  background: var(--warning-bg, #fff4d6);
+  color: var(--warning-fg, #5c4300);
+  border-block-end: 1px solid var(--warning-border, #e8c76a);
+}

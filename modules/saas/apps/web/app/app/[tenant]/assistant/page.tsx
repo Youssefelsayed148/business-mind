@@ -23,6 +23,7 @@ interface Message {
 }
 interface Status {
   enabled: boolean;
+  data?: boolean;
   automations: boolean;
   asks_per_hour: number;
 }
@@ -43,11 +44,17 @@ const PROBLEM_TEXT: Record<Exclude<Problem, null>, string> = {
   quota: "Your plan's usage limit has been reached. Upgrade or wait for the next period.",
   rate: "You have asked a lot of questions this hour. Please try again later.",
   busy: "The assistant is busy right now. Try again in a moment.",
-  setup: "The assistant is not set up yet: create a bot and connect a channel first.",
+  setup: "The assistant needs a bot first. Open Setup from the menu or the Overview page to create one.",
   other: "Something went wrong. Try again.",
 };
 
-const EXAMPLES = [
+const GUIDE_EXAMPLES = [
+  "Help me get set up. What should I do first?",
+  "How do I connect WhatsApp, Facebook or Instagram?",
+  "How do I teach the assistant about my business?",
+  "What do you recommend I do this week?",
+];
+const DATA_EXAMPLES = [
   "How many conversations did we have this week?",
   "What are customers asking most?",
   "Which questions could the bot not answer?",
@@ -141,18 +148,23 @@ export default function AssistantPage() {
     );
   }
 
+  const examples = status.data ? [...GUIDE_EXAMPLES, ...DATA_EXAMPLES] : GUIDE_EXAMPLES;
   return (
     <>
       <PageHeader
         title="Assistant"
-        purpose="Ask about your conversations, questions and automations. It only reads your data; changes happen only when you confirm them."
+        purpose={
+          status.data
+            ? "Ask how to use the app, get set up and connected, or what to do next. It can also answer from your own conversations. It only reads; changes happen only when you confirm them."
+            : "Ask how to use the app, get set up and connected, or what to do next. It only reads and never changes anything."
+        }
       />
       <div className="assistant" data-testid="assistant">
         {messages.length === 0 && (
           <div className="assistant-empty" data-testid="assistant-empty">
             <p>Try one of these:</p>
             <div className="assistant-examples">
-              {EXAMPLES.map((example) => (
+              {examples.map((example) => (
                 <button
                   key={example}
                   type="button"

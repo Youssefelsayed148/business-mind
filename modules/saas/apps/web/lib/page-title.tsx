@@ -52,6 +52,8 @@ const ROUTES: [RegExp, string][] = [
   [/\/inbox$/, "Inbox"],
   [/\/contacts\/links$/, "People across channels"],
   [/^\/platform\/audit$/, "Audit trail"],
+  [/^\/platform\/plans$/, "Plans and quotas"],
+  [/^\/platform\/signups$/, "Signups"],
   [/\/contacts\/[^/]+$/, "Contact details"],
   [/\/contacts$/, "Contacts"],
   [/\/analytics$/, "Insights"],

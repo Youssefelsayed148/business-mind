@@ -36,7 +36,7 @@ async function mock(
     if (path === `assistant/${T}/status`)
       return opts.status === 404
         ? route.fulfill(json({ error: { code: "NOT_FOUND", message: "no" } }, 404))
-        : route.fulfill(json({ enabled: true, automations: true, asks_per_hour: 30 }));
+        : route.fulfill(json({ enabled: true, data: true, automations: true, asks_per_hour: 30 }));
     if (path === `assistant/${T}/ask`)
       return route.fulfill(
         opts.ask?.() ?? json({ answer: "Promo is on.", proposal: PROPOSAL }),

@@ -10,6 +10,7 @@ test("staff create and manage an organization across its four tabs", async ({
   await registerAdmin(page, "Org Staff", { email });
   promoteToStaff(email);
   await page.goto("/platform");
+  await page.getByTestId("organization-form-toggle").click();
   await page.getByTestId("organization-name").fill(`New Org ${Date.now()}`);
   await page.getByTestId("organization-plan").selectOption("starter");
   await page.getByTestId("organization-submit").click();

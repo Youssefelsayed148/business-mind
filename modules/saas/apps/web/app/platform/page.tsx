@@ -28,6 +28,11 @@ export default function PlatformHomePage() {
   const [plan, setPlan] = useState("starter");
   const [pending, setPending] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
+  const [showCreate, setShowCreate] = useState(false);
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get("new") === "1")
+      setTimeout(() => setShowCreate(true), 0);
+  }, []);
   const load = useCallback(async () => {
     try {
       const params = new URLSearchParams();
@@ -74,7 +79,7 @@ export default function PlatformHomePage() {
         eyebrow={
           <span data-testid="platform-staff-badge">Platform staff console</span>
         }
-        purpose="Find and manage organizations."
+        purpose="Health and plan of every organization. Clients run their own bots and channels; staff supervise and support."
         actions={
           <LinkButton variant="primary" href="/platform/operations">
             Operations, analytics, and audit review
@@ -175,15 +180,22 @@ export default function PlatformHomePage() {
           />
         )}
       </section>
-      <section
+      <details
         aria-label="Create an organization"
         data-testid="organization-form"
         className="form-section"
+        open={showCreate}
+        onToggle={(e) => setShowCreate(e.currentTarget.open)}
       >
-        <header>
-          <h2 id="create-organization">New organization</h2>
-          <p>Creates the organization and opens its detail page.</p>
-        </header>
+        <summary data-testid="organization-form-toggle">
+          <h2 id="create-organization" style={{ display: "inline" }}>
+            New organization (shortcut)
+          </h2>
+        </summary>
+        <p>
+          Clients sign up on their own. Use this only when someone needs to be
+          set up by hand. It creates the organization and opens its page.
+        </p>
         <form onSubmit={(event) => void create(event)}>
           <Field label="Organization name">
             {(control) => (
@@ -220,7 +232,7 @@ export default function PlatformHomePage() {
             {pending ? "Creating…" : "Create organization"}
           </Button>
         </form>
-      </section>
+      </details>
     </main>
   );
 }

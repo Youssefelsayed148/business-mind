@@ -1,6 +1,6 @@
-# W7: trim the staff console (design note, not built)
+# W7: trim the staff console, and make the assistant a guide (BUILT 2026-12-09)
 
-Status: DESIGN ONLY, written 2026-12-09. Nothing is built; W7 needs the owner's approval of this note. Plan source: `docs/WATI-PARITY-PLAN.md` section W7 ("Staff console keeps: support, plans and quotas, audit, abuse controls, platform health. Create-client and bot-management screens become optional shortcuts.").
+Status: BUILT on branch `claude/w7-admin-console` after the owner approved it with all four decisions at their recommended values (support view = staff act as themselves plus a banner; Create client only under Shortcuts; Signups page now; no page retired). The owner also widened the assistant: it must guide people, answer questions about the app and any feature, give advice, and help new organizations get connected. What was built and what differs from the plan is in the section "What was built" at the end. The text below is the original design note. Plan source: `docs/WATI-PARITY-PLAN.md` section W7 ("Staff console keeps: support, plans and quotas, audit, abuse controls, platform health. Create-client and bot-management screens become optional shortcuts.").
 
 ## Why
 After W1 (self-signup), W2 (clients own bots), W3 to W5 (clients run their channels and automations) and W6 (assistant), staff no longer run daily operations for clients. The console should lead with supervision and support, and stop presenting "create a client" and "manage this bot" as the main work.
@@ -52,3 +52,22 @@ Decisions for the owner are at the end.
 2. Should "Create client" stay visible on the landing page, or only under Shortcuts (recommended, since signup is self-serve)?
 3. Is the Signups review list wanted now, or only after live signup traffic exists?
 4. Any staff page to retire completely (Bots list, Change requests)? Default: none removed.
+
+
+## What was built (2026-12-09)
+Staff console (web only, no API change, no migration):
+- Sidebar groups: Supervise (Organizations, Operations, Audit), Plans and limits (Plans and quotas), Abuse and support (Signups, Open a workspace (support view)), Shortcuts (collapsed; Create an organization, Members, Bots, Change requests, Channels, and the Many and Instagram staff pages). Nothing was removed; the section opens by itself when you are on one of its pages.
+- Landing page keeps the organization directory; the create form is a collapsed "New organization (shortcut)" block (opens with `/platform?new=1`).
+- New `/platform/plans`: plan and usage against the placeholder limits for every organization; "Change plan" uses the existing audited `PATCH /tenants/{id}/plan` with a required reason; "Limits" opens the organization page that already edits quota overrides.
+- New `/platform/signups`: newest organizations, read-only. **Deviation from the plan:** blocked signup attempts (disposable email, rate limit) are not recorded anywhere today, so they cannot be listed; the page says so. Recording them is a small separate change (an audit event in the signup guard) that was not made here because it touches the signup path.
+- Support-view banner when platform staff are inside an organization they are not a member of ("Everything you do here is logged as you"). No impersonation was built.
+
+Assistant as guide (API + web, same flag `ASSISTANT_ENABLED`, still off = 404):
+- New fixed product guide (`app/assistant/guide.py`): the menu map, the setup steps in order, and advice rules. A test fails if the guide names a page the web menu no longer has.
+- New read-only tool `setup_status` (reuses the W1.4 onboarding view, derived from real data): which steps are done, whether the channel workspace is ready, email verified. The assistant walks a person through the next undone step with the menu path.
+- **Access changed on purpose:** any active member can now ask for guidance and setup help. Reading analytics and automations, proposing a change and confirming it still need org-wide access plus `analytics.read` / `campaigns.read` / the Many route permission, exactly as in W6; confirm stays org-wide only (404 otherwise). Location-limited members get guidance but no data tools (tested).
+- The Assistant now has a sidebar entry that appears only when the API says it is on for that person; the page offers setup and how-to questions to everyone and data questions only to people with data access.
+- Limits unchanged: it only reads, proposals are signed and confirmed, per-user hourly limit, metered as plan usage.
+- Not built: setup help for an organization with no bot yet (the model call is metered per bot, so it still answers "create a bot first" and points to Setup); the assistant never connects a channel itself (connecting needs the person's own Meta login), it only guides.
+
+Tests: SaaS `test_assistant.py` 14 passed (3 new: guidance and setup_status for any member, location-limited member gets no data and no confirm, guide page names exist in the menu); with platform, onboarding and role-matrix tests 100 passed; Playwright W7 8 passed (mocked API), W6 4 passed; web tsc, eslint, logical-css, unit tests clean; `check_instagram_frozen.py` OK. The existing live-API Playwright specs `organizations.spec.ts` and `platform.spec.ts` were edited (open the collapsed create form first) and were NOT run, because they need a running API and database.
