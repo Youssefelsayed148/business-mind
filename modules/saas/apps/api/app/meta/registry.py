@@ -9,6 +9,8 @@ import importlib
 _MODULES: tuple[str, ...] = (
     "app.meta.webhooks",
     "app.meta.whatsapp",
+    "app.meta.compliance.service",
+    "app.meta.facebook",
     "app.meta.whatsapp_campaigns",
 )
 

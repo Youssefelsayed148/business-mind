@@ -3,6 +3,8 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 
+import { META_COPY, useMetaNative } from "@/lib/meta";
+import { FacebookPagesPanel, MetaLoading } from "@/lib/meta/components";
 import type { CampaignPage } from "@/lib/many-facebook/types";
 import { manyRequest } from "@/lib/many";
 import { PageState } from "@/lib/page-state";
@@ -10,12 +12,34 @@ import { DataTable, Empty, PageHeader } from "@/lib/ui";
 import { useManyData } from "@/lib/use-many";
 
 /**
- * The Facebook Pages connected to this organization (read only; `facebook/accounts` is open to
- * every role). Connecting and disconnecting stay on the Channels page.
+ * The Facebook Pages connected to this organization. With `meta_native` on they come from
+ * Business Mind (D3a: connect, bot switch, disconnect here); otherwise the read-only list
+ * from Many, where connecting stays on the Channels page.
  */
 export default function FacebookPagesPage() {
   const params = useParams<{ tenant: string }>();
   const tenantId = params.tenant;
+  const flag = useMetaNative();
+  if (flag.loading) return <MetaLoading />;
+  if (flag.enabled)
+    return (
+      <>
+        <PageHeader
+          title={META_COPY.facebook.title}
+          purpose={META_COPY.facebook.pagesPurpose}
+        />
+        <FacebookPagesPanel
+          tenantId={tenantId}
+          homeHref={`/app/${tenantId}`}
+          heading={false}
+        />
+      </>
+    );
+  return <ManyFacebookPages tenantId={tenantId} />;
+}
+
+/** Read-only list of the Pages Many serves (`facebook/accounts` is open to every role). */
+function ManyFacebookPages({ tenantId }: { tenantId: string }) {
   const channels = `/app/${tenantId}/channels`;
   const { data, status } = useManyData<CampaignPage[]>(
     () =>

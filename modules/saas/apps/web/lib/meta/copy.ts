@@ -53,6 +53,32 @@ export const META_COPY = {
     goBack: "Go back",
     signIn: "Sign in",
   },
+  facebook: {
+    title: "Facebook Pages",
+    purpose:
+      "Messenger conversations of your connected Pages land in the inbox; the bot answers within Meta's 24-hour window.",
+    pagesPurpose:
+      "The Pages connected to this organization. Admins connect, pause the bot or disconnect a Page here.",
+    connected: (count: number) =>
+      count === 1 ? "1 Page connected." : `${count} Pages connected.`,
+    conflicts: (names: string) =>
+      `Already connected to another organization: ${names}.`,
+    aiLabel: "Bot answers",
+    aiHint: "Off: messages still reach the inbox for your team.",
+    aiFailed: "The bot setting could not be saved. Try again.",
+    disconnect: "Disconnect",
+    disconnectTitle: (name: string) => `Disconnect ${name}?`,
+    disconnectBody:
+      "The Page stops receiving and sending messages here. You can connect it again later.",
+    disconnected: "Facebook Page disconnected.",
+    hardDelete: "Delete permanently",
+    hardDeleteTitle: (name: string) => `Delete ${name} permanently?`,
+    hardDeleteBody:
+      "This permanently deletes the Page, its conversations and its token. This cannot be undone.",
+    deleted: "Facebook Page permanently deleted.",
+    actionFailed: "The Page could not be changed. Try again.",
+    readOnly: "Read only",
+  },
   shell: {
     title: "Channels (native)",
     description:

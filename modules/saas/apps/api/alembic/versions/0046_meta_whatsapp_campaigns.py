@@ -1,7 +1,7 @@
 """Phase D2c: native WhatsApp campaigns, recipients and the per-account outreach bucket.
 
 Revision ID: 0046_meta_whatsapp_campaigns
-Revises: 0043_meta_whatsapp
+Revises: 0044_meta_compliance
 
 New tables whatsapp_campaigns, whatsapp_campaign_recipients (Many's tables of the same name,
 tenant-scoped, audience from whatsapp_consent) and whatsapp_outreach_buckets (Many's Redis token
@@ -15,7 +15,7 @@ from sqlalchemy.dialects import postgresql
 from alembic import op
 
 revision = "0046_meta_whatsapp_campaigns"
-down_revision = "0043_meta_whatsapp"
+down_revision = "0044_meta_compliance"
 branch_labels = None
 depends_on = None
 
