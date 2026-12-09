@@ -245,6 +245,33 @@ def test_the_allowlist_never_contains_a_forbidden_prefix_or_an_unsafe_template()
         assert route.permission is None or route.permission in known, route
 
 
+def test_the_whatsapp_qr_code_routes_are_allowed_for_the_contact_permission_only() -> None:
+    # Many guards all four with manage_contacts, like the contacts routes, so they must carry the
+    # same SaaS permission as those (the cross-check against Many itself is
+    # scripts/test_many_proxy_allowlist.py).
+    contacts = many_routes.match("GET", "whatsapp/contacts", many_routes.ORG)
+    assert contacts is not None
+    account = "11111111-1111-1111-1111-111111111111"
+    qr = "22222222-2222-2222-2222-222222222222"
+    for method, path in (
+        ("GET", f"whatsapp/accounts/{account}/qr-codes"),
+        ("POST", f"whatsapp/accounts/{account}/qr-codes"),
+        ("GET", f"whatsapp/accounts/{account}/qr-codes/{qr}/image"),
+        ("DELETE", f"whatsapp/accounts/{account}/qr-codes/{qr}"),
+    ):
+        route = many_routes.match(method, path, many_routes.ORG)
+        assert route is not None, (method, path)
+        assert route.permission == contacts.permission and not route.staff_only, (method, path)
+    # Nothing else under a QR code is open: no PATCH, no other sub-path, no global spelling.
+    for method, path in (
+        ("PATCH", f"whatsapp/accounts/{account}/qr-codes/{qr}"),
+        ("GET", f"whatsapp/accounts/{account}/qr-codes/{qr}"),
+        ("GET", f"whatsapp/accounts/{account}/qr-codes/{qr}/image/extra"),
+    ):
+        assert many_routes.match(method, path, many_routes.ORG) is None, (method, path)
+    assert many_routes.match("GET", f"whatsapp/accounts/{account}/qr-codes", many_routes.GLOBAL) is None
+
+
 # --- role matrix: every allowlisted org route, every role ------------------------------------
 
 

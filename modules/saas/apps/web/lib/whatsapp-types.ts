@@ -93,6 +93,17 @@ export type CampaignStats = {
   row_count: number;
 };
 
+/** A Meta-managed message QR code (Many `whatsapp/accounts/{id}/qr-codes`). */
+export type WhatsappQrCode = {
+  id: string;
+  code: string;
+  label: string;
+  tag: string | null;
+  prefilled_message: string;
+  deep_link_url: string;
+  created_at: string;
+};
+
 export type OutreachHealth = {
   quality_rating?: string | null;
   messaging_limit_tier?: string | null;

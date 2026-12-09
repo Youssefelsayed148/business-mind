@@ -736,7 +736,7 @@ next to the WhatsApp tab row, so the same pages showed twice. Now: one item per 
 
 | Sidebar item | Path | Tabs | Who |
 |---|---|---|---|
-| WhatsApp | `/app/{o}/whatsapp` | Contacts, Templates, Campaigns, Health (unchanged shell) | Owner, Admin |
+| WhatsApp | `/app/{o}/whatsapp` | Contacts, Templates, Campaigns, QR codes (added 2026-12-09), Health | Owner, Admin |
 | Facebook | `/app/{o}/facebook` | Campaigns, Pages (new, read only) | every role |
 | Automations | `/app/{o}/automations` | none: one list of WhatsApp and Facebook campaigns, filter per channel, each row opens the campaign on its channel | Facebook rows every role, WhatsApp rows Owner and Admin |
 | Instagram (staff) | `/platform/instagram` | Accounts, Campaigns, Conversations | platform staff only (decision: no client Instagram tab) |

@@ -321,3 +321,17 @@
   overflow-wrap: anywhere;
   font-size: var(--text-sm);
 }
+
+/* QR codes tab: the link wraps instead of stretching the table, the actions wrap on a narrow screen. */
+.wa-qr-link {
+  display: inline-block;
+  max-inline-size: 22rem;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.85em;
+  overflow-wrap: anywhere;
+}
+.wa-qr-actions {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}

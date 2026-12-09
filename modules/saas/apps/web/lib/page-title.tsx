@@ -22,6 +22,7 @@ const ROUTES: [RegExp, string][] = [
   [/\/whatsapp\/campaigns\/[^/]+$/, "WhatsApp campaign"],
   [/\/whatsapp\/campaigns$/, "WhatsApp campaigns"],
   [/\/whatsapp\/health$/, "WhatsApp health"],
+  [/\/whatsapp\/qr-codes$/, "WhatsApp QR codes"],
   [/\/facebook\/campaigns$/, "Facebook campaigns"],
   [/\/facebook\/pages$/, "Facebook Pages"],
   [/\/automations$/, "Automations"],
