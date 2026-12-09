@@ -135,6 +135,9 @@ class Settings(BaseSettings):
     # --- AI conversation-continuation layer ---
     AI_ENABLED_GLOBAL: bool = True  # kill switch, independent of per-account toggles
     OPENAI_API_KEY: str = ""
+    # Any OpenAI-compatible endpoint (e.g. https://openrouter.ai/api/v1 with an
+    # OpenRouter key in OPENAI_API_KEY). Empty = the OpenAI default.
+    OPENAI_BASE_URL: str = ""
     AI_MODEL_NAME: str = "gpt-4o-mini"
     AI_REQUEST_TIMEOUT_SECONDS: float = 15.0
     AI_MAX_CONTEXT_TURNS: int = 10

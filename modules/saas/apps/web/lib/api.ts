@@ -765,6 +765,20 @@ export async function rotateChannelSecret(
   });
 }
 
+/**
+ * Staff "Connect to SaaS" (Facebook and WhatsApp): the server makes a new secret, hands it to
+ * Many itself and turns delegation on. No secret ever reaches the browser. Answers 404 while
+ * CHANNEL_AUTO_DELEGATE_ENABLED is off.
+ */
+export async function connectChannelDelegation(
+  connectionId: string,
+): Promise<PlatformChannelConnection & { delegation: "enabled" }> {
+  return api(`platform/channel-connections/${connectionId}/connect-delegation`, {
+    method: "POST",
+    body: {},
+  });
+}
+
 /** Staff "Check now": one signed pull to Many; returns the updated state. */
 export async function checkChannelHealth(
   connectionId: string,

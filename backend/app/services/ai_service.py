@@ -163,7 +163,10 @@ def generate_reply(
     messages = [{"role": "system", "content": system_prompt}] + history
 
     try:
-        client = OpenAI(api_key=settings.OPENAI_API_KEY, timeout=settings.AI_REQUEST_TIMEOUT_SECONDS)
+        client_kwargs = {"api_key": settings.OPENAI_API_KEY, "timeout": settings.AI_REQUEST_TIMEOUT_SECONDS}
+        if settings.OPENAI_BASE_URL:
+            client_kwargs["base_url"] = settings.OPENAI_BASE_URL
+        client = OpenAI(**client_kwargs)
         response = client.chat.completions.create(
             model=settings.AI_MODEL_NAME,
             messages=messages,

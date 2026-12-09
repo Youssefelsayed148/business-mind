@@ -53,6 +53,10 @@ class Settings(BaseSettings):
     # Phase 5: link Many leads to SaaS contacts (docs/DATA-UNIFICATION.md). Off: every route 404.
     data_unification_enabled: bool = False
     many_api_base_url: str = ""
+    # One-step "connect to SaaS" for Facebook and WhatsApp channels (default off: the route
+    # answers 404). Needs the Many proxy and the public https URL Many uses to reach this API.
+    channel_auto_delegate_enabled: bool = False
+    channel_saas_public_url: str = ""
     # How long a Many session token is reused; Many's own token lives 10 minutes by default.
     many_proxy_token_cache_seconds: int = Field(default=420, ge=30, le=540)
     # Per user, per minute, across every proxied Many call (G-06). 0 turns the limit off.
@@ -326,6 +330,16 @@ def validate_startup_settings(settings: Settings) -> None:
             raise RuntimeError("The Many proxy needs IDENTITY_V2_ENABLED and SSO_ISSUER_ENABLED.")
         if not settings.many_api_base_url.strip():
             raise RuntimeError("The Many proxy needs MANY_API_BASE_URL.")
+    if settings.channel_auto_delegate_enabled:
+        if not settings.many_proxy_enabled:
+            raise RuntimeError("CHANNEL_AUTO_DELEGATE_ENABLED needs MANY_PROXY_ENABLED.")
+        if not settings.channel_saas_public_url.strip():
+            raise RuntimeError("CHANNEL_AUTO_DELEGATE_ENABLED needs CHANNEL_SAAS_PUBLIC_URL.")
+        if (
+            settings.environment == "production"
+            and not settings.channel_saas_public_url.startswith("https://")
+        ):
+            raise RuntimeError("CHANNEL_SAAS_PUBLIC_URL must be https in production.")
     if settings.sso_issuer_enabled:
         from app.identity.sso import load_signing_key
 

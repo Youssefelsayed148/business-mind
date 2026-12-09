@@ -11,6 +11,7 @@ import { WorkspaceSwitcher } from "./workspace-switcher";
 import { ChannelIcon } from "./channel-icon";
 import { visibleMenu, type MenuEntry } from "./menu";
 import { ORG_ROLE_LABEL } from "./org-role";
+import { pageLabel } from "./page-title";
 import { useOrgRole } from "./use-org-role";
 import { VerifyBanner } from "./verify-banner";
 
