@@ -254,8 +254,8 @@ _ASSET_TAKEN = "This WhatsApp number is already connected to another organizatio
 @router.post(PREFIX + "/connect/callback", response_model=AccountOut)
 def whatsapp_connect_callback(
     payload: ConnectCallbackIn,
-    _csrf: CsrfOk,
     context: TenantContextDep,
+    _csrf: CsrfOk,
     settings: CurrentSettings,
 ) -> AccountOut:
     """Finish Embedded Signup and create (or reconnect) the native WhatsApp connection."""
@@ -453,7 +453,7 @@ def get_whatsapp_account(account_id: UUID, context: TenantContextDep) -> Account
 
 @router.patch(PREFIX + "/accounts/{account_id}/ai-settings", response_model=AccountOut)
 def update_whatsapp_ai_settings(
-    account_id: UUID, payload: AISettingsIn, _csrf: CsrfOk, context: TenantContextDep
+    account_id: UUID, payload: AISettingsIn, context: TenantContextDep, _csrf: CsrfOk
 ) -> AccountOut:
     _limit(context, "settings")
     account, connection = _account(context, account_id, lock=True)
@@ -480,7 +480,7 @@ def update_whatsapp_ai_settings(
 
 @router.delete(PREFIX + "/accounts/{account_id}", response_model=AccountOut)
 def disconnect_whatsapp_account(
-    account_id: UUID, _csrf: CsrfOk, context: TenantContextDep
+    account_id: UUID, context: TenantContextDep, _csrf: CsrfOk
 ) -> AccountOut:
     """Stop the number: no more inbound routing or sends, token removed. Reconnect with a
     new Embedded Signup. History stays; hard delete removes it."""
@@ -507,7 +507,7 @@ def disconnect_whatsapp_account(
 
 @router.delete(PREFIX + "/accounts/{account_id}/hard", status_code=status.HTTP_204_NO_CONTENT)
 def hard_delete_whatsapp_account(
-    account_id: UUID, _csrf: CsrfOk, context: TenantContextDep
+    account_id: UUID, context: TenantContextDep, _csrf: CsrfOk
 ) -> Response:
     """Delete the connection and everything hanging off it: account, token, consent rows,
     channel events, conversations and their messages, contact identities (FK cascades).
