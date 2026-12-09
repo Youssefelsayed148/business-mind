@@ -33,6 +33,22 @@ How to work (non-negotiable):
 First action now: read the files above, then reply with (a) what you understood in 10 lines, (b) anything in the docs that contradicts the code you see, (c) your scope and test list for step A1 (see the plan), and wait for the owner's OK. Do not write code in this first reply.
 ```
 
+## 1b. Start prompt: pull, clean, then work through the phases
+Paste this when you want the new session to prepare the checkout and begin.
+
+```
+Prepare the checkout, then start the phases. Do not write application code until the step scope below is approved.
+
+1. Clean start (read-only checks first, report them): run `git status`, `git branch --show-current`, `git remote -v`. If the tree has uncommitted changes or you are not on main, STOP and tell me; never discard changes. If clean: `git fetch origin`, `git checkout main`, `git pull --ff-only origin main`. Report the commit you are on (it must be at or after 96074d0, which contains docs/BUSINESS-MIND-STANDALONE-PLAN.md). Run `git branch -a` and list stale local branches that are already merged; tell me, do not delete without my OK.
+2. Read in order: CLAUDE.md, docs/BUSINESS-MIND-STANDALONE-PLAN.md, docs/STANDALONE-HANDOFF-PROMPT.md sections 2 and 3, docs/MERGE-PROGRESS.md (Last session), then for Phase A docs/W1-ONBOARDING-DESIGN.md, docs/IDENTITY-DESIGN.md, modules/saas/DECISIONS.md (ADR-021, 025, 026).
+3. Create a work branch from main named claude/<short-topic>-<date>. One draft PR per step; never push to main; never merge without my OK.
+4. Phase order: A (steps A1, A2, A3, A4, A6; A5 email is DEFERRED), then C, with B (structure only, flag OFF) beside them; D and E later. Phases are in docs/BUSINESS-MIND-STANDALONE-PLAN.md section 6.
+5. For each step post first: scope, exact files and commands, test list, and a "what you will see" list. Wait for my OK. After I approve a phase scope, do not re-ask for each small step inside it.
+6. At the end of each step: run the tests on a throwaway database (print host and name first), run `python scripts/check_instagram_frozen.py`, show me the result in the browser where there is UI, write the report (changes, files, commands and results, what was NOT run), update docs/MERGE-PROGRESS.md, and wait for "continue".
+
+Begin with step 1 now and reply with the results. Then give the scope and test list for step A1 and wait.
+```
+
 ## 2. Staging facts (as of 2026-12-09)
 - Server: `ssh root@galaxy` (owner's VPS, shared with other sites; touch only `/opt/business-mind`). Checkout on `main`; deploy with `scripts/platform.sh up --build` (it sources `scripts/staging/common.sh`; a plain `docker compose` fails with "required variable LETSENCRYPT_DIR is missing").
 - URLs: web `https://business-mind.theosirislabs.com`, API `https://api.business-mind.theosirislabs.com`, Many `https://many.business-mind.theosirislabs.com`. `EDGE_MODE=proxied` (host Caddy/nginx in front, containers on `PROXIED_PORT=18080`).
