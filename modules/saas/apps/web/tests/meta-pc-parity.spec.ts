@@ -258,3 +258,136 @@ test("Channels with the flag off keeps the Many sections and makes no native cal
   expect(calls.filter((call) => call.includes("/meta/"))).toEqual([]);
   expect(calls).toContain(`GET many/orgs/${META_TENANT}/whatsapp/accounts`);
 });
+
+// --- WhatsApp Embedded Signup (stubbed SDK; no script from Meta is loaded) -------------------
+
+/**
+ * A stub window.FB. "finish": Meta's popup posts the number details from a facebook.com
+ * origin, then login answers with a code. "cancel": the popup is closed (no code).
+ */
+async function stubEmbeddedSignup(page: Page, mode: "finish" | "cancel") {
+  await page.addInitScript((signupMode) => {
+    (window as unknown as { FB: unknown }).FB = {
+      init: () => undefined,
+      login: (cb: (r: unknown) => void, options: { config_id: string }) => {
+        (window as unknown as { __waLoginOptions: unknown }).__waLoginOptions =
+          options;
+        if (signupMode === "cancel") {
+          cb({ status: "unknown", authResponse: null });
+          return;
+        }
+        const details = JSON.stringify({
+          type: "WA_EMBEDDED_SIGNUP",
+          event: "FINISH",
+          data: { phone_number_id: "109876543210", waba_id: "200300400500" },
+        });
+        // From an origin that is not Meta's: must be ignored.
+        window.dispatchEvent(
+          new MessageEvent("message", {
+            data: details.replace("109876543210", "999"),
+            origin: "https://evil.example",
+          }),
+        );
+        window.dispatchEvent(
+          new MessageEvent("message", {
+            data: details,
+            origin: "https://www.facebook.com",
+          }),
+        );
+        setTimeout(
+          () =>
+            cb({ status: "connected", authResponse: { code: "stub-es-code" } }),
+          0,
+        );
+      },
+    };
+  }, mode);
+}
+
+test("WhatsApp connect: start, Embedded Signup, callback, and the number is listed", async ({
+  page,
+}) => {
+  const calls: string[] = [];
+  const bodies: Record<string, unknown> = {};
+  await stubEmbeddedSignup(page, "finish");
+  await setupWhatsapp(page, { calls, bodies });
+  await page.goto(URL_CHANNELS);
+  const panel = page.getByTestId("meta-whatsapp-numbers");
+  await expect(panel.getByTestId("meta-state-empty")).toBeVisible();
+  await shot(page, "04-whatsapp-connect-empty");
+  await panel.getByTestId("meta-connect-whatsapp").click();
+  await expect(page.getByTestId("meta-whatsapp-note")).toContainText(
+    "Acme support · +1 555-010-0199 connected.",
+  );
+  await expect(panel.getByTestId(`meta-account-${NUMBER.id}`)).toBeVisible();
+  expect(bodies.callback).toEqual({
+    code: "stub-es-code",
+    phone_number_id: "109876543210",
+    waba_id: "200300400500",
+    state: "state-wa",
+  });
+  expect(
+    await page.evaluate(
+      () => (window as unknown as { __waLoginOptions: unknown }).__waLoginOptions,
+    ),
+  ).toEqual({
+    config_id: "cfg-wa-1",
+    response_type: "code",
+    override_default_response_type: true,
+  });
+  expect(calls).toContain(`GET ${WA}/connect/start`);
+  await shot(page, "05-whatsapp-connected");
+});
+
+test("WhatsApp connect: closing signup sends nothing to the API", async ({
+  page,
+}) => {
+  const calls: string[] = [];
+  await stubEmbeddedSignup(page, "cancel");
+  await setupWhatsapp(page, { calls });
+  await page.goto(URL_CHANNELS);
+  const panel = page.getByTestId("meta-whatsapp-numbers");
+  await panel.getByTestId("meta-connect-whatsapp").click();
+  await expect(page.getByTestId("meta-whatsapp-note")).toContainText(
+    "WhatsApp signup was closed before it finished.",
+  );
+  expect(calls).not.toContain(`POST ${WA}/connect/callback`);
+});
+
+test("WhatsApp connect: the API's refusal is shown in words", async ({ page }) => {
+  await stubEmbeddedSignup(page, "finish");
+  await setupWhatsapp(page, {
+    callback: {
+      status: 409,
+      code: "ASSET_ALREADY_CONNECTED",
+      message:
+        "This WhatsApp number is already connected to another organization.",
+    },
+  });
+  await page.goto(URL_CHANNELS);
+  await page
+    .getByTestId("meta-whatsapp-numbers")
+    .getByTestId("meta-connect-whatsapp")
+    .click();
+  await expect(page.getByTestId("meta-whatsapp-note")).toContainText(
+    "already connected to another organization",
+  );
+});
+
+test("WhatsApp pages without a number lead to the connect button on Channels", async ({
+  page,
+}) => {
+  await setupWhatsapp(page);
+  await page.goto(`/app/${META_TENANT}/whatsapp/contacts`);
+  const open = page.getByRole("link", { name: "Open channels" });
+  await expect(open).toHaveAttribute(
+    "href",
+    `/app/${META_TENANT}/channels#whatsapp`,
+  );
+  await open.click();
+  await expect(
+    page
+      .getByTestId("meta-whatsapp-numbers")
+      .getByTestId("meta-connect-whatsapp"),
+  ).toBeVisible();
+});

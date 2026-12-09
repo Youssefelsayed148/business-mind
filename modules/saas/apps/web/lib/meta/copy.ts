@@ -446,6 +446,13 @@ export const META_COPY = {
     deleted: "WhatsApp number permanently deleted.",
     actionFailed: "The number could not be changed. Try again.",
     readOnly: "Read only",
+    connectHint:
+      "Connect opens Meta's WhatsApp signup in a popup: choose or create your WhatsApp Business account and verify the number there.",
+    connected: (name: string) => `${name} connected.`,
+    cancelled: "WhatsApp signup was closed before it finished. Nothing was connected.",
+    noDetails:
+      "WhatsApp signup did not send the number details. Nothing was connected. Try again.",
+    sdkFailed: "Could not open WhatsApp signup. Check your connection and try again.",
   },
   shell: {
     title: "Channels (native)",

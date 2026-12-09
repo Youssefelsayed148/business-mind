@@ -147,7 +147,7 @@ export function WhatsappCampaignsPanel({ tenantId }: { tenantId: string }) {
             <MetaEmpty
               message={COPY.noNumber}
               action={
-                <LinkButton href={`/app/${tenantId}/channels`}>
+                <LinkButton href={`/app/${tenantId}/channels#whatsapp`}>
                   {COPY.openChannels}
                 </LinkButton>
               }
@@ -607,7 +607,7 @@ export function WhatsappCampaignForm({ tenantId }: { tenantId: string }) {
         isEmpty={(rows) => rows.length === 0}
         emptyMessage={COPY.noNumber}
         emptyAction={
-          <LinkButton href={`/app/${tenantId}/channels`}>
+          <LinkButton href={`/app/${tenantId}/channels#whatsapp`}>
             {COPY.openChannels}
           </LinkButton>
         }

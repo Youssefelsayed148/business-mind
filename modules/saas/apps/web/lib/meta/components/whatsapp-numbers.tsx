@@ -6,17 +6,21 @@ import { orgRoleSatisfies } from "../../org-role";
 import { ConfirmAction, LinkButton, Notice, Switch } from "../../ui";
 import { useOrgRole } from "../../use-org-role";
 import { META_COPY } from "../copy";
+import { MetaError } from "../client";
 import { useMetaResource, type MetaResourceState } from "../hooks";
 import type { MetaAccount, WhatsappNumber } from "../types";
 import {
+  connectWhatsappNumber,
   disconnectWhatsappNumber,
   hardDeleteWhatsappNumber,
   listWhatsappNumbers,
   setWhatsappNumberAi,
   whatsappNumberAsAccount,
   whatsappNumberName,
+  WhatsappSignupError,
 } from "../whatsapp";
 import { MetaAccountList } from "./account-card";
+import { MetaConnectButton } from "./connect-button";
 
 import "@/app/meta-shell.css";
 
@@ -25,9 +29,9 @@ type Note = { tone: "info" | "error"; text: string };
 const COPY = META_COPY.whatsappNumbers;
 
 /**
- * The native WhatsApp numbers of one organization on the Channels page: health, the bot
- * switch, disconnect and (Owner) permanent delete. Every member reads; Admin changes,
- * Owner deletes; the API enforces the same again.
+ * The native WhatsApp numbers of one organization on the Channels page: connect through
+ * Embedded Signup, health, the bot switch, disconnect and (Owner) permanent delete. Every
+ * member reads; Admin connects and changes, Owner deletes; the API enforces the same again.
  */
 export function WhatsappNumbersPanel({
   tenantId,
@@ -72,6 +76,53 @@ export function WhatsappNumbersPanel({
     }
   }
 
+  /**
+   * Embedded Signup, then the API callback. Failures with a reason the person can act on
+   * (signup closed, number owned elsewhere, no bot yet, expired session) become the panel
+   * note; anything else is rethrown so the button shows its own failed or forbidden state.
+   */
+  async function connect() {
+    setNote(null);
+    try {
+      const number = await connectWhatsappNumber(tenantId);
+      setNote({ tone: "info", text: COPY.connected(whatsappNumberName(number)) });
+      reload();
+    } catch (caught: unknown) {
+      if (caught instanceof WhatsappSignupError) {
+        setNote({
+          tone: "error",
+          text:
+            caught.kind === "cancelled"
+              ? COPY.cancelled
+              : caught.kind === "no_details"
+                ? COPY.noDetails
+                : COPY.sdkFailed,
+        });
+        return;
+      }
+      if (
+        caught instanceof MetaError &&
+        [400, 409, 502, 503].includes(caught.status) &&
+        caught.message
+      ) {
+        setNote({ tone: "error", text: caught.message });
+        return;
+      }
+      throw caught;
+    }
+  }
+
+  const connectButton = (
+    <div data-testid="meta-whatsapp-connect">
+      <MetaConnectButton
+        platform="whatsapp"
+        allowed={canChange}
+        onConnect={connect}
+      />
+      {canChange && <p className="muted">{COPY.connectHint}</p>}
+    </div>
+  );
+
   return (
     <section
       id="whatsapp"
@@ -86,11 +137,16 @@ export function WhatsappNumbersPanel({
           <Notice message={note.text} tone={note.tone} scope="item" />
         </div>
       )}
+      {state.kind === "ready" &&
+        state.data.length > 0 &&
+        canChange &&
+        connectButton}
       <MetaAccountList
         state={accounts}
         platform="whatsapp"
         onRetry={reload}
         homeHref={homeHref}
+        emptyAction={connectButton}
         renderActions={(account) => {
           const number = numbers.get(account.id);
           if (!number) return null;

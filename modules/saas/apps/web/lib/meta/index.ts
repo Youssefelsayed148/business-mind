@@ -64,6 +64,10 @@ export {
   type InstagramPendingConnect,
 } from "./instagram";
 export {
+  connectWhatsappNumber,
+  runWhatsappEmbeddedSignup,
+  WhatsappSignupError,
+  type WhatsappSignupResult,
   disconnectWhatsappNumber,
   hardDeleteWhatsappNumber,
   listWhatsappNumbers,
