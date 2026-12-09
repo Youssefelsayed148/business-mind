@@ -5,10 +5,14 @@ channel is connected, the playground was used), so it cannot drift. Only skips a
 stored (``onboarding_state``). A step that cannot be used yet is ``locked`` with a machine code
 the web app turns into a plain sentence:
 
-* ``workspace_pending``: the organization has no Many workspace yet (staff map it, decision D5);
-* ``not_available_yet``: the screen for this step ships in a later phase (W2 bots and knowledge,
-  W3.5 channels); the constants below are the single place to flip when it does;
+* ``workspace_pending``: the organization has no Many workspace yet (staff map it, decision D5).
+  Only while ``META_NATIVE_ENABLED`` is off; with it on, channels are connected natively (A3);
+* ``not_available_yet``: the screen for this step is switched off (channels: the native Meta
+  flag; documents and test: ``CLIENT_OWNED_BOTS_ENABLED``);
 * ``email_unverified``: the check is required and the user has not verified their address.
+
+A3 (true state): with ``META_NATIVE_ENABLED`` on, the channels step is done only by an active
+native connection; the documents step is done only by an indexed (``ingested``) source.
 """
 
 from dataclasses import dataclass
@@ -26,10 +30,6 @@ from app.db.models.knowledge import Source
 
 STEP_KEYS = ("profile", "channels", "documents", "bot", "test")
 
-# Flip these when the real screens exist (W2: client-owned bots and knowledge; W3.5: channels).
-CLIENT_KNOWLEDGE_AVAILABLE = False
-CLIENT_CHANNELS_AVAILABLE = False
-
 
 @dataclass
 class StepView:
@@ -45,23 +45,27 @@ def _state(db: OrmSession, tenant_id: UUID) -> OnboardingState | None:
     return db.get(OnboardingState, tenant_id)
 
 
-def _derived_done(db: OrmSession, tenant: Tenant) -> dict[str, bool]:
+def _derived_done(db: OrmSession, tenant: Tenant, settings: Settings) -> dict[str, bool]:
     tid = tenant.id
+    if settings.meta_native_enabled:
+        channel_done = (
+            (ChannelConnection.tenant_id == tid)
+            & (ChannelConnection.mode == "native")
+            & (ChannelConnection.status == "active")
+        )
+    else:
+        channel_done = (ChannelConnection.tenant_id == tid) & (
+            ChannelConnection.status != "revoked"
+        )
     has_bot = bool(
         db.scalar(select(exists().where(Bot.tenant_id == tid, Bot.status != "archived")))
     )
     return {
         "profile": has_bot and bool(tenant.name.strip()),
-        "channels": bool(
-            db.scalar(
-                select(
-                    exists().where(
-                        ChannelConnection.tenant_id == tid, ChannelConnection.status != "revoked"
-                    )
-                )
-            )
+        "channels": bool(db.scalar(select(exists().where(channel_done)))),
+        "documents": bool(
+            db.scalar(select(exists().where(Source.tenant_id == tid, Source.status == "ingested")))
         ),
-        "documents": bool(db.scalar(select(exists().where(Source.tenant_id == tid)))),
         "bot": bool(
             db.scalar(select(exists().where(Bot.tenant_id == tid, Bot.status == "active")))
         ),
@@ -80,13 +84,12 @@ def _derived_done(db: OrmSession, tenant: Tenant) -> dict[str, bool]:
 def _lock(key: str, tenant: Tenant, settings: Settings, user: User) -> str | None:
     unverified = settings.email_verification_required and user.email_verified_at is None
     if key == "channels":
-        if tenant.many_workspace_id is None:
-            return "workspace_pending"
-        if not CLIENT_CHANNELS_AVAILABLE:
-            return "not_available_yet"
+        if not settings.meta_native_enabled:
+            # Delegated (Many) channels: unchanged until the native engine is switched on.
+            return "workspace_pending" if tenant.many_workspace_id is None else "not_available_yet"
         return "email_unverified" if unverified else None
     if key in ("documents", "test"):
-        if not (CLIENT_KNOWLEDGE_AVAILABLE or settings.client_owned_bots_enabled):
+        if not settings.client_owned_bots_enabled:
             return "not_available_yet"
         return "email_unverified" if unverified else None
     return None
@@ -95,7 +98,7 @@ def _lock(key: str, tenant: Tenant, settings: Settings, user: User) -> str | Non
 def build_view(db: OrmSession, tenant: Tenant, user: User, settings: Settings) -> dict[str, Any]:
     state = _state(db, tenant.id)
     skipped = set(state.skipped_steps) if state else set()
-    done = _derived_done(db, tenant)
+    done = _derived_done(db, tenant, settings)
     steps: list[StepView] = []
     for key in STEP_KEYS:
         status = "done" if done[key] else ("skipped" if key in skipped else "todo")
