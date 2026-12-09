@@ -41,6 +41,11 @@ class Settings(BaseSettings):
     META_GRAPH_API_VERSION: str = "v26.0"
     META_MOCK_PRIVATE_REPLIES: bool = False
 
+    # W3: organization-scoped Instagram routes (/org-channels) for client logins, and the
+    # caller's own workspace (X-Workspace-Id) for campaign list/create and the mock connect.
+    # Off = every route answers exactly as before and /org-channels returns 404.
+    INSTAGRAM_WORKSPACE_SCOPING: bool = False
+
     # WhatsApp Cloud API Embedded Signup: the frontend's FB.login() call
     # needs a config_id identifying the Embedded Signup flow configured in
     # the Meta App dashboard (Business Settings > WhatsApp > Embedded

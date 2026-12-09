@@ -15,6 +15,9 @@ CLIENT_SCOPED_ROUTE_PREFIXES = (
     "/whatsapp",
     "/facebook",
     "/privacy/contact-erasure",
+    # W3: organization-scoped Meta channel routes; each answers 404 unless
+    # INSTAGRAM_WORKSPACE_SCOPING is on and checks the workspace membership itself.
+    "/org-channels",
 )
 # Exact, not a prefix: a route added later under /workspaces stays denied until reviewed.
 CLIENT_SCOPED_EXACT_ROUTES = ("/auth/me", "/workspaces/me")

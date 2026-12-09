@@ -227,3 +227,8 @@
 .mc-option {
   border-radius: var(--radius);
 }
+.mc-channel-tile[data-channel="instagram"] {
+  background: var(--warning-soft);
+  border-color: transparent;
+  color: var(--warning);
+}
