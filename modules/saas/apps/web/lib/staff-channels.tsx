@@ -78,12 +78,14 @@ function ConnectionActions({
   onAction,
   onRotate,
   onCheck,
+  onConnect,
 }: {
   connection: api.PlatformChannelConnection;
   busy: boolean;
   onAction: (id: string, action: "pause" | "resume" | "revoke") => void;
   onRotate: (id: string) => void;
   onCheck: (id: string) => void;
+  onConnect: (id: string) => void;
 }) {
   if (connection.status === "revoked") {
     return <span className="muted">No actions</span>;
@@ -115,6 +117,17 @@ function ConnectionActions({
       >
         Check now
       </Button>
+      {connection.channel !== "instagram" && (
+        <ConfirmAction
+          title="Connect this channel to the SaaS?"
+          description="The SaaS bot will answer this channel instead of Many's own AI. A new secret is created and sent to Many by the server; you never see it. The previous secret works for 24 hours."
+          confirmLabel="Connect"
+          disabled={busy}
+          onConfirm={() => onConnect(connection.id)}
+        >
+          Connect to SaaS
+        </ConfirmAction>
+      )}
       <ConfirmAction
         title="Rotate the connection secret?"
         description="Many keeps accepting the previous secret for 24 hours. The new secret is shown once and must be stored in Many."
@@ -528,6 +541,12 @@ export function OrganizationChannels({
                       void run(
                         () => api.checkChannelHealth(id),
                         "Health check completed.",
+                      )
+                    }
+                    onConnect={(id) =>
+                      void run(
+                        () => api.connectChannelDelegation(id),
+                        "Connected: the SaaS bot now answers this channel.",
                       )
                     }
                   />
