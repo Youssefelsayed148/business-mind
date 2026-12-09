@@ -10,6 +10,7 @@ async def fetch_instagram_media(
     access_token: str,
     limit: int = 25,
     after: str | None = None,
+    ig_user_id: str | None = None,
 ) -> dict:
     """Fetch the connected Instagram account's published media for the post picker.
 
@@ -22,7 +23,9 @@ async def fetch_instagram_media(
     Endpoint: GET /me/media (Instagram Login, instagram_business_basic scope).
     """
     logger.info("Fetching Instagram media list", extra={"limit": limit, "has_cursor": bool(after)})
-    client = MetaGraphClient(base_url=f"https://graph.instagram.com/{settings.META_GRAPH_API_VERSION}")
+    unified = settings.INSTAGRAM_UNIFIED_LOGIN and bool(ig_user_id)
+    host = "graph.facebook.com" if unified else "graph.instagram.com"
+    client = MetaGraphClient(base_url=f"https://{host}/{settings.META_GRAPH_API_VERSION}")
     params = {
         "fields": "id,caption,media_type,media_url,permalink,thumbnail_url,timestamp",
         "limit": limit,
@@ -31,7 +34,7 @@ async def fetch_instagram_media(
         params["after"] = after
 
     try:
-        result = await client.get("/me/media", access_token=access_token, params=params)
+        result = await client.get(f"/{ig_user_id}/media" if unified else "/me/media", access_token=access_token, params=params)
     finally:
         await client.close()
 

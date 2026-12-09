@@ -115,6 +115,9 @@ async def meta_connect_callback(
 
     redirect_uri = f"{settings.APP_BASE_URL}/meta/connect/callback"
 
+    if settings.INSTAGRAM_UNIFIED_LOGIN:
+        return await _connect_unified(db, code, redirect_uri, workspace_id, reconnect_account_id)
+
     try:
         short_lived = await exchange_code_for_short_lived_token(code, redirect_uri)
         long_lived = await exchange_for_long_lived_token(short_lived["access_token"])
@@ -155,6 +158,66 @@ async def meta_connect_callback(
     except Exception:
         db.rollback()
         raise
+    result = "reconnected" if reconnect_account_id else "connected"
+    return RedirectResponse(url=f"{settings.FRONTEND_URL}/accounts?{result}=true")
+
+
+async def _connect_unified(db: Session, code: str, redirect_uri: str, workspace_id, reconnect_account_id):
+    """Unified Login callback: one token can cover several shared accounts."""
+    from app.integrations.meta import oauth_unified as unified
+    from app.services.meta_grant_identity import _unified_instagram_identity
+
+    fail = RedirectResponse(url=f"{settings.FRONTEND_URL}/accounts?error=oauth_failed")
+    try:
+        token = (await unified.exchange_unified_code(code, redirect_uri))["access_token"]
+        business_id = await unified.fetch_client_business_id(token)
+        shared = await unified.fetch_assigned_accounts(token)
+    except MetaAPIError:
+        logger.error("Unified Login grant verification failed")
+        return fail
+    if not shared or not business_id:
+        return fail
+
+    workspace = db.query(Workspace).filter(Workspace.id == workspace_id).first()
+    if not workspace:
+        raise HTTPException(status_code=404, detail="Workspace not found")
+    connected = 0
+    try:
+        for item in shared:
+            account = db.query(InstagramAccount).filter(
+                InstagramAccount.ig_user_id == item["ig_user_id"]
+            ).with_for_update().first()
+            if account and account.workspace_id != workspace_id:
+                raise HTTPException(status_code=409, detail="Account already connected")
+            if reconnect_account_id and (not account or str(account.id) != reconnect_account_id):
+                continue
+            if account and account.status == "erasure_pending":
+                raise HTTPException(status_code=409, detail="Account erasure pending")
+            if account is None:
+                account = InstagramAccount(id=uuid.uuid4(), workspace_id=workspace.id,
+                                           ig_user_id=item["ig_user_id"])
+                db.add(account)
+            account.ig_username = item["username"]
+            account.status = "connected"
+            db.flush()
+            store_encrypted_token(db, workspace.id, account.id, token, expires_at=None, commit=False)
+            save_grant(db, _unified_instagram_identity(business_id, item["ig_user_id"]),
+                       account, item["ig_user_id"])
+            write_audit_log(db, "account_connected", "Provider grant connected", actor=None,
+                            entity_type="account", entity_id=account.id, commit=False)
+            connected += 1
+        if not connected:
+            db.rollback()
+            raise HTTPException(status_code=409, detail="Reconnect grant mismatch")
+        db.commit()
+    except Exception:
+        db.rollback()
+        raise
+    for item in shared:
+        try:
+            await unified.subscribe_account(token, item["ig_user_id"])
+        except MetaAPIError:
+            logger.warning("Instagram webhook subscription failed", extra={"ig_user_id": item["ig_user_id"]})
     result = "reconnected" if reconnect_account_id else "connected"
     return RedirectResponse(url=f"{settings.FRONTEND_URL}/accounts?{result}=true")
 
