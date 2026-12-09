@@ -28,6 +28,7 @@ from app.knowledge.router import router as knowledge_router
 from app.linking.client_router import router as linking_client_router
 from app.linking.router import audit_router as linking_audit_router
 from app.linking.router import router as linking_router
+from app.assistant.router import router as assistant_router
 from app.onboarding.router import router as onboarding_router
 from app.platform.bots import router as platform_bots_router
 from app.platform.router import router as platform_router
@@ -135,6 +136,7 @@ def create_app() -> FastAPI:
     application.include_router(platform_bots_router)
     application.include_router(provisioning_router)
     application.include_router(onboarding_router)
+    application.include_router(assistant_router)
     application.include_router(capabilities_router)
     install_error_handlers(application)
     return application
