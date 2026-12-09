@@ -29,7 +29,7 @@ export function MetadataBlock({ metadata }: { metadata: Record<string, unknown> 
             <dl className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
               {entries.map(([key, value]) => (
                 <div key={key} className="rounded-lg border border-slate-200 bg-white p-3">
-                  <dt className="text-xs font-semibold uppercase tracking-wide text-slate-500">{labelForKey(key)}</dt>
+                  <dt className="text-xs font-semibold uppercase text-slate-500">{labelForKey(key)}</dt>
                   <dd className="mt-1 max-h-28 overflow-auto whitespace-pre-wrap break-words font-mono text-xs leading-5 text-slate-800">
                     {formatValue(value)}
                   </dd>

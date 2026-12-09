@@ -14,12 +14,12 @@ import { EmptyState } from "@/components/ui/EmptyState";
 import { Field, Select, TextArea } from "@/components/ui/Field";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { Panel } from "@/components/ui/Panel";
-import { LiveStatusDot } from "@/components/ui/LiveStatusDot";
 import { TableSkeleton } from "@/components/ui/Skeleton";
 import { TableWrap, tableClass, tdClass, thClass, theadRowClass, trClass } from "@/components/ui/Table";
 import { api } from "@/lib/api";
 import { useCan } from "@/lib/permissions";
 import { useToast } from "@/components/ToastProvider";
+import { formatDateTime, humanize } from "@/lib/format";
 import type {
   AISettingsPayload,
   FacebookAISettingsPayload,
@@ -612,7 +612,7 @@ export default function AccountsPage() {
 
       <Panel>
         <div className="mb-4">
-          <h2 className="text-lg font-bold text-ink">Connected accounts</h2>
+          <h2 className="font-display text-base font-semibold text-ink">Connected accounts</h2>
           <p className="mt-1 text-sm text-muted">
             Review account status, token expiry, and lifecycle actions.
           </p>
@@ -654,70 +654,50 @@ export default function AccountsPage() {
                           {account.username || account.ig_user_id}
                         </span>
                       </td>
-                      <td className={tdClass}>{account.account_type || "Business"}</td>
+                      <td className={tdClass}>{humanize(account.account_type, "Business")}</td>
                       <td className={tdClass}>
-                        <span className="inline-flex items-center gap-2">
-                          <LiveStatusDot tone={isConnected ? "success" : "warning"} />
-                          <Badge value={expiryStatus(account).toLowerCase().replaceAll(" ", "_")} />
-                        </span>
+                        <Badge value={expiryStatus(account).toLowerCase().replaceAll(" ", "_")} />
                       </td>
+                      <td className={`${tdClass} whitespace-nowrap`}>{formatDateTime(account.expires_at)}</td>
+                      <td className={`${tdClass} whitespace-nowrap`}>{formatDateTime(account.updated_at || account.created_at)}</td>
+                      {/* Actions live in a div: a td set to display:flex drops out of table layout and misaligns the row. */}
                       <td className={tdClass}>
-                        {account.expires_at
-                          ? new Date(account.expires_at).toLocaleString()
-                          : "Not available"}
-                      </td>
-                      <td className={tdClass}>
-                        {account.updated_at || account.created_at
-                          ? new Date(
-                              account.updated_at || account.created_at || ""
-                            ).toLocaleString()
-                          : "Not available"}
-                      </td>
-                      <td className={`${tdClass} flex flex-wrap gap-2`}>
-                        <Button
-                          type="button"
-                          variant="secondary"
-                          className="gap-2"
-                          onClick={() => setExpandedId(expandedId === account.id ? null : account.id)}
-                        >
-                          <Bot className="h-4 w-4" aria-hidden="true" />
-                          {account.ai_enabled ? "AI Settings" : "Enable AI"}
-                        </Button>
-                        {canManageAccounts ? (
+                        <div className="flex flex-wrap items-center gap-2">
                           <Button
                             type="button"
                             variant="secondary"
-                            disabled={!isDisconnected || isReconnecting}
-                            onClick={() => reconnect(account.id)}
+                            onClick={() => setExpandedId(expandedId === account.id ? null : account.id)}
                           >
-                            {isReconnecting ? "Redirecting..." : "Reconnect"}
+                            <Bot aria-hidden="true" />
+                            {account.ai_enabled ? "AI settings" : "Enable AI"}
                           </Button>
-                        ) : null}
-                        {canDisconnectAccounts ? (
-                          <Button
-                            type="button"
-                            variant="danger"
-                            disabled={!isConnected}
-                            onClick={() => disconnect(account.id)}
-                          >
-                            Disconnect
-                          </Button>
-                        ) : null}
-                        {canDeleteAccounts ? (
-                          <Button
-                            type="button"
-                            variant="danger"
-                            disabled={isDeleting}
-                            onClick={() => setConfirmDeleteId(account.id)}
-                            title="Permanently delete account and all data"
-                          >
-                            <Trash2 className="h-4 w-4" aria-hidden="true" />
-                            <span className="sr-only">Delete</span>
-                          </Button>
-                        ) : null}
-                        {!canManageAccounts && !canDisconnectAccounts && !canDeleteAccounts ? (
-                          <span className="text-sm text-muted">Read only</span>
-                        ) : null}
+                          {/* Reconnect only when it can actually be used, instead of a greyed-out button. */}
+                          {canManageAccounts && isDisconnected ? (
+                            <Button type="button" variant="edit" disabled={isReconnecting} onClick={() => reconnect(account.id)}>
+                              {isReconnecting ? "Redirecting…" : "Reconnect"}
+                            </Button>
+                          ) : null}
+                          {canDisconnectAccounts && isConnected ? (
+                            <Button type="button" variant="archive" onClick={() => disconnect(account.id)}>
+                              Disconnect
+                            </Button>
+                          ) : null}
+                          {canDeleteAccounts ? (
+                            <button
+                              type="button"
+                              disabled={isDeleting}
+                              onClick={() => setConfirmDeleteId(account.id)}
+                              title="Permanently delete account and all data"
+                              aria-label="Delete account"
+                              className="inline-flex h-8 w-8 items-center justify-center rounded-md text-subtle transition-colors hover:bg-red-50 hover:text-red-600 disabled:opacity-50"
+                            >
+                              <Trash2 className="h-4 w-4" aria-hidden="true" />
+                            </button>
+                          ) : null}
+                          {!canManageAccounts && !canDisconnectAccounts && !canDeleteAccounts ? (
+                            <span className="text-sm text-muted">Read only</span>
+                          ) : null}
+                        </div>
                       </td>
                     </tr>
                     {expandedId === account.id ? (
@@ -746,7 +726,7 @@ export default function AccountsPage() {
       <Panel>
         <div className="mb-4 flex items-center justify-between">
           <div>
-            <h2 className="text-lg font-bold text-ink">WhatsApp numbers</h2>
+            <h2 className="font-display text-base font-semibold text-ink">WhatsApp numbers</h2>
             <p className="mt-1 text-sm text-muted">
               Reactive AI replies to inbound WhatsApp messages, within Meta&apos;s 24-hour customer service window.
             </p>
@@ -786,35 +766,26 @@ export default function AccountsPage() {
                         </td>
                         <td className={tdClass}>
                           <span className="inline-flex items-center gap-2">
-                            <LiveStatusDot tone={isConnected ? "success" : "warning"} />
                             <Badge value={account.status || "connected"} />
                           </span>
                         </td>
+                        <td className={`${tdClass} whitespace-nowrap`}>{formatDateTime(account.updated_at || account.created_at)}</td>
                         <td className={tdClass}>
-                          {account.updated_at || account.created_at
-                            ? new Date(account.updated_at || account.created_at || "").toLocaleString()
-                            : "Not available"}
-                        </td>
-                        <td className={`${tdClass} flex flex-wrap gap-2`}>
-                          <Button
-                            type="button"
-                            variant="secondary"
-                            className="gap-2"
-                            onClick={() => setWhatsappExpandedId(whatsappExpandedId === account.id ? null : account.id)}
-                          >
-                            <Bot className="h-4 w-4" aria-hidden="true" />
-                            {account.ai_enabled ? "AI Settings" : "Enable AI"}
-                          </Button>
-                          {canDisconnectAccounts ? (
+                          <div className="flex flex-wrap items-center gap-2">
                             <Button
                               type="button"
-                              variant="danger"
-                              disabled={!isConnected}
-                              onClick={() => disconnectWhatsapp(account.id)}
+                              variant="secondary"
+                              onClick={() => setWhatsappExpandedId(whatsappExpandedId === account.id ? null : account.id)}
                             >
-                              Disconnect
+                              <Bot aria-hidden="true" />
+                              {account.ai_enabled ? "AI settings" : "Enable AI"}
                             </Button>
-                          ) : null}
+                            {canDisconnectAccounts && isConnected ? (
+                              <Button type="button" variant="archive" onClick={() => disconnectWhatsapp(account.id)}>
+                                Disconnect
+                              </Button>
+                            ) : null}
+                          </div>
                         </td>
                       </tr>
                       {whatsappExpandedId === account.id ? (
@@ -843,7 +814,7 @@ export default function AccountsPage() {
       <Panel>
         <div className="mb-4 flex items-center justify-between">
           <div>
-            <h2 className="text-lg font-bold text-ink">Facebook Pages</h2>
+            <h2 className="font-display text-base font-semibold text-ink">Facebook Pages</h2>
             <p className="mt-1 text-sm text-muted">
               Comment-to-DM campaigns and reactive AI replies for connected Facebook Pages.
             </p>
@@ -883,35 +854,26 @@ export default function AccountsPage() {
                         </td>
                         <td className={tdClass}>
                           <span className="inline-flex items-center gap-2">
-                            <LiveStatusDot tone={isConnected ? "success" : "warning"} />
                             <Badge value={page.status || "connected"} />
                           </span>
                         </td>
+                        <td className={`${tdClass} whitespace-nowrap`}>{formatDateTime(page.updated_at || page.created_at)}</td>
                         <td className={tdClass}>
-                          {page.updated_at || page.created_at
-                            ? new Date(page.updated_at || page.created_at || "").toLocaleString()
-                            : "Not available"}
-                        </td>
-                        <td className={`${tdClass} flex flex-wrap gap-2`}>
-                          <Button
-                            type="button"
-                            variant="secondary"
-                            className="gap-2"
-                            onClick={() => setFacebookExpandedId(facebookExpandedId === page.id ? null : page.id)}
-                          >
-                            <Bot className="h-4 w-4" aria-hidden="true" />
-                            {page.ai_enabled ? "AI Settings" : "Enable AI"}
-                          </Button>
-                          {canDisconnectAccounts ? (
+                          <div className="flex flex-wrap items-center gap-2">
                             <Button
                               type="button"
-                              variant="danger"
-                              disabled={!isConnected}
-                              onClick={() => disconnectFacebook(page.id)}
+                              variant="secondary"
+                              onClick={() => setFacebookExpandedId(facebookExpandedId === page.id ? null : page.id)}
                             >
-                              Disconnect
+                              <Bot aria-hidden="true" />
+                              {page.ai_enabled ? "AI settings" : "Enable AI"}
                             </Button>
-                          ) : null}
+                            {canDisconnectAccounts && isConnected ? (
+                              <Button type="button" variant="archive" onClick={() => disconnectFacebook(page.id)}>
+                                Disconnect
+                              </Button>
+                            ) : null}
+                          </div>
                         </td>
                       </tr>
                       {facebookExpandedId === page.id ? (

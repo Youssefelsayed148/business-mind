@@ -39,7 +39,7 @@ export function MockConnect({ onConnected }: { onConnected: () => void }) {
   return (
     <Panel>
       <div className="mb-4">
-        <h2 className="text-lg font-bold text-ink">Mock connect account</h2>
+        <h2 className="font-display text-base font-semibold text-ink">Mock connect account</h2>
         <p className="mt-1 text-sm text-muted">Connect a development Instagram account without changing production OAuth behavior.</p>
       </div>
       <form onSubmit={submit} className="grid gap-4 md:grid-cols-2">

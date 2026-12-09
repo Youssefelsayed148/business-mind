@@ -1,5 +1,6 @@
 "use client";
 
+import { Tag, tagColorFor } from "@/components/ui/Tag";
 import { useEffect, useMemo, useState } from "react";
 import { Plus, RefreshCw, Send, X } from "lucide-react";
 import { useWhatsapp } from "@/components/whatsapp/WhatsappShell";
@@ -97,7 +98,7 @@ function Editor({
       <div className="max-h-[94vh] w-full max-w-4xl overflow-y-auto rounded-xl bg-white shadow-xl">
         <div className="flex justify-between border-b border-line p-5">
           <div>
-            <h2 className="text-xl font-bold">
+            <h2 className="font-display text-xl font-semibold">
               {template ? "Edit template" : "Create template"}
             </h2>
             <p className="mt-1 text-sm text-muted">
@@ -115,7 +116,7 @@ function Editor({
             <label className="grid gap-1 text-sm font-semibold">
               Template name
               <input
-                className="h-10 rounded-lg border border-line px-3 font-normal"
+                className="h-9 rounded-md border border-line-strong bg-white px-3 text-[13.5px] outline-none focus:border-brand-600 focus:ring-[3px] focus:ring-brand-600/15 font-normal"
                 value={name}
                 onChange={(e) =>
                   setName(
@@ -129,7 +130,7 @@ function Editor({
               <label className="grid gap-1 text-sm font-semibold">
                 Language
                 <input
-                  className="h-10 rounded-lg border border-line px-3 font-normal"
+                  className="h-9 rounded-md border border-line-strong bg-white px-3 text-[13.5px] outline-none focus:border-brand-600 focus:ring-[3px] focus:ring-brand-600/15 font-normal"
                   value={language}
                   onChange={(e) => setLanguage(e.target.value)}
                 />
@@ -137,7 +138,7 @@ function Editor({
               <label className="grid gap-1 text-sm font-semibold">
                 Category
                 <select
-                  className="h-10 rounded-lg border border-line px-3 font-normal"
+                  className="h-9 rounded-md border border-line-strong bg-white px-3 text-[13.5px] outline-none focus:border-brand-600 focus:ring-[3px] focus:ring-brand-600/15 font-normal"
                   value={category}
                   onChange={(e) => setCategory(e.target.value)}
                 >
@@ -162,7 +163,7 @@ function Editor({
                 Example for {`{{${i}}}`}
                 <input
                   dir="auto"
-                  className="h-10 rounded-lg border border-line px-3 font-normal"
+                  className="h-9 rounded-md border border-line-strong bg-white px-3 text-[13.5px] outline-none focus:border-brand-600 focus:ring-[3px] focus:ring-brand-600/15 font-normal"
                   value={examples[i] || ""}
                   onChange={(e) =>
                     setExamples((old) => ({ ...old, [i]: e.target.value }))
@@ -291,7 +292,7 @@ function TestSendDialog({
       <div className="w-full max-w-xl rounded-xl bg-white shadow-xl">
         <div className="flex justify-between border-b border-line p-5">
           <div>
-            <h2 className="text-lg font-bold">Send test to my own number</h2>
+            <h2 className="font-display text-base font-semibold">Send test to my own number</h2>
             <p className="mt-1 text-sm text-muted">
               For Meta App Review, first select your number and record a manual
               grant with proof. The server only sends tests to manually opted-in
@@ -312,7 +313,7 @@ function TestSendDialog({
           <label className="grid gap-1 text-sm font-semibold">
             My opted-in number
             <select
-              className="h-10 rounded-lg border border-line px-3 font-normal"
+              className="h-9 rounded-md border border-line-strong bg-white px-3 text-[13.5px] outline-none focus:border-brand-600 focus:ring-[3px] focus:ring-brand-600/15 font-normal"
               value={contactId}
               onChange={(e) => setContactId(e.target.value)}
             >
@@ -349,7 +350,7 @@ function TestSendDialog({
             <label key={i} className="grid gap-1 text-sm font-semibold">
               Value for {`{{${i}}}`}
               <input
-                className="h-10 rounded-lg border border-line px-3 font-normal"
+                className="h-9 rounded-md border border-line-strong bg-white px-3 text-[13.5px] outline-none focus:border-brand-600 focus:ring-[3px] focus:ring-brand-600/15 font-normal"
                 value={values[i] || ""}
                 onChange={(e) =>
                   setValues((v) => ({ ...v, [i]: e.target.value }))
@@ -462,8 +463,9 @@ export default function TemplatesPage() {
                 <h2 className="font-bold" dir="auto">
                   {t.name}
                 </h2>
-                <p className="mt-1 text-xs text-muted">
-                  {t.language} · {t.category}
+                <p className="mt-1.5 flex items-center gap-2 text-xs text-muted">
+                  <Tag color={tagColorFor.templateCategory(t.category)}>{t.category.charAt(0).toUpperCase() + t.category.slice(1)}</Tag>
+                  {t.language}
                 </p>
               </div>
               <Badge value={t.status} />

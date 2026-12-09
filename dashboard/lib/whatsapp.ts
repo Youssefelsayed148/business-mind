@@ -1,3 +1,5 @@
+import { formatDateTime } from "@/lib/format";
+
 export type WhatsappContact = {
   id: string;
   whatsapp_account_id: string;
@@ -123,5 +125,5 @@ export const reasonLabel = (value: string) =>
   value.replaceAll("_", " ").replace(/\b\w/g, (c) => c.toUpperCase());
 
 export function formatDate(value?: string | null) {
-  return value ? new Date(value).toLocaleString() : "Not available";
+  return formatDateTime(value);
 }

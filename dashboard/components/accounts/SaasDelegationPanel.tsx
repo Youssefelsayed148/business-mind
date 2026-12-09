@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/Button";
 import { Field } from "@/components/ui/Field";
 import { api } from "@/lib/api";
 import type { SaasDelegationConfig, SaasDelegationRetryResult } from "@/lib/types";
+import { formatDateTime } from "@/lib/format";
 
 // Per-channel "delegated mode" settings. `accountPath` is the channel's
 // account URL, e.g. /whatsapp/accounts/<id>. The secret is write-only: the
@@ -86,11 +87,11 @@ export function SaasDelegationPanel({ accountPath, canManage }: { accountPath: s
         {config ? (
           <div className="flex items-center gap-2">
             {config.degraded ? (
-              <span className="rounded-full border border-red-200 bg-red-50 px-2.5 py-1 text-xs font-semibold text-red-700">
+              <span className="inline-flex h-[22px] items-center whitespace-nowrap rounded-md border border-red-200 bg-red-50 px-2 text-xs font-medium text-red-700">
                 Degraded
               </span>
             ) : null}
-            <span className="rounded-full border border-line bg-white px-2.5 py-1 text-xs font-semibold text-ink">
+            <span className="inline-flex h-[22px] items-center whitespace-nowrap rounded-md border border-line bg-white px-2 text-xs font-medium text-ink">
               {config.saas_delegation_enabled ? "Delegated" : "Off"}
             </span>
           </div>
@@ -125,7 +126,7 @@ export function SaasDelegationPanel({ accountPath, canManage }: { accountPath: s
             placeholder={config.secret_set ? "•••••••• (set — enter a new value to rotate)" : "Paste the secret from the SaaS"}
             hint={
               config.previous_secret_active
-                ? `Rotation grace window active until ${new Date(config.previous_secret_expires_at ?? "").toLocaleString()}; both secrets are accepted.`
+                ? `Rotation grace window active until ${formatDateTime(config.previous_secret_expires_at)}; both secrets are accepted.`
                 : "At least 32 characters. Never shown again after saving."
             }
             value={secret}
@@ -138,7 +139,7 @@ export function SaasDelegationPanel({ accountPath, canManage }: { accountPath: s
               <dt className="font-semibold text-ink">Last forward</dt>
               <dd>
                 {config.last_forward_status ?? "none yet"}
-                {config.last_forward_at ? ` · ${new Date(config.last_forward_at).toLocaleString()}` : ""}
+                {config.last_forward_at ? ` · ${formatDateTime(config.last_forward_at)}` : ""}
               </dd>
             </div>
             <div>

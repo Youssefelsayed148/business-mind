@@ -11,17 +11,9 @@ import { Panel } from "@/components/ui/Panel";
 import { api } from "@/lib/api";
 import { useToast } from "@/components/ToastProvider";
 import type { CampaignStats } from "@/lib/types";
+import { formatDateTime } from "@/lib/format";
+import { Tag, tagColorFor } from "@/components/ui/Tag";
 
-function formatDateTime(value?: string | null): string {
-  if (!value) return "Unknown";
-  return new Intl.DateTimeFormat(undefined, {
-    month: "short",
-    day: "numeric",
-    year: "numeric",
-    hour: "numeric",
-    minute: "2-digit",
-  }).format(new Date(value));
-}
 
 function targetLabel(stats: CampaignStats): string {
   if (stats.target_scope !== "specific_media") return "Any media";
@@ -35,7 +27,7 @@ function targetLabel(stats: CampaignStats): string {
 function Detail({ label, value }: { label: string; value: React.ReactNode }) {
   return (
     <div className="min-w-0">
-      <div className="text-[11px] font-bold uppercase text-slate-500">{label}</div>
+      <div className="eyebrow text-subtle">{label}</div>
       <div className="mt-1 min-w-0 break-words text-sm font-semibold text-ink">{value || "Unknown"}</div>
     </div>
   );
@@ -46,7 +38,7 @@ function Metric({ label, value }: { label: string; value: string | number }) {
     <Panel className="relative overflow-hidden">
       <div className="absolute inset-x-0 top-0 h-1 bg-accent" />
       <p className="text-sm font-medium text-muted">{label}</p>
-      <p className="mt-2 text-3xl font-bold text-ink">{value}</p>
+      <p className="mt-2 tabular font-display text-3xl font-semibold text-ink">{value}</p>
     </Panel>
   );
 }
@@ -119,7 +111,7 @@ export default function CampaignStatsPage({ params }: { params: { id: string } }
                 value={stats.keywords.length ? (
                   <div className="flex flex-wrap gap-1.5">
                     {stats.keywords.map((keyword) => (
-                      <span key={keyword} className="rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-semibold text-slate-700">{keyword}</span>
+                      <Tag key={keyword} color={tagColorFor.keyword}>{keyword}</Tag>
                     ))}
                   </div>
                 ) : "No keywords"}
@@ -128,7 +120,7 @@ export default function CampaignStatsPage({ params }: { params: { id: string } }
           </Panel>
 
           <Panel>
-            <h2 className="mb-4 text-lg font-bold text-ink">Message</h2>
+            <h2 className="mb-4 font-display text-base font-semibold text-ink">Message</h2>
             <div className="grid gap-4">
               <Detail label="Final DM message/template" value={<pre className="whitespace-pre-wrap rounded-lg border border-line bg-slate-50 p-3 font-sans text-sm font-medium text-slate-800">{stats.message_template}</pre>} />
               <Detail label="Link URL" value={stats.link_url ? <a href={stats.link_url} target="_blank" rel="noreferrer" className="text-accent hover:underline">{stats.link_url}</a> : "Not configured"} />
@@ -138,7 +130,7 @@ export default function CampaignStatsPage({ params }: { params: { id: string } }
 
           {stats.delivery_mode === "follow_prompt" ? (
             <Panel>
-              <h2 className="mb-4 text-lg font-bold text-ink">Follow prompt</h2>
+              <h2 className="mb-4 font-display text-base font-semibold text-ink">Follow prompt</h2>
               <div className="grid gap-4 md:grid-cols-2">
                 <Detail label="Card title" value={stats.follow_prompt_title || "Unknown"} />
                 <Detail label="Profile URL" value={stats.follow_prompt_profile_url ? <a href={stats.follow_prompt_profile_url} target="_blank" rel="noreferrer" className="text-accent hover:underline">{stats.follow_prompt_profile_url}</a> : "Unknown"} />
@@ -159,7 +151,7 @@ export default function CampaignStatsPage({ params }: { params: { id: string } }
           </div>
 
           <Panel>
-            <h2 className="mb-4 text-lg font-bold text-ink">Recent messages</h2>
+            <h2 className="mb-4 font-display text-base font-semibold text-ink">Recent messages</h2>
             <div className="grid gap-3">
               {stats.recent_messages.length === 0 ? <EmptyState title="No recent messages" /> : null}
               {stats.recent_messages.map((message) => (
@@ -180,7 +172,7 @@ export default function CampaignStatsPage({ params }: { params: { id: string } }
           </Panel>
 
           <Panel>
-            <h2 className="mb-4 text-lg font-bold text-ink">Recent logs</h2>
+            <h2 className="mb-4 font-display text-base font-semibold text-ink">Recent logs</h2>
             <div className="grid gap-3 text-sm">
               {stats.recent_logs.length === 0 ? <EmptyState title="No recent logs" /> : null}
               {stats.recent_logs.map((log) => (
