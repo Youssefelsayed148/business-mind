@@ -34,3 +34,45 @@ test("/app lists a member's organizations instead of a blank page", async ({
   await open.click();
   await expect(page).toHaveURL(new RegExp(`/app/${META_TENANT}$`));
 });
+
+const json = (body: unknown, status = 200) => ({
+  status,
+  contentType: "application/json",
+  body: JSON.stringify(body),
+});
+
+test("setup checklist breadcrumb and title say Setup, not Conversations", async ({
+  page,
+}) => {
+  await mockMetaApi(page, {
+    metaNative: false,
+    extra: async (route, path) => {
+      if (path !== `onboarding/${META_TENANT}`) return false;
+      await route.fulfill(
+        json({
+          enabled: true,
+          dismissed: false,
+          completed: false,
+          email: { verified: true, required: false },
+          steps: [
+            { key: "profile", status: "done", lock: null },
+            { key: "channels", status: "done", lock: null },
+            { key: "documents", status: "todo", lock: null },
+            { key: "bot", status: "todo", lock: null },
+            { key: "test", status: "todo", lock: null },
+          ],
+          progress: { done: 2, total: 5 },
+        }),
+      );
+      return true;
+    },
+  });
+  await page.goto(`/app/${META_TENANT}/setup`);
+  await expect(page.getByTestId("setup-steps")).toBeVisible();
+  const current = page
+    .getByRole("navigation", { name: "Breadcrumb" })
+    .locator('[aria-current="page"]');
+  await expect(current).toHaveText("Setup");
+  await expect(page).toHaveTitle("Setup · Business Mind");
+  await shot(page, "02-setup-breadcrumb");
+});

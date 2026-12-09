@@ -51,6 +51,7 @@ const ROUTES: [RegExp, string][] = [
   [/^\/platform$/, "Organizations"],
   [/^\/app$/, "Workspaces"],
   [/^\/app\/[^/]+$/, "Overview"],
+  [/^\/app\/[^/]+\/setup$/, "Setup"],
   [/\/settings\/members$/, "Team"],
   [/\/settings\/data$/, "Data and audit"],
   [/\/settings\/requests$/, "Request a change"],
