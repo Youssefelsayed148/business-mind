@@ -13,6 +13,8 @@ class RegisterRequest(BaseModel):
     invite_token: str | None = Field(default=None, min_length=16, max_length=200)
     email: EmailStr
     password: str = Field(min_length=PASSWORD_MIN_LENGTH, max_length=200)
+    # A6 honeypot: the sign-up form hides this field from people; only automation fills it.
+    website: str | None = Field(default=None, max_length=200)
 
 
 class LoginRequest(BaseModel):

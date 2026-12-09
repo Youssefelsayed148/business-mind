@@ -12,10 +12,11 @@ from fastapi import APIRouter, Depends, Request, Response
 from sqlalchemy import select
 from sqlalchemy.orm import Session as OrmSession
 
-from app.auth import cookies
+from app.auth import cookies, signup_guards
 from app.auth.schemas import MembershipOut, MeResponse
 from app.core.config import Settings, get_settings
 from app.core.errors import ApiError
+from app.core.ratelimit import client_ip
 from app.core.tenancy import CurrentUserDep, TenantContextDep
 from app.db.models import User
 from app.db.session import get_session
@@ -67,6 +68,7 @@ def bot_quota_status(bot_id: UUID, context: TenantContextDep) -> dict[str, objec
 @router.post("/api/v1/tenants", response_model=TenantOut, status_code=201)
 def create_tenant(
     body: TenantCreateRequest,
+    request: Request,
     db: DbSession,
     user: CurrentUserDep,
     settings: CurrentSettingsDep,
@@ -76,6 +78,8 @@ def create_tenant(
     admin when SIGNUP_CREATOR_OWNER is off (docs/06)."""
     if not settings.self_serve_signup:
         raise ApiError(403, "FORBIDDEN", "Self-service signup is disabled.")
+    # A6: the same per-IP organization budget as /provisioning/self-service (guards flag only).
+    signup_guards.enforce_provision_limit(db, settings, ip=client_ip(request))
     service = TenantService(db)
     tenant = service.create_tenant(
         user,

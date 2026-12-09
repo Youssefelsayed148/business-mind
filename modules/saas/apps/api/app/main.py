@@ -52,8 +52,22 @@ CORS_ALLOW_ORIGINS = ["http://localhost:3000", "http://127.0.0.1:3000"]
 def create_app() -> FastAPI:
     # Startup guard (P4-00): refuse a forbidden configuration, e.g. the
     # offline stub model with environment=production.
-    validate_startup_settings(get_settings())
-    application = FastAPI(title="Website Chatbot SaaS API", version="0.2.0")
+    settings = get_settings()
+    validate_startup_settings(settings)
+    # A6: the route map is not published to anonymous callers in production unless
+    # API_DOCS_ENABLED=true says so (unset: on in development and test, off in production).
+    docs_on = (
+        settings.api_docs_enabled
+        if settings.api_docs_enabled is not None
+        else settings.environment != "production"
+    )
+    application = FastAPI(
+        title="Website Chatbot SaaS API",
+        version="0.2.0",
+        openapi_url="/openapi.json" if docs_on else None,
+        docs_url="/docs" if docs_on else None,
+        redoc_url="/redoc" if docs_on else None,
+    )
     application.add_middleware(RequestIdMiddleware)
     application.add_middleware(
         CORSMiddleware,

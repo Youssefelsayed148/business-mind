@@ -161,6 +161,14 @@ class Settings(BaseSettings):
     change_password_rate_limit_attempts: int = Field(default=5, ge=1, le=1000)
     change_password_rate_limit_window_seconds: int = Field(default=300, ge=1, le=86400)
 
+    # A6 sign-up hardening (docs/A6-SIGNUP-HARDENING.md). The daily breaker and the honeypot
+    # ride on SIGNUP_GUARDS_ENABLED (off by default); the weak-password refusal has its own flag
+    # (off by default) so turning it on is a separate, reversible decision.
+    signup_global_daily_limit: int = Field(default=1000, ge=1, le=1000000)
+    signup_block_weak_passwords: bool = False
+    # OpenAPI schema and /docs, /redoc. None: on in development and test, off in production.
+    api_docs_enabled: bool | None = None
+
     # --- P2 knowledge ingestion (docs/14 §3–§5 defaults; composable via env) ---
     # Local-disk storage root for uploaded files (shared volume in Compose).
     storage_root: str = str(_DEFAULT_STORAGE_ROOT)
