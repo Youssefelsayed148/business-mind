@@ -6,9 +6,11 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import * as api from "@/lib/api";
 import type { PlaygroundMessage } from "@/lib/api";
+import { useCapabilities } from "@/lib/capabilities";
 import { useSession } from "@/lib/session";
 import { Button, Loading, Notice, PageHeader, StatusBadge } from "@/lib/ui";
 import BotWorkspaceNav from "@/lib/bot-workspace-nav";
+import { CLIENT_BOTS_TEXT } from "@/lib/client-bots-copy";
 import { Icon } from "@/lib/icons";
 import { BotMark } from "@/lib/bot-mark";
 import "@/app/playground-screen.css";
@@ -98,7 +100,9 @@ export default function PlaygroundPage() {
   const tenantId = params.tenant;
   const botId = params.botId;
   const { me } = useSession();
-  const canChat = !!me?.is_platform_staff;
+  const { caps } = useCapabilities(tenantId);
+  const isStaff = !!me?.is_platform_staff;
+  const canChat = isStaff || caps.use_playground;
 
   const [messages, setMessages] = useState<PlaygroundMessage[] | null>(null);
   const [threadError, setThreadError] = useState<string | null>(null);
@@ -120,6 +124,7 @@ export default function PlaygroundPage() {
   const [feedbackGiven, setFeedbackGiven] = useState<
     Record<string, "up" | "down">
   >({});
+  // Traces and debug detail stay staff only (W2-D5).
   const [showDebug, setShowDebug] = useState(true);
   const feedRef = useRef<HTMLElement>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
@@ -149,13 +154,13 @@ export default function PlaygroundPage() {
   }, [tenantId, botId]);
 
   useEffect(() => {
-    if (!me?.is_platform_staff) return;
+    if (!canChat) return;
     const timer = setTimeout(() => {
       void loadThread();
-      void loadTraces();
+      if (isStaff) void loadTraces();
     }, 0);
     return () => clearTimeout(timer);
-  }, [loadThread, loadTraces, me?.is_platform_staff]);
+  }, [loadThread, loadTraces, canChat, isStaff]);
 
   // The input is disabled while an answer is pending, which drops keyboard
   // focus to the page body; hand it back once the reply (or error) is in.
@@ -295,7 +300,7 @@ export default function PlaygroundPage() {
     }
   }
 
-  if (!me?.is_platform_staff) return null;
+  if (!canChat) return null;
 
   // A failed send keeps the typed message in the box, so the existing send
   // handler can run again as a real retry. Other errors (feedback failure, an
@@ -311,9 +316,7 @@ export default function PlaygroundPage() {
         title="Playground"
         purpose="Test answers against your published knowledge before visitors do."
       />
-      {!canChat && (
-        <Notice message="Only platform operators can use the playground." />
-      )}
+      {!canChat && <Notice message={CLIENT_BOTS_TEXT.playgroundNoAccess} />}
       {notReady && (
         <Notice
           message="The assistant is not configured for this deployment yet (no model key). Add the provider key, or run with the deterministic dev stub model."
@@ -338,7 +341,7 @@ export default function PlaygroundPage() {
       )}
 
       <div
-        className={`playground-workspace ${showDebug ? "with-debug" : "debug-collapsed"}`}
+        className={`playground-workspace ${showDebug && isStaff ? "with-debug" : "debug-collapsed"}`}
       >
         <div className="playground-toolbar">
           {canChat && (
@@ -386,22 +389,26 @@ export default function PlaygroundPage() {
                 <Icon name="close" size={12} /> New session
               </Button>
             )}
-            <button
-              type="button"
-              className={`inspect-toggle-btn ${showDebug ? "is-active" : ""}`}
-              onClick={() => setShowDebug(!showDebug)}
-              aria-expanded={showDebug}
-              aria-controls="playground-inspection"
-              title={
-                showDebug ? "Hide Inspection Panel" : "Open Inspection Panel"
-              }
-            >
-              <Icon name="search" size={12} />
-              <span>Inspection & Debug</span>
-              {traceList.length > 0 && (
-                <span className="inspect-badge-count">{traceList.length}</span>
-              )}
-            </button>
+            {isStaff && (
+              <button
+                type="button"
+                className={`inspect-toggle-btn ${showDebug ? "is-active" : ""}`}
+                onClick={() => setShowDebug(!showDebug)}
+                aria-expanded={showDebug}
+                aria-controls="playground-inspection"
+                title={
+                  showDebug ? "Hide Inspection Panel" : "Open Inspection Panel"
+                }
+              >
+                <Icon name="search" size={12} />
+                <span>Inspection & Debug</span>
+                {traceList.length > 0 && (
+                  <span className="inspect-badge-count">
+                    {traceList.length}
+                  </span>
+                )}
+              </button>
+            )}
           </div>
         </div>
 
@@ -664,7 +671,7 @@ export default function PlaygroundPage() {
           </form>
         </div>
 
-        {showDebug && (
+        {showDebug && isStaff && (
           <aside
             id="playground-inspection"
             aria-label="Answer traces"

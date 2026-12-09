@@ -70,7 +70,8 @@ def list_sources(
 
 @router.get("/sources/qa-template")
 def download_qa_template(tenant_id: UUID, bot_id: UUID, context: TenantContextDep) -> Response:
-    if context.permissions is None:  # identity v2 off; with it on, knowledge.read applies
+    if context.permissions is None and not context.client_owned_enabled:
+        # identity v2 off and W2 off; otherwise knowledge.read applies
         context.require_operator()
     return Response(
         content=service.qa_template(),

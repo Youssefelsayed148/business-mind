@@ -11,6 +11,8 @@ import type {
   KnowledgeRevision,
   KnowledgeSource,
 } from "@/lib/api";
+import { CLIENT_BOTS_TEXT } from "@/lib/client-bots-copy";
+import { useCapabilities } from "@/lib/capabilities";
 import { useSession } from "@/lib/session";
 import {
   Button,
@@ -41,9 +43,11 @@ export default function KnowledgePage() {
   const tenantId = params.tenant;
   const botId = params.botId;
   const { me } = useSession();
-  const canRead = !!me?.is_platform_staff;
-  const canEdit = !!me?.is_platform_staff;
-  const canPublish = !!me?.is_platform_staff;
+  const { caps } = useCapabilities(tenantId);
+  const isStaff = !!me?.is_platform_staff;
+  const canRead = isStaff || caps.client_owned;
+  const canEdit = isStaff || caps.edit_knowledge;
+  const canPublish = isStaff || caps.edit_knowledge;
 
   const [sources, setSources] = useState<KnowledgeSource[] | null>(null);
   const [jobs, setJobs] = useState<KnowledgeJob[] | null>(null);
@@ -455,6 +459,11 @@ export default function KnowledgePage() {
             . Website page files prepared by staff fit here too. Choose your
             files, then ingest them into the knowledge base.
           </p>
+          {!isStaff && (
+            <p className="muted" data-testid="website-import-note">
+              {CLIENT_BOTS_TEXT.websiteImport}
+            </p>
+          )}
           <form onSubmit={onIngest}>
             <label className="field">
               Files (max 20, up to 25 MB each under current plan limits)

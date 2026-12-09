@@ -3,6 +3,7 @@
 import { redirect, usePathname } from "next/navigation";
 
 import { AppShell } from "@/lib/app-header";
+import { useCapabilities } from "@/lib/capabilities";
 import { useSession } from "@/lib/session";
 
 export default function TenantAppLayout({
@@ -12,6 +13,9 @@ export default function TenantAppLayout({
 }) {
   const pathname = usePathname();
   const { me, loading, error } = useSession();
+  const { caps, loading: capsLoading } = useCapabilities(
+    typeof pathname === "string" ? pathname.split("/")[2] : undefined,
+  );
   // /app/[tenant]/...
   const tenant =
     typeof pathname === "string" ? pathname.split("/")[2] : undefined;
@@ -21,8 +25,18 @@ export default function TenantAppLayout({
     segments[2] === "bots" &&
     (segments.length === 3 ||
       ["settings", "knowledge", "playground", "install"].includes(segments[4]));
-  if (loading) return null;
+  if (loading || (me && !me.is_platform_staff && capsLoading)) return null;
   if (!me && !error) redirect("/login");
-  if (me && !me.is_platform_staff && operatorPage) redirect(`/app/${tenant}`);
+  // W2: with client-owned bots on, each page opens for the roles that may use it.
+  const section = segments[4];
+  const allowed =
+    caps.client_owned &&
+    (section === undefined || section === "knowledge"
+      ? true
+      : section === "playground"
+        ? caps.use_playground
+        : caps.manage_bots);
+  if (me && !me.is_platform_staff && operatorPage && !allowed)
+    redirect(`/app/${tenant}`);
   return <AppShell tenantId={tenant || undefined}>{children}</AppShell>;
 }

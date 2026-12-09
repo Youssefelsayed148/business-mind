@@ -7,6 +7,7 @@ import { LabelBadge } from "@/lib/labels";
 import * as api from "@/lib/api";
 import type { Bot } from "@/lib/api";
 import { normalizeDomainLines } from "@/lib/domains";
+import { useCapabilities } from "@/lib/capabilities";
 import { useSession } from "@/lib/session";
 import {
   Button,
@@ -102,7 +103,9 @@ export default function BotSettingsPage() {
   const tenantId = params.tenant;
   const botId = params.botId;
   const { me, staffOrganizations } = useSession();
-  const canEdit = !!me?.is_platform_staff;
+  const { caps } = useCapabilities(tenantId);
+  const isStaffUser = !!me?.is_platform_staff;
+  const canEdit = isStaffUser || caps.manage_bots;
 
   const [bot, setBot] = useState<Bot | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -121,7 +124,9 @@ export default function BotSettingsPage() {
   // null = not edited: the field then shows the organization name (#9).
   const [businessNameEdit, setBusinessNameEdit] = useState<string | null>(null);
   const organizationName =
-    staffOrganizations?.find((org) => org.id === tenantId)?.name ?? "";
+    staffOrganizations?.find((org) => org.id === tenantId)?.name ??
+    me?.memberships.find((m) => m.tenant_id === tenantId)?.tenant_name ??
+    "";
   const businessName = businessNameEdit ?? organizationName;
   const [businessDescription, setBusinessDescription] = useState("");
   const [welcomeEn, setWelcomeEn] = useState("");
@@ -334,7 +339,7 @@ export default function BotSettingsPage() {
     }
   }
 
-  if (!me?.is_platform_staff) return null;
+  if (!canEdit) return null;
 
   const dirty =
     baseline !== null &&
@@ -850,7 +855,9 @@ export default function BotSettingsPage() {
                 error={fieldErrors["tone_and_rules"] ?? null}
               />
               <div id="settings-ai-tier" className="tier-block">
-                <RagTierControl tenantId={tenantId} botId={botId} />
+                {isStaffUser && (
+                  <RagTierControl tenantId={tenantId} botId={botId} />
+                )}
               </div>
             </FormSection>
           )}

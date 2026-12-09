@@ -281,3 +281,31 @@ TENANT_ROUTE_PERMISSIONS: dict[tuple[str, str], str] = {
     ("GET", _T + "/analytics"): "analytics.read",
     ("GET", _T + "/analytics/timeseries"): "analytics.read",
 }
+
+
+# --- W2 client-owned bots (docs/W2-CLIENT-OWNED-BOTS-DESIGN.md) ------------------------------
+# Used only while CLIENT_OWNED_BOTS_ENABLED is on; with it off nothing here is read.
+# Playground, feedback and the readiness read are open to exactly the roles that may edit
+# knowledge (Owner, Admin, Manager), so they reuse ``knowledge.write`` instead of a new name.
+CLIENT_OWNED_PERMISSION_OVERRIDES: dict[tuple[str, str], str] = {
+    ("GET", _B + "/readiness"): "knowledge.write",
+    ("POST", _B + "/playground/messages"): "knowledge.write",
+    ("POST", _B + "/playground/messages/stream"): "knowledge.write",
+    ("GET", _B + "/playground/conversation"): "knowledge.write",
+    ("POST", _B + "/playground/conversation/new"): "knowledge.write",
+    ("POST", _B + "/messages/{message_id}/feedback"): "knowledge.write",
+}
+# Only these permissions may be opened to clients. RAG settings, organization deletion and
+# the rest of the staff-only list stay staff only whatever the flag says.
+CLIENT_OWNED_ALLOWED_PERMISSIONS: frozenset[str] = frozenset(
+    {"bots.configure", "knowledge.read", "knowledge.write"}
+)
+
+
+def client_owned_permission(method: str, path: str) -> str | None:
+    """The permission a client needs on a staff-only route while the flag is on, else None."""
+    key = (method, path)
+    if TENANT_ROUTE_ROLES.get(key) != "platform_staff_only":
+        return None
+    permission = CLIENT_OWNED_PERMISSION_OVERRIDES.get(key) or TENANT_ROUTE_PERMISSIONS.get(key)
+    return permission if permission in CLIENT_OWNED_ALLOWED_PERMISSIONS else None

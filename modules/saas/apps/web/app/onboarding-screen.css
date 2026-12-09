@@ -1,0 +1,33 @@
+/* W1 setup guide and email banner. Logical properties only (RTL safe); tokens from tokens.css. */
+.setup-page { display: grid; gap: var(--space-4, 16px); max-inline-size: 760px; }
+.setup-steps { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-3, 12px); }
+.setup-step {
+  display: grid; grid-template-columns: auto 1fr auto; gap: var(--space-3, 12px);
+  align-items: start; padding-block: var(--space-3, 12px); padding-inline: var(--space-4, 16px);
+  border: 1px solid var(--border, #d8dce3); border-radius: 12px; background: var(--surface, #fff);
+}
+.setup-step[data-locked] { opacity: 0.75; }
+.setup-step h3 { margin: 0 0 4px; font-size: 1rem; }
+.setup-step p { margin: 0; color: var(--text-muted, #5b6270); }
+.setup-step p.setup-lock { margin-block-start: 6px; font-weight: 600; }
+.setup-step-num {
+  inline-size: 28px; block-size: 28px; border-radius: 50%; display: grid; place-items: center;
+  border: 1px solid var(--border, #d8dce3); font-weight: 600;
+}
+.setup-step[data-status="done"] .setup-step-num { background: var(--accent, #2f6fed); color: #fff; }
+.setup-step-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: flex-end; }
+.setup-cta {
+  display: inline-flex; align-items: center; min-block-size: 40px; padding-inline: 14px;
+  border-radius: 8px; background: var(--accent, #2f6fed); color: #fff; text-decoration: none;
+}
+.setup-card-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.verify-banner {
+  display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between;
+  padding-block: 10px; padding-inline: 16px; background: var(--surface-alt, #fff7e0);
+  border-block-end: 1px solid var(--border, #d8dce3);
+}
+.verify-banner > div { display: grid; gap: 2px; }
+@media (max-width: 640px) {
+  .setup-step { grid-template-columns: auto 1fr; }
+  .setup-step-actions { grid-column: 1 / -1; justify-content: flex-start; }
+}

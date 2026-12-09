@@ -19,6 +19,7 @@ import { ChannelIcon } from "@/lib/channel-icon";
 import { QuickConversationDialog } from "@/lib/quick-conversation-dialog";
 import { humanLabel } from "@/lib/labels";
 import * as api from "@/lib/api";
+import { useCapabilities } from "@/lib/capabilities";
 import { useSession } from "@/lib/session";
 import {
   Card,
@@ -32,6 +33,7 @@ import {
   StatusBadge,
 } from "@/lib/ui";
 import { Icon } from "@/lib/icons";
+import { SetupCard } from "@/lib/setup-guide";
 
 type Extras = {
   days: api.ConversationTimeseriesDay[];
@@ -51,7 +53,8 @@ const PREVIOUS_LABEL = "vs previous 30 days";
 export default function TenantOverview() {
   const { tenant } = useParams<{ tenant: string }>();
   const { me, loading } = useSession();
-  const canReadKnowledge = !!me?.is_platform_staff;
+  const { caps: bellCaps } = useCapabilities(tenant);
+  const canReadKnowledge = !!me?.is_platform_staff || bellCaps.client_owned;
   const router = useRouter();
   const [data, setData] = useState<{
     counts: api.InboxCounts;
@@ -222,6 +225,7 @@ export default function TenantOverview() {
           </LinkButton>
         }
       />
+      <SetupCard tenant={tenant} />
       {error && (
         <Notice message={error} tone="error" onRetry={() => void load()} />
       )}

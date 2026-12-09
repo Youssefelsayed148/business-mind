@@ -443,6 +443,7 @@ def accept_into_new_account(
         email=invitation.email,
         password_hash=hash_password(password),
         is_platform_staff=False,
+        email_verified_at=now,  # created from the emailed invitation link
     )
     try:
         with db.begin_nested():

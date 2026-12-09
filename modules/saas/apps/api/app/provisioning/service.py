@@ -310,7 +310,12 @@ class ProvisioningService:
         raw_token: str | None = None
         invitation: Invitation | None = None
         if self_service:
-            membership = Membership(tenant_id=tenant.id, user_id=actor.id, role="admin")
+            membership = Membership(
+                tenant_id=tenant.id,
+                user_id=actor.id,
+                role="admin",
+                org_role="owner" if self.settings.signup_creator_owner else None,
+            )
             self.db.add(membership)
             record_audit(
                 self.db,

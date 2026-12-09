@@ -1,0 +1,28 @@
+# W1.3 placeholder list of disposable mail domains (one per line, lowercase, no leading dot).
+# A reviewed source and a refresh process are an OWNER decision (D2); this is a starting set.
+# A listed domain also blocks its subdomains.
+10minutemail.com
+guerrillamail.com
+guerrillamail.net
+guerrillamailblock.com
+mailinator.com
+maildrop.cc
+temp-mail.org
+tempmail.com
+tempmail.net
+tempmailo.com
+throwawaymail.com
+trashmail.com
+yopmail.com
+yopmail.net
+getnada.com
+dispostable.com
+sharklasers.com
+fakeinbox.com
+mintemail.com
+mohmal.com
+emailondeck.com
+spamgourmet.com
+moakt.com
+mytemp.email
+burnermail.io

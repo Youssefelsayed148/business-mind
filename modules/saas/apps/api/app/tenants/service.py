@@ -37,12 +37,28 @@ class TenantService:
 
     # --- tenants -----------------------------------------------------------
 
-    def create_tenant(self, user: User, name: str, slug: str | None) -> Tenant:
+    def create_tenant(
+        self,
+        user: User,
+        name: str,
+        slug: str | None,
+        *,
+        plan_label: str | None = None,
+        creator_owner: bool = False,
+    ) -> Tenant:
         slug = self._unique_slug(slug or name)
         tenant = Tenant(
             id=uuid4(), name=name.strip(), slug=slug, status="active", quota_overrides={"bots": 1}
         )
-        admin = Membership(tenant_id=tenant.id, user_id=user.id, role="admin", status="active")
+        if plan_label is not None:  # W1.3: self-service organizations start on the free plan
+            tenant.plan_label = plan_label
+        admin = Membership(
+            tenant_id=tenant.id,
+            user_id=user.id,
+            role="admin",
+            status="active",
+            org_role="owner" if creator_owner else None,
+        )
         self.db.add_all([tenant, admin])
         self.db.flush()  # tenants row must exist before its audit event
         record_audit(
@@ -79,6 +95,27 @@ class TenantService:
                 target_type="tenant",
                 target_id=str(context.tenant_id),
                 metadata={"fields": ["retention_days"], "retention_days": retention_days},
+            )
+        self.db.commit()
+        return tenant
+
+    def rename_tenant(self, context: "TenantContext", name: str | None) -> Tenant:
+        """W1.4 (D6): rename the organization (admin only, audited; the slug never changes)."""
+        clean = (name or "").strip()
+        if not clean:
+            raise ApiError(422, "VALIDATION_ERROR", "The name cannot be empty.")
+        tenant = context.tenant
+        if tenant.name != clean:
+            tenant.name = clean
+            self.db.add(tenant)
+            record_audit(
+                self.db,
+                action="tenant.updated",
+                tenant_id=context.tenant_id,
+                actor_user_id=context.user.id,
+                target_type="tenant",
+                target_id=str(context.tenant_id),
+                metadata={"fields": ["name"]},
             )
         self.db.commit()
         return tenant
@@ -270,6 +307,10 @@ class TenantService:
                 "INVITEE_EMAIL_MISMATCH",
                 "Register or log in with the address the invitation was sent to.",
             )
+
+        if user.email_verified_at is None:
+            user.email_verified_at = now  # the invitation link reached this very address
+            db.add(user)
 
         existing_membership = db.execute(
             select(Membership).where(

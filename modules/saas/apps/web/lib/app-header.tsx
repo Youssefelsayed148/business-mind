@@ -12,6 +12,7 @@ import { ChannelIcon } from "./channel-icon";
 import { visibleMenu, type MenuEntry } from "./menu";
 import { ORG_ROLE_LABEL } from "./org-role";
 import { useOrgRole } from "./use-org-role";
+import { VerifyBanner } from "./verify-banner";
 
 /** Icon for a Business Mind channel menu entry (menu.ts is data only). */
 function menuSymbol(entry: MenuEntry) {
@@ -449,6 +450,7 @@ export function AppShell({
             <kbd>Ctrl K</kbd>
           </button>
         </header>
+        <VerifyBanner />
         <div id="workspace-content" className="workspace-content" tabIndex={-1}>
           {children}
         </div>

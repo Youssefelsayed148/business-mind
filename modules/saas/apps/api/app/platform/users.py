@@ -3,7 +3,7 @@
 import re
 import secrets
 from collections.abc import Iterator
-from datetime import datetime
+from datetime import UTC, datetime
 from typing import Annotated, Self
 from uuid import UUID, uuid4
 
@@ -237,6 +237,7 @@ def create_user(body: CreateUser, staff: PlatformStaffDep, db: Database, _: Csrf
         password_hash=hash_password(password),
         is_active=True,
         is_platform_staff=False,
+        email_verified_at=datetime.now(UTC),  # staff vouch for accounts they create
     )
     db.add(user)
     try:

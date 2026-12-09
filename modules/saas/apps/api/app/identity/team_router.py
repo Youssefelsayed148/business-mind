@@ -174,7 +174,9 @@ def assign_grantee(
     return Response(status_code=204)
 
 
-@router.post("/api/v1/invitations/accept-new", response_model=MeResponse)
+@router.post(
+    "/api/v1/invitations/accept-new", response_model=MeResponse, response_model_exclude_none=True
+)
 def accept_new_account(
     _on: IdentityV2On,
     body: AcceptNewAccountRequest,
