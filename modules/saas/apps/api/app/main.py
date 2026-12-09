@@ -78,8 +78,15 @@ def create_app() -> FastAPI:
     )
     # Phase D: every native Meta router with tenant routes (roles in TENANT_ROUTE_ROLES).
     from app.meta.accounts import router as meta_accounts_router
+    from app.meta.overview import router as meta_overview_router
+    from app.meta.staff import router as meta_staff_router
 
-    meta_tenant_routers = (meta_accounts_router, meta_whatsapp_router, meta_facebook_router)
+    meta_tenant_routers = (
+        meta_accounts_router,
+        meta_whatsapp_router,
+        meta_facebook_router,
+        meta_overview_router,
+    )
     tenant_routers = (
         changes_router,
         linking_client_router,
@@ -120,6 +127,7 @@ def create_app() -> FastAPI:
         channels_router,
         linking_router,
         linking_audit_router,
+        meta_staff_router,
     ):
         for route in source_router.routes:
             if isinstance(route, APIRoute) and route.path.startswith("/api/v1/platform"):
@@ -165,6 +173,7 @@ def create_app() -> FastAPI:
     for meta_router in meta_tenant_routers:
         application.include_router(meta_router)
     application.include_router(meta_compliance_router)
+    application.include_router(meta_staff_router)
     install_error_handlers(application)
     return application
 

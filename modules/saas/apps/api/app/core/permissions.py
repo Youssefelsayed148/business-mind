@@ -23,6 +23,8 @@ TENANT_ROUTE_ROLES: dict[tuple[str, str], str] = {
     ("GET", "/api/v1/tenants/{tenant_id}/channels"): "viewer",
     # Phase D native Meta engine (app/meta); routers listed in main.META_TENANT_ROUTERS.
     ("GET", "/api/v1/tenants/{tenant_id}/meta/accounts"): "viewer",
+    # D4b client activity card on the Overview (native Meta data).
+    ("GET", "/api/v1/tenants/{tenant_id}/meta/overview"): "viewer",
     ("GET", "/api/v1/tenants/{tenant_id}/bots/{bot_id}/quota"): "viewer",
     ("POST", "/api/v1/tenants"): "authenticated",
     ("GET", "/api/v1/tenants/{tenant_id}"): "viewer",
@@ -218,6 +220,7 @@ TENANT_ROUTE_PERMISSIONS: dict[tuple[str, str], str] = {
     ("GET", _T + "/quota"): "analytics.read",
     ("GET", _T + "/channels"): "channels.read",
     ("GET", _T + "/meta/accounts"): "channels.read",
+    ("GET", _T + "/meta/overview"): "analytics.read",
     ("GET", _B + "/quota"): "analytics.read",
     ("POST", "/api/v1/tenants"): "authenticated",
     ("GET", _T): "org.read",

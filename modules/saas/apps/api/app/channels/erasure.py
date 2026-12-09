@@ -7,7 +7,7 @@ from contextlib import contextmanager
 from datetime import UTC, datetime
 from uuid import UUID
 
-from sqlalchemy import delete, func, or_, select, text
+from sqlalchemy import Text, cast, delete, func, or_, select, text
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
@@ -153,6 +153,71 @@ def _linked_identities(
         )
     )
     return contact_id, [(UUID(str(conn)), str(ext)) for conn, ext in rows]
+
+
+def _mentions(value: object, identities: set[str]) -> bool:
+    """True when any string or number inside a stored webhook change equals an identity."""
+    if isinstance(value, dict):
+        return any(_mentions(item, identities) for item in value.values())
+    if isinstance(value, list):
+        return any(_mentions(item, identities) for item in value)
+    if isinstance(value, bool) or value is None:
+        return False
+    if isinstance(value, (str, int)):
+        return str(value) in identities
+    return False
+
+
+def _scrub_meta_webhook_payloads(
+    db: Session, tenant_id: UUID, identities: Sequence[tuple[UUID, str]], now: datetime
+) -> int:
+    """Clear stored native Meta webhook changes that carry an erased identity (Phase D, D4b).
+
+    Ported from Many `contact_erasure._erase_webhooks`: a raw change keeps the customer's
+    WhatsApp number or PSID for up to 30 days (retention purge); erasure clears it at once.
+    Only this tenant's changes addressed to the erased connections' Meta accounts are read;
+    the hashed dedupe key stays, so a late Meta retry is still a duplicate. A change not yet
+    processed is closed as ignored (the fence would refuse it anyway).
+    """
+    from app.db.models import MetaChannelAccount
+    from app.meta.webhooks.models import MetaWebhookDelivery
+
+    by_connection: dict[UUID, set[str]] = {}
+    for conn_id, ext_id in identities:
+        by_connection.setdefault(conn_id, set()).add(ext_id)
+    accounts = db.execute(
+        select(MetaChannelAccount.id, MetaChannelAccount.connection_id).where(
+            MetaChannelAccount.tenant_id == tenant_id,
+            MetaChannelAccount.connection_id.in_(list(by_connection)),
+        )
+    ).all()
+    scrubbed = 0
+    for account_id, conn_id in accounts:
+        wanted = by_connection.get(conn_id, set())
+        if not wanted:
+            continue
+        candidates = db.scalars(
+            select(MetaWebhookDelivery)
+            .where(
+                MetaWebhookDelivery.tenant_id == tenant_id,
+                MetaWebhookDelivery.account_id == account_id,
+                MetaWebhookDelivery.payload.is_not(None),
+                or_(
+                    *(cast(MetaWebhookDelivery.payload, Text).contains(ext_id) for ext_id in wanted)
+                ),
+            )
+            .with_for_update()
+        )
+        for delivery in candidates:
+            if not _mentions(delivery.payload, wanted):
+                continue
+            delivery.payload = None
+            if delivery.status == "received":
+                delivery.status = "ignored"
+                delivery.error = "contact_erased"
+                delivery.processed_at = now
+            scrubbed += 1
+    return scrubbed
 
 
 def erase_channel_contact(db: Session, event: ChannelEvent, job_id: UUID) -> None:
@@ -376,6 +441,7 @@ def erase_channel_contact(db: Session, event: ChannelEvent, job_id: UUID) -> Non
             db.execute(
                 delete(Contact).where(Contact.tenant_id == tenant_id, Contact.id == contact_id)
             )
+        webhook_payloads = _scrub_meta_webhook_payloads(db, tenant_id, identities, now)
         event.status = "processed"
         event.processed_at = now
         event.error_code = None
@@ -391,6 +457,7 @@ def erase_channel_contact(db: Session, event: ChannelEvent, job_id: UUID) -> Non
                 "messages_erased": len(message_ids),
                 "payloads_purged": len(events),
                 "jobs_cancelled": len(jobs),
+                "webhook_payloads_scrubbed": webhook_payloads,
             },
         )
         # Commit before releasing the session locks; no stale worker may recreate content.
