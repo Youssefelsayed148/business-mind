@@ -394,6 +394,9 @@ def _run_channel_send_locked(db: Session, job: Job, settings: Settings) -> str |
         _fail(db, message, "channel_recipient_ambiguous")
         return None
     conversation.external_contact_id = recipient
+    if connection.mode == "native":
+        # Phase D: Business Mind talks to Meta itself; delegated rows never reach this branch.
+        return _send_native(db, job, settings, connection, conversation, message, recipient)
     retry_after = None
     # A15: a 401 seen by any attempt in the budget outlives later transient failures.
     auth_rejected = bool(job.payload.get(AUTH_REJECTED_KEY))
@@ -484,6 +487,52 @@ def _run_channel_send_locked(db: Session, job: Job, settings: Settings) -> str |
             else "Many could not be reached within the delivery retry budget."
         )
     raise SendRetry(retry_delay(job.attempts, retry_after))
+
+
+def _send_native(
+    db: Session,
+    job: Job,
+    settings: Settings,
+    connection: ChannelConnection,
+    conversation: Conversation,
+    message: Message,
+    recipient: str,
+) -> str | None:
+    """Deliver one part through the channel's registered native sender (app/meta/delivery).
+
+    Same message bookkeeping as a Many acknowledgement: the provider id is stored and the
+    delivery state stays pending until Meta's status webhook advances it."""
+    from app.meta.delivery import OutboundRequest, get_sender
+
+    sender = get_sender(connection.channel) if settings.meta_native_enabled else None
+    if sender is None:
+        _fail(db, message, "channel_disconnected")
+        return None
+    outcome = sender(
+        db,
+        settings,
+        OutboundRequest(
+            connection=connection,
+            conversation=conversation,
+            message=message,
+            recipient=recipient,
+            text=message.text,
+        ),
+    )
+    if outcome.status == "sent" and outcome.provider_message_id:
+        message.channel_message_id = outcome.provider_message_id[:512]
+        message.accepted_at = datetime.now(UTC)
+        return None
+    if outcome.status == "retry":
+        if job.attempts >= job.max_attempts:
+            _fail(db, message, outcome.error_code or "rate_limited")
+            return "Meta kept refusing the send within the delivery retry budget."
+        delay = retry_delay(job.attempts)
+        if outcome.retry_after is not None:
+            delay = max(delay, min(outcome.retry_after, RETRY_AFTER_MAX_SECONDS))
+        raise SendRetry(delay)
+    _fail(db, message, outcome.error_code or "unknown")
+    return None
 
 
 def requeue_message(

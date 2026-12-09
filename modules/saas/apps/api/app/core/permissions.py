@@ -159,6 +159,21 @@ TENANT_ROUTE_ROLES: dict[tuple[str, str], str] = {
     ("GET", "/api/v1/tenants/{tenant_id}/bots/{bot_id}/analytics/leads.csv"): "admin",
     ("GET", "/api/v1/tenants/{tenant_id}/analytics"): "viewer",
     ("GET", "/api/v1/tenants/{tenant_id}/analytics/timeseries"): "viewer",
+    # Phase D2a native WhatsApp (404 while META_NATIVE_ENABLED is off).
+    ("GET", "/api/v1/tenants/{tenant_id}/meta/whatsapp/connect/start"): "admin",
+    ("POST", "/api/v1/tenants/{tenant_id}/meta/whatsapp/connect/callback"): "admin",
+    ("GET", "/api/v1/tenants/{tenant_id}/meta/whatsapp/accounts"): "viewer",
+    ("GET", "/api/v1/tenants/{tenant_id}/meta/whatsapp/accounts/{account_id}"): "viewer",
+    (
+        "PATCH",
+        "/api/v1/tenants/{tenant_id}/meta/whatsapp/accounts/{account_id}/ai-settings",
+    ): "admin",
+    ("DELETE", "/api/v1/tenants/{tenant_id}/meta/whatsapp/accounts/{account_id}"): "admin",
+    # Legacy roles have no Owner: hard delete is staff-only there, Owner with identity v2.
+    (
+        "DELETE",
+        "/api/v1/tenants/{tenant_id}/meta/whatsapp/accounts/{account_id}/hard",
+    ): "platform_staff_only",
 }
 
 
@@ -283,6 +298,13 @@ TENANT_ROUTE_PERMISSIONS: dict[tuple[str, str], str] = {
     ("GET", _B + "/analytics/leads.csv"): "analytics.export",
     ("GET", _T + "/analytics"): "analytics.read",
     ("GET", _T + "/analytics/timeseries"): "analytics.read",
+    ("GET", _T + "/meta/whatsapp/connect/start"): "channels.connect",
+    ("POST", _T + "/meta/whatsapp/connect/callback"): "channels.connect",
+    ("GET", _T + "/meta/whatsapp/accounts"): "channels.read",
+    ("GET", _T + "/meta/whatsapp/accounts/{account_id}"): "channels.read",
+    ("PATCH", _T + "/meta/whatsapp/accounts/{account_id}/ai-settings"): "channels.connect",
+    ("DELETE", _T + "/meta/whatsapp/accounts/{account_id}"): "channels.disconnect",
+    ("DELETE", _T + "/meta/whatsapp/accounts/{account_id}/hard"): "channels.hard_delete",
 }
 
 
