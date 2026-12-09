@@ -79,7 +79,11 @@ interface Seen {
   uploads: string[];
 }
 
-async function setup(page: Page, metaNative = true): Promise<Seen> {
+async function setup(
+  page: Page,
+  metaNative = true,
+  paused = false,
+): Promise<Seen> {
   const seen: Seen = { calls: [], bodies: {}, uploads: [] };
   let templates = [TEMPLATE];
   let qrCodes: { [K in keyof typeof QR]: (typeof QR)[K] | null }[] = [QR];
@@ -121,6 +125,28 @@ async function setup(page: Page, metaNative = true): Promise<Seen> {
       }
       const routes: Record<string, () => unknown> = {
         [`GET ${BASE}/accounts`]: () => ({ items: [ACCOUNT] }),
+        [`GET ${BASE}/health`]: () => ({
+          items: [
+            {
+              account_id: ACCOUNT.id,
+              display_name: ACCOUNT.display_name,
+              phone_number_id: ACCOUNT.phone_number_id,
+              account_status: "connected",
+              blocked_reason: paused ? "outreach_paused" : null,
+              quality_rating: "GREEN",
+              messaging_limit_tier: "TIER_1K",
+              outreach_paused: paused,
+              outreach_paused_reason: paused ? "Quality dropped to RED" : null,
+              outreach_paused_at: paused ? "2026-12-03T10:00:00Z" : null,
+              health_checked_at: "2026-12-03T10:00:00Z",
+              health_age_seconds: 60,
+              sent_recipient_count_24h: 0,
+              daily_cap: 250,
+              ctwa_counts_as_consent: false,
+              transactional_utility_attested: false,
+            },
+          ],
+        }),
         [`GET ${BASE}/contacts`]: () => ({
           items: [contact],
           next_cursor: null,
@@ -306,6 +332,21 @@ test("QR codes: native list, create and delete; keywords come from the number", 
   expect(seen.calls).toContain(
     `DELETE ${BASE}/accounts/${ACCOUNT.id}/qr-codes/${QR.id}`,
   );
+  noMany(seen);
+});
+
+test("a paused number shows the native banner that links to native campaigns", async ({
+  page,
+}) => {
+  const seen = await setup(page, true, true);
+  await page.goto(`${WA_URL}/contacts`);
+  const banner = page.getByTestId("wa-paused");
+  await expect(banner).toContainText("Quality dropped to RED");
+  await expect(page.getByTestId("wa-resume-open")).toHaveAttribute(
+    "href",
+    `${WA_URL}/campaigns`,
+  );
+  expect(seen.calls).toContain(`GET ${BASE}/health`);
   noMany(seen);
 });
 

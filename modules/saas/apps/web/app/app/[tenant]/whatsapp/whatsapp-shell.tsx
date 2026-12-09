@@ -7,8 +7,8 @@
  * a RoleGate, so it only runs for an Admin or Owner.
  *
  * Phase D (D2b): with `meta_native` on, the numbers come from Business Mind and the contacts,
- * templates and QR code pages use the native routes (`outreach` in the context); outreach
- * health stays on Many until D2c, so it is "not available" in native mode.
+ * templates and QR code pages use the native routes (`outreach` in the context); the
+ * paused/disabled banners read D2c's native health and link to the native campaigns page.
  */
 
 import Link from "next/link";
@@ -25,6 +25,7 @@ import {
 import { ApiError } from "@/lib/api";
 import { MetaError, useMetaNative } from "@/lib/meta";
 import { MetaLoading } from "@/lib/meta/components";
+import { listWaHealth } from "@/lib/meta/whatsapp-campaigns";
 import { listWhatsappOutreachAccounts } from "@/lib/meta/whatsapp-outreach";
 import { manyRequest, ManyError } from "@/lib/many";
 import { PageState, type PageStatus } from "@/lib/page-state";
@@ -279,15 +280,7 @@ function AccountScope({
   } = useManyData<OutreachHealth>(
     () =>
       native
-        ? // Native outreach health arrives with D2c.
-          Promise.reject(
-            new MetaError(
-              "not_available",
-              "NOT_AVAILABLE",
-              404,
-              "Not available.",
-            ),
-          )
+        ? nativeOutreachHealth(tenantId, account)
         : manyRequest<OutreachHealth>(
             { kind: "org", tenantId },
             "GET",
@@ -365,14 +358,24 @@ function AccountScope({
               Reason: {health.outreach_paused_reason || "No reason provided"}
             </p>
           </div>
-          <Button
-            variant="quiet"
-            data-testid="wa-resume-open"
-            disabled={outreachDisabled}
-            onClick={() => setResumeOpen(true)}
-          >
-            Resume with note
-          </Button>
+          {native ? (
+            // Native campaigns resume with a note on their own page (D2c).
+            <LinkButton
+              href={`/app/${tenantId}/whatsapp/campaigns`}
+              data-testid="wa-resume-open"
+            >
+              Open campaigns
+            </LinkButton>
+          ) : (
+            <Button
+              variant="quiet"
+              data-testid="wa-resume-open"
+              disabled={outreachDisabled}
+              onClick={() => setResumeOpen(true)}
+            >
+              Resume with note
+            </Button>
+          )}
         </div>
       )}
       {children}
@@ -397,6 +400,40 @@ function AccountScope({
       </Dialog>
     </WhatsappContext.Provider>
   );
+}
+
+/** D2c's native health row for this number, in the frame's outreach-health shape. */
+async function nativeOutreachHealth(
+  tenantId: string,
+  account: WhatsappAccount,
+): Promise<OutreachHealth> {
+  const row = (await listWaHealth(tenantId)).find(
+    (item) => item.account_id === account.id,
+  );
+  if (!row)
+    throw new MetaError(
+      "not_available",
+      "NOT_AVAILABLE",
+      404,
+      "Not available.",
+    );
+  return {
+    quality_rating: row.quality_rating,
+    messaging_limit_tier: row.messaging_limit_tier,
+    outreach_paused: row.outreach_paused,
+    outreach_paused_reason: row.outreach_paused_reason,
+    outreach_paused_at: row.outreach_paused_at,
+    health_checked_at: row.health_checked_at,
+    health_age_seconds: row.health_age_seconds,
+    sent_recipient_count_24h: row.sent_recipient_count_24h,
+    daily_cap: row.daily_cap,
+    outreach_enabled: true,
+    ctwa_counts_as_consent: row.ctwa_counts_as_consent,
+    transactional_utility_attested: row.transactional_utility_attested,
+    opt_in_keywords: account.opt_in_keywords ?? null,
+    opt_out_keywords: null,
+    outreach_daily_cap: row.daily_cap,
+  };
 }
 
 function ResumeForm({
