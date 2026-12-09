@@ -11,6 +11,7 @@ from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import select
 
 from app.auth import cookies
+from app.billing.entitlements import requires_entitlement
 from app.core.audit import audit_action_matches, record_audit
 from app.core.config import Settings, get_settings
 from app.core.tenancy import TenantContextDep
@@ -65,7 +66,7 @@ def _serialize(rows: list[Any], fields: tuple[str, ...]) -> list[dict[str, Any]]
     return [{field: getattr(row, field) for field in fields} for row in rows]
 
 
-@router.get("/export")
+@router.get("/export", dependencies=[requires_entitlement("data_export")])
 def export_tenant_data(
     context: TenantContextDep,
     settings: Annotated[Settings, Depends(get_settings)],

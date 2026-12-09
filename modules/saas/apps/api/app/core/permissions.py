@@ -51,6 +51,8 @@ TENANT_ROUTE_ROLES: dict[tuple[str, str], str] = {
     ("GET", "/api/v1/tenants/{tenant_id}/meta/accounts"): "viewer",
     # D4b client activity card on the Overview (native Meta data).
     ("GET", "/api/v1/tenants/{tenant_id}/meta/overview"): "viewer",
+    # Phase B: plan, lifecycle and unlocked keys (404 while ENTITLEMENTS_ENFORCED is off).
+    ("GET", "/api/v1/tenants/{tenant_id}/entitlements"): "viewer",
     ("GET", "/api/v1/tenants/{tenant_id}/bots/{bot_id}/quota"): "viewer",
     ("POST", "/api/v1/tenants"): "authenticated",
     ("GET", "/api/v1/tenants/{tenant_id}"): "viewer",
@@ -308,6 +310,7 @@ TENANT_ROUTE_PERMISSIONS: dict[tuple[str, str], str] = {
     ("GET", _T + "/channels"): "channels.read",
     ("GET", _T + "/meta/accounts"): "channels.read",
     ("GET", _T + "/meta/overview"): "analytics.read",
+    ("GET", _T + "/entitlements"): "org.read",
     ("GET", _B + "/quota"): "analytics.read",
     ("POST", "/api/v1/tenants"): "authenticated",
     ("GET", _T): "org.read",

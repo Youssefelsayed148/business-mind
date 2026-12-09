@@ -4,18 +4,18 @@ Flag off first: every route answers 404 and the config does not mention it. Then
 state, skips, dismissal, the lock codes, who may call it, and the rename.
 """
 
+import secrets
 from typing import Any
-from uuid import uuid4
+from uuid import UUID, uuid4
 
-import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from sqlalchemy import select, text
 from sqlalchemy.orm import Session as OrmSession
 
 from app.core.config import get_settings
-from app.db.models import AuditEvent, Tenant
-from app.onboarding import service as onboarding_service
+from app.db.models import AuditEvent, ChannelConnection, Tenant
+from app.db.models.knowledge import Source
 from tests.conftest import build_test_settings, csrf_headers
 from tests.helpers import create_tenant, logged_in, make_bot, seeded_tenant
 
@@ -103,11 +103,14 @@ def test_done_follows_the_data_and_an_active_bot(app: FastAPI, db: OrmSession) -
     assert got["bot"]["status"] == "done"
 
 
-def test_email_lock_shows_once_the_screens_exist(
-    app: FastAPI, db: OrmSession, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    monkeypatch.setattr(onboarding_service, "CLIENT_KNOWLEDGE_AVAILABLE", True)
-    use(app, **ON, email_verification_enabled=True, email_verification_required=True)
+def test_email_lock_shows_once_the_screens_exist(app: FastAPI, db: OrmSession) -> None:
+    use(
+        app,
+        **ON,
+        client_owned_bots_enabled=True,
+        email_verification_enabled=True,
+        email_verification_required=True,
+    )
     users = seeded_tenant(app, db)
     admin = users.as_user("admin")
     body = admin.get(url(users.tenant_id)).json()
@@ -118,6 +121,88 @@ def test_email_lock_shows_once_the_screens_exist(
     body = admin.get(url(users.tenant_id)).json()
     assert body["email"]["verified"] is True
     assert steps(body)["documents"]["lock"] is None
+
+
+# --- A3: true state once the native Meta engine is on -----------------------------------------
+
+
+def _connection(db: OrmSession, tenant_id: Any, bot_id: Any, *, mode: str, status: str) -> None:
+    db.add(
+        ChannelConnection(
+            tenant_id=tenant_id,
+            bot_id=bot_id,
+            channel="whatsapp",
+            display_name="WA",
+            mode=mode,
+            many_base_url=None if mode == "native" else "https://many.example.test",
+            secret_ciphertext=None if mode == "native" else "x",
+            status=status,
+            health_status="unknown",
+        )
+    )
+    db.commit()
+
+
+def test_native_on_channels_need_an_active_native_connection(app: FastAPI, db: OrmSession) -> None:
+    use(app, **ON, meta_native_enabled=True)
+    users = seeded_tenant(app, db)
+    admin = users.as_user("admin")
+    bot_id = make_bot(users, "Aida")["id"]
+    got = steps(admin.get(url(users.tenant_id)).json())
+    assert got["channels"]["lock"] is None  # no Many workspace needed any more
+    assert got["channels"]["status"] == "todo"
+    _connection(db, users.tenant_id, bot_id, mode="delegated", status="active")
+    _connection(db, users.tenant_id, bot_id, mode="native", status="paused")
+    assert steps(admin.get(url(users.tenant_id)).json())["channels"]["status"] == "todo"
+    _connection(db, users.tenant_id, bot_id, mode="native", status="active")
+    assert steps(admin.get(url(users.tenant_id)).json())["channels"]["status"] == "done"
+    # Tenant B sees none of tenant A's connection.
+    other = seeded_tenant(app, db)
+    assert steps(other.as_user("admin").get(url(other.tenant_id)).json())["channels"] == {
+        "key": "channels",
+        "status": "todo",
+        "lock": None,
+    }
+
+
+def test_native_off_keeps_the_delegated_channel_rules(app: FastAPI, db: OrmSession) -> None:
+    use(app, **ON)
+    users = seeded_tenant(app, db)
+    bot_id = make_bot(users, "Aida")["id"]
+    _connection(db, users.tenant_id, bot_id, mode="delegated", status="active")
+    got = steps(users.as_user("admin").get(url(users.tenant_id)).json())
+    assert got["channels"] == {"key": "channels", "status": "done", "lock": "workspace_pending"}
+
+
+def test_documents_are_done_only_once_a_source_is_indexed(app: FastAPI, db: OrmSession) -> None:
+    use(app, **ON, client_owned_bots_enabled=True)
+    users = seeded_tenant(app, db)
+    admin = users.as_user("admin")
+    bot_id = make_bot(users, "Aida")["id"]
+    admin.get(url(users.tenant_id))  # makes sure the admin user exists before it is referenced
+    creator = UUID(users.users["admin"]["id"])
+
+    def add_source(status: str) -> None:
+        db.add(
+            Source(
+                tenant_id=users.tenant_id,
+                bot_id=UUID(bot_id),
+                kind="txt",
+                original_name=f"{status}.txt",
+                storage_key=f"test/{uuid4().hex}",
+                size_bytes=10,
+                sha256=secrets.token_hex(32),
+                status=status,
+                created_by=creator,
+            )
+        )
+        db.commit()
+
+    for status in ("stored", "queued", "failed", "removed"):
+        add_source(status)
+    assert steps(admin.get(url(users.tenant_id)).json())["documents"]["status"] == "todo"
+    add_source("ingested")
+    assert steps(admin.get(url(users.tenant_id)).json())["documents"]["status"] == "done"
 
 
 # --- skip, dismiss --------------------------------------------------------------------------------

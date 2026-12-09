@@ -119,10 +119,21 @@ class Tenant(Base):
     )
     # Authoritative link to the Many workspace (design 4.1); NULL until mapped.
     many_workspace_id: Mapped[UUID | None] = mapped_column()
+    # Phase B2 lifecycle (trial, payment_required, active, past_due, suspended). Read only
+    # while ENTITLEMENTS_ENFORCED is on; existing organizations are `active`. Server default only,
+    # so inserts written against older schemas (migration tests) do not name the column.
+    lifecycle_state: Mapped[str] = mapped_column(
+        Text, nullable=False, server_default=text("'active'")
+    )
+    lifecycle_changed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
     __table_args__ = (
         CheckConstraint("status IN ('active', 'archived')", name="ck_tenants_status"),
         UniqueConstraint("many_workspace_id", name="uq_tenants_many_workspace_id"),
+        CheckConstraint(
+            "lifecycle_state IN ('trial', 'payment_required', 'active', 'past_due', 'suspended')",
+            name="ck_tenants_lifecycle_state",
+        ),
     )
 
     memberships: Mapped[list["Membership"]] = relationship(back_populates="tenant")

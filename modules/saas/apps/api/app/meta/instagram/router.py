@@ -33,6 +33,7 @@ from sqlalchemy.orm import Session as OrmSession
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app.auth import cookies
+from app.billing.entitlements import requires_entitlement
 from app.core.audit import record_audit
 from app.core.config import Settings, get_settings
 from app.core.errors import ApiError
@@ -236,7 +237,11 @@ def _available(settings: Settings) -> list[LoginMode]:
     return modes
 
 
-@router.get(PREFIX + "/connect/start", response_model=ConnectStartOut)
+@router.get(
+    PREFIX + "/connect/start",
+    response_model=ConnectStartOut,
+    dependencies=[requires_entitlement("channels_meta")],
+)
 def instagram_connect_start(
     context: TenantContextDep,
     settings: CurrentSettings,
@@ -411,7 +416,11 @@ def _subscribe(settings: Settings, token: str, accounts: list[dict[str, str]]) -
                 )
 
 
-@router.post(PREFIX + "/connect/callback", response_model=ConnectResultOut)
+@router.post(
+    PREFIX + "/connect/callback",
+    response_model=ConnectResultOut,
+    dependencies=[requires_entitlement("channels_meta")],
+)
 def instagram_connect_callback(
     payload: ConnectCallbackIn,
     context: TenantContextDep,
