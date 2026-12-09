@@ -21,6 +21,8 @@ TENANT_ROUTE_ROLES: dict[tuple[str, str], str] = {
     ): "admin",
     ("GET", "/api/v1/tenants/{tenant_id}/quota"): "viewer",
     ("GET", "/api/v1/tenants/{tenant_id}/channels"): "viewer",
+    # Phase D native Meta engine (app/meta); routers listed in main.META_TENANT_ROUTERS.
+    ("GET", "/api/v1/tenants/{tenant_id}/meta/accounts"): "viewer",
     ("GET", "/api/v1/tenants/{tenant_id}/bots/{bot_id}/quota"): "viewer",
     ("POST", "/api/v1/tenants"): "authenticated",
     ("GET", "/api/v1/tenants/{tenant_id}"): "viewer",
@@ -188,6 +190,7 @@ TENANT_ROUTE_PERMISSIONS: dict[tuple[str, str], str] = {
     ("GET", _T + "/change-requests/{request_id}/attachments/{attachment_id}"): "org.settings",
     ("GET", _T + "/quota"): "analytics.read",
     ("GET", _T + "/channels"): "channels.read",
+    ("GET", _T + "/meta/accounts"): "channels.read",
     ("GET", _B + "/quota"): "analytics.read",
     ("POST", "/api/v1/tenants"): "authenticated",
     ("GET", _T): "org.read",

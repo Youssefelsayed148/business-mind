@@ -58,6 +58,10 @@ def create_app() -> FastAPI:
         allow_methods=["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
         allow_headers=[REQUEST_ID_HEADER, "Content-Type", "X-CSRF-Token"],
     )
+    # Phase D: every native Meta router with tenant routes (roles in TENANT_ROUTE_ROLES).
+    from app.meta.accounts import router as meta_accounts_router
+
+    meta_tenant_routers = (meta_accounts_router,)
     tenant_routers = (
         changes_router,
         linking_client_router,
@@ -77,6 +81,7 @@ def create_app() -> FastAPI:
         handoff_analytics_router,
         widget_router,
         channels_router,
+        *meta_tenant_routers,
     )
     # Every tenant endpoint must have an explicit reviewed declaration. Missing
     # entries fail startup, rather than silently granting the lowest role.
@@ -138,6 +143,8 @@ def create_app() -> FastAPI:
     application.include_router(onboarding_router)
     application.include_router(assistant_router)
     application.include_router(capabilities_router)
+    for meta_router in meta_tenant_routers:
+        application.include_router(meta_router)
     install_error_handlers(application)
     return application
 

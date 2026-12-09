@@ -384,3 +384,30 @@ def test_production_flag_needs_the_meta_app_settings() -> None:
                 **settings,
             )
         )
+
+
+# --- accounts list ---------------------------------------------------------------------------
+
+
+def test_meta_accounts_list_is_tenant_scoped_and_flag_gated(app: Any, db: Session) -> None:
+    from app.core.config import get_settings
+
+    users = seeded_tenant(app, db, prefix=f"meta-list-{uuid4().hex[:8]}")
+    other = seeded_tenant(app, db, prefix=f"meta-list-{uuid4().hex[:8]}")
+    try:
+        mine = _native(db, users.tenant_id, UUID(make_bot(users)["id"]), "pnid-list-a")
+        _native(db, other.tenant_id, UUID(make_bot(other)["id"]), "pnid-list-b")
+        path = f"/api/v1/tenants/{users.tenant_id}/meta/accounts"
+        assert users.call("viewer", "GET", path).status_code == 404
+        app.dependency_overrides[get_settings] = lambda: build_test_settings(
+            meta_native_enabled=True
+        )
+        answer = users.call("viewer", "GET", path)
+        assert answer.status_code == 200
+        accounts = answer.json()["accounts"]
+        assert [a["id"] for a in accounts] == [str(mine.id)]
+        assert "ciphertext" not in answer.text and "many_base_url" not in answer.text
+        assert other.call("admin", "GET", path).status_code in (403, 404)
+    finally:
+        users.cleanup()
+        other.cleanup()
