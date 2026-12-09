@@ -1,4 +1,4 @@
-"""Seed fake native Meta accounts (WhatsApp number, Facebook Page) for one organization.
+"""Seed fake native Meta accounts (WhatsApp, Facebook, Instagram) for one organization.
 
 Dev/walk aid only (post-D step A2): lets the client screens that need a connected native
 account render against a throwaway database without any Meta call. It writes rows directly:
@@ -29,6 +29,7 @@ from app.db.session import sqlalchemy_url
 FAKE_WHATSAPP_PHONE_ID = "100000000000001"
 FAKE_WABA_ID = "200000000000001"
 FAKE_PAGE_ID = "300000000000001"
+FAKE_INSTAGRAM_ID = "17841400000000001"
 
 
 def guard_database(database_url: str) -> str:
@@ -113,6 +114,15 @@ def seed(db: Session, tenant_id: UUID) -> list[MetaChannelAccount]:
             platform="facebook",
             external_id=FAKE_PAGE_ID,
             display_name="Walk test Page",
+        ),
+        _account(
+            db,
+            tenant=tenant,
+            bot=bot,
+            platform="instagram",
+            external_id=FAKE_INSTAGRAM_ID,
+            display_name="walk_test_ig",
+            settings={"username": "walk_test_ig"},
         ),
     ]
     db.commit()
