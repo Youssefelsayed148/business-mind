@@ -69,3 +69,59 @@ export type MetaFailure =
   | "session"
   | "unavailable"
   | "error";
+
+/** Instagram login flow of one account (D5a): Unified Login or Instagram Login. */
+export type InstagramLoginMode = "unified" | "instagram";
+
+/** One connected Instagram account (D5a, `GET /tenants/{t}/meta/instagram/accounts`). */
+export interface InstagramAccount {
+  /** Business Mind account id (use it in the account routes). */
+  id: string;
+  connection_id: string;
+  bot_id: string;
+  /** Meta's Instagram user id. */
+  ig_user_id: string;
+  username: string;
+  login: InstagramLoginMode;
+  status: MetaAccountStatus;
+  connection_status: "active" | "paused" | "revoked";
+  /** healthy, degraded (token refresh failed, still works) or unhealthy. */
+  health_status: string;
+  health_reason: string | null;
+  ai_enabled: boolean;
+  token_expires_at: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+/** Answer of `GET .../instagram/connect/start`: where to send the browser. */
+export interface InstagramConnectStart {
+  login: InstagramLoginMode;
+  authorize_url: string;
+  state: string;
+}
+
+/** Answer of the Instagram connect callback: accounts connected, accounts owned elsewhere. */
+export interface InstagramConnectResult {
+  connected: InstagramAccount[];
+  conflicts: { ig_user_id: string; username: string | null }[];
+}
+
+/** One post of an Instagram account (media picker). */
+export interface InstagramMedia {
+  media_id: string;
+  caption: string;
+  label: string;
+  media_type: string;
+  media_url: string | null;
+  permalink: string | null;
+  thumbnail_url: string | null;
+  timestamp: string | null;
+}
+
+/** One page of `GET .../instagram/accounts/{id}/media`. */
+export interface InstagramMediaPage {
+  account_id: string;
+  media: InstagramMedia[];
+  next_cursor: string | null;
+}

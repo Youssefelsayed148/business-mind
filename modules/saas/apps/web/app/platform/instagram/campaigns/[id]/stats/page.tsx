@@ -1,7 +1,11 @@
 "use client";
 
+import { useParams, useSearchParams } from "next/navigation";
+import { Suspense } from "react";
+
+import { NativeOrMany, NativeStaffInstagramAutomation } from "@/lib/meta/components";
+
 import { safeHttpUrl } from "@/lib/safe-url";
-import { useParams } from "next/navigation";
 import { useState, type ReactNode } from "react";
 
 import { ManyError } from "@/lib/many";
@@ -64,7 +68,7 @@ function ExternalLink({ href }: { href: string }) {
 }
 
 /** Stats and recent activity for one Instagram campaign (platform staff). */
-export default function InstagramCampaignStatsPage() {
+function ManyInstagramCampaignStatsPage() {
   const { id } = useParams<{ id: string }>();
   const {
     data: stats,
@@ -333,5 +337,26 @@ export default function InstagramCampaignStatsPage() {
         </LinkButton>
       </p>
     </div>
+  );
+}
+
+/** The native automation of one organization (`?org=`), for staff (D5c). */
+function NativeAutomation() {
+  const { id } = useParams<{ id: string }>();
+  const org = useSearchParams().get("org");
+  return <NativeStaffInstagramAutomation tenantId={org} automationId={id} />;
+}
+
+/** Native view while META_NATIVE_ENABLED is on; the Many proxy page while it is off (D5c). */
+export default function InstagramCampaignStatsPage() {
+  return (
+    <NativeOrMany
+      native={() => (
+        <Suspense fallback={null}>
+          <NativeAutomation />
+        </Suspense>
+      )}
+      many={() => <ManyInstagramCampaignStatsPage />}
+    />
   );
 }

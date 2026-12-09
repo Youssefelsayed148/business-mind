@@ -1,5 +1,7 @@
 "use client";
 
+import { NativeOrMany, NativeStaffInstagramConversations } from "@/lib/meta/components";
+
 import Link from "next/link";
 import { useState } from "react";
 
@@ -56,7 +58,7 @@ function SharedInboxMark({ row }: { row: ManyConversation }) {
  * Many's AI-continued DM conversations (platform staff only). Rows delegated to the shared
  * inbox are read-only here: no Take over, no Resume bot.
  */
-export default function StaffConversationsPage() {
+function ManyStaffConversationsPage() {
   const [statusFilter, setStatusFilter] = useState<string>("all");
   const [platformFilter, setPlatformFilter] = useState<string>("all");
   const [page, setPage] = useState(1);
@@ -329,5 +331,15 @@ export default function StaffConversationsPage() {
       </div>
       {toast && <Toast message={toast} onDismiss={() => setToast(null)} />}
     </div>
+  );
+}
+
+/** Native view while META_NATIVE_ENABLED is on; the Many proxy page while it is off (D5c). */
+export default function StaffConversationsPage() {
+  return (
+    <NativeOrMany
+      native={() => <NativeStaffInstagramConversations />}
+      many={() => <ManyStaffConversationsPage />}
+    />
   );
 }

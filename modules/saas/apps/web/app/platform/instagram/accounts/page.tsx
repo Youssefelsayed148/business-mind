@@ -1,5 +1,7 @@
 "use client";
 
+import { NativeOrMany, NativeStaffInstagramAccounts } from "@/lib/meta/components";
+
 import { useEffect, useState } from "react";
 
 import { ManyError, manyRequest } from "@/lib/many";
@@ -151,7 +153,7 @@ function AccountDetails({
  * delegation use the staff scope. Connect, reconnect and permanent delete are workspace
  * routes: they need an organization, chosen in the picker.
  */
-export default function InstagramAccountsPage() {
+function ManyInstagramAccountsPage() {
   const { staffOrganizations, staffOrganizationsError } = useSession();
   const { data, status, reload } = useManyData(
     () => staffGet<InstagramAccount[]>("/instagram/accounts"),
@@ -426,5 +428,15 @@ export default function InstagramAccountsPage() {
         </ul>
       </PageState>
     </div>
+  );
+}
+
+/** Native view while META_NATIVE_ENABLED is on; the Many proxy page while it is off (D5c). */
+export default function InstagramAccountsPage() {
+  return (
+    <NativeOrMany
+      native={() => <NativeStaffInstagramAccounts />}
+      many={() => <ManyInstagramAccountsPage />}
+    />
   );
 }

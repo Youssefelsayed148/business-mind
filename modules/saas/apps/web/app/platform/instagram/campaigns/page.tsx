@@ -1,5 +1,7 @@
 "use client";
 
+import { NativeOrMany, NativeStaffInstagramAutomations } from "@/lib/meta/components";
+
 import { safeHttpUrl } from "@/lib/safe-url";
 import { useMemo, useState } from "react";
 
@@ -61,7 +63,7 @@ function plain(caught: unknown, fallback: string) {
 }
 
 /** Instagram campaigns across all accounts, for platform staff. */
-export default function InstagramCampaignsPage() {
+function ManyInstagramCampaignsPage() {
   const { data, status, reload } = useManyData<ListData>(
     async () => {
       const [campaigns, accounts] = await Promise.all([
@@ -443,5 +445,15 @@ export default function InstagramCampaignsPage() {
         </div>
       </Dialog>
     </div>
+  );
+}
+
+/** Native view while META_NATIVE_ENABLED is on; the Many proxy page while it is off (D5c). */
+export default function InstagramCampaignsPage() {
+  return (
+    <NativeOrMany
+      native={() => <NativeStaffInstagramAutomations />}
+      many={() => <ManyInstagramCampaignsPage />}
+    />
   );
 }
