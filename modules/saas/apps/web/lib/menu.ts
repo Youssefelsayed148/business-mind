@@ -27,7 +27,7 @@ export const MENU: readonly MenuEntry[] = [
   // Staff, under /platform.
   {
     group: "Many (staff)",
-    label: "Many overview",
+    label: "Channels overview",
     path: "/platform/many",
     staffOnly: true,
     shipped: true,

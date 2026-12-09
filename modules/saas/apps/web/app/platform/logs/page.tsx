@@ -1,5 +1,6 @@
 "use client";
 
+import { NativeOrMany, NativeStaffLogs } from "@/lib/meta/components";
 import { useMemo, useState } from "react";
 
 import { Icon } from "@/lib/icons";
@@ -28,7 +29,7 @@ import { useStaffCampaigns } from "@/lib/many-staff/use-lookups";
 import "@/app/staff-many-screen.css";
 
 /** The Many activity log with filters, grouped message flows and metadata (platform staff only). */
-export default function StaffLogsPage() {
+function ManyStaffLogsPage() {
   const auditAvailable = useAuditViewAvailable();
   const campaigns = useStaffCampaigns();
   const [filters, setFilters] = useState<LogFilterValues>({
@@ -237,5 +238,15 @@ export default function StaffLogsPage() {
         </Card>
       </PageState>
     </div>
+  );
+}
+
+/** Native data while META_NATIVE_ENABLED is on; the Many proxy page while it is off (D4b). */
+export default function StaffLogsPage() {
+  return (
+    <NativeOrMany
+      native={() => <NativeStaffLogs />}
+      many={() => <ManyStaffLogsPage />}
+    />
   );
 }

@@ -3,7 +3,7 @@
 import { usePathname } from "next/navigation";
 
 const ROUTES: [RegExp, string][] = [
-  [/^\/platform\/many$/, "Many overview"],
+  [/^\/platform\/many$/, "Channels overview"],
   [/^\/platform\/leads$/, "Leads"],
   [/^\/platform\/messages$/, "Messages"],
   [/^\/platform\/logs$/, "Logs"],

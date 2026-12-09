@@ -133,12 +133,35 @@ export interface ChannelBreakdownRow {
 
 const CONTACTS = (tenantId: string) => `tenants/${tenantId}/contacts`;
 
-export async function listContacts(
-  tenantId: string,
-  filters: { channel?: string } = {},
-): Promise<Contact[]> {
+/** Contact list filters: a channel, and where the contact came from. */
+export interface ContactFilters {
+  channel?: string;
+  /** `channel_lead` (WhatsApp, Messenger, Instagram), `website` or `manual`. */
+  source?: string;
+}
+
+function contactFilterQuery(filters: ContactFilters): URLSearchParams {
   const query = new URLSearchParams();
   if (filters.channel) query.set("channel", filters.channel);
+  if (filters.source) query.set("source", filters.source);
+  return query;
+}
+
+/** Same-origin link to the contacts CSV export with the list's filters. */
+export function contactsExportUrl(
+  tenantId: string,
+  filters: ContactFilters = {},
+): string {
+  const query = contactFilterQuery(filters);
+  const suffix = query.size ? `?${query.toString()}` : "";
+  return `/api/v1/tenants/${tenantId}/contacts/export.csv${suffix}`;
+}
+
+export async function listContacts(
+  tenantId: string,
+  filters: ContactFilters = {},
+): Promise<Contact[]> {
+  const query = contactFilterQuery(filters);
   const suffix = query.size ? `?${query.toString()}` : "";
   const result = await api<{ contacts: Contact[] }>(
     `${CONTACTS(tenantId)}${suffix}`,
