@@ -108,6 +108,8 @@ export type OutreachHealth = {
   transactional_utility_attested: boolean;
   opt_in_keywords: string[] | null;
   opt_out_keywords: string[] | null;
+  /** Sent once per customer per 24 hours after an opt-in keyword; empty or null sends nothing. */
+  opt_in_welcome_message?: string | null;
   outreach_daily_cap: number;
 };
 
@@ -116,6 +118,7 @@ export type OutreachSettings = {
   transactional_utility_attested: boolean;
   opt_out_keywords: string[] | null;
   opt_in_keywords: string[] | null;
+  opt_in_welcome_message?: string | null;
   outreach_daily_cap: number;
 };
 

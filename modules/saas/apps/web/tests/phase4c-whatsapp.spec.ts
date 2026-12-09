@@ -713,6 +713,7 @@ test("health: figures, save sends the keyword lists and cap, then refreshes", as
     transactional_utility_attested: false,
     opt_in_keywords: ["START", "YES"],
     opt_out_keywords: ["STOP"],
+    opt_in_welcome_message: null,
     outreach_daily_cap: 400,
   });
   await expect
@@ -723,6 +724,33 @@ test("health: figures, save sends the keyword lists and cap, then refreshes", as
   await expect
     .poll(() => fake.find("POST", "accounts/acc-1/health-refresh"))
     .toHaveLength(1);
+});
+
+test("health: the welcome message is sent trimmed, and an empty one clears it", async ({
+  page,
+}) => {
+  const { tenantId } = await registerAdmin(page, "P4C-welcome");
+  const fake = await fakeMany(page, tenantId, {
+    "PATCH accounts/acc-1/outreach-settings": { json: {} },
+  });
+  await page.goto(`/app/${tenantId}/whatsapp/health`);
+  await expect(page.getByTestId("wa-welcome")).toHaveValue("");
+  await page.getByTestId("wa-welcome").fill("  Thanks for joining!  ");
+  await page.getByTestId("wa-settings-save").click();
+  await expect
+    .poll(() => fake.find("PATCH", "accounts/acc-1/outreach-settings"))
+    .toHaveLength(1);
+  expect(
+    fake.find("PATCH", "accounts/acc-1/outreach-settings")[0].json,
+  ).toMatchObject({ opt_in_welcome_message: "Thanks for joining!" });
+  await page.getByTestId("wa-welcome").fill("   ");
+  await page.getByTestId("wa-settings-save").click();
+  await expect
+    .poll(() => fake.find("PATCH", "accounts/acc-1/outreach-settings"))
+    .toHaveLength(2);
+  expect(
+    fake.find("PATCH", "accounts/acc-1/outreach-settings")[1].json,
+  ).toMatchObject({ opt_in_welcome_message: null });
 });
 
 test("health: the opt-in link, and rotating asks before it revokes older links", async ({
