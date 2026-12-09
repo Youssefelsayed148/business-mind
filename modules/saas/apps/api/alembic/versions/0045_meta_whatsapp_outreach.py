@@ -1,7 +1,7 @@
 """Phase D2b: WhatsApp outreach (consent ledger, contact names, templates, QR codes).
 
 Revision ID: 0045_meta_whatsapp_outreach
-Revises: 0043_meta_whatsapp
+Revises: 0044_meta_compliance
 
 - whatsapp_consent: new nullable `display_name` (CSV imports) and a unique (tenant_id, id)
   index so the ledger can carry a tenant-safe composite foreign key.
@@ -20,7 +20,7 @@ from sqlalchemy.dialects import postgresql
 from alembic import op
 
 revision = "0045_meta_whatsapp_outreach"
-down_revision = "0043_meta_whatsapp"
+down_revision = "0044_meta_compliance"
 branch_labels = None
 depends_on = None
 
