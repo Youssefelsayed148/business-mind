@@ -8,7 +8,7 @@ Business Mind is the only product. A person signs up, gets their own organizatio
 
 ## 2. What exists when this is finished (the end state)
 **A user (a business owner)**
-1. Opens `business-mind.theosirislabs.com`, signs up with email and password, confirms the email (mail sent through Gmail).
+1. Opens `business-mind.theosirislabs.com`, signs up with email and password. (Email confirmation through Gmail is DEFERRED, see D4; until then no verification email is sent.)
 2. Lands in their own organization as its **Owner**, with an onboarding checklist that shows true state.
 3. Connects WhatsApp, Facebook or Instagram with Meta's login inside Business Mind; adds documents, a bot, contacts.
 4. Sees the AI agent answer, an inbox, automations and dashboards.
@@ -41,7 +41,7 @@ Business Mind is the only product. A person signs up, gets their own organizatio
 | D1 | Payment provider and currencies (ADR-008) | DEFERRED. Structure built, provider chosen at activation. |
 | D2 | Free plan contents and what "payment needed" locks | DEFERRED. Structure built, rules set at activation. |
 | D3 | Creator becomes Owner at sign-up | DECIDED 2026-12-09: yes. |
-| D4 | Mail through Gmail | DECIDED 2026-12-09. Use a Google Workspace address on the owner's domain (for example `no-reply@theosirislabs.com`) with an app password the owner types; SMTP limits apply (about 2,000 a day on Workspace, about 500 on free Gmail) and deliverability from a Gmail address is weaker. Move to a transactional sender before volume grows. Sender address: `no-reply@theosirislabs.com` (owner, 2026-12-09). That mailbox is NOT configured yet (Workspace mailbox or alias, app password, SPF/DKIM/DMARC DNS records are owner tasks). Until it exists the SMTP backend is built and tested against a local fake SMTP server, and staging keeps `MAILER_BACKEND=console` with email verification off. |
+| D4 | Mail through Gmail | DEFERRED by the owner on 2026-12-09: skip sending emails for now (owner unsure about the mailbox). Staging stays on `MAILER_BACKEND=console` with email verification off; invitations and password resets work only through staff-shown links. Revisit before inviting real customers (public launch needs a real mailer). Earlier note: DECIDED to use Gmail. Use a Google Workspace address on the owner's domain (for example `no-reply@theosirislabs.com`) with an app password the owner types; SMTP limits apply (about 2,000 a day on Workspace, about 500 on free Gmail) and deliverability from a Gmail address is weaker. Move to a transactional sender before volume grows. Sender address: `no-reply@theosirislabs.com` (owner, 2026-12-09). That mailbox is NOT configured yet (Workspace mailbox or alias, app password, SPF/DKIM/DMARC DNS records are owner tasks). Until it exists the SMTP backend is built and tested against a local fake SMTP server, and staging keeps `MAILER_BACKEND=console` with email verification off. |
 | D5 | Instagram handling | Frozen; last channel; owner OK for every change. |
 | D6 | One Meta app in production, webhook and redirect URLs on the Business Mind API host | Yes (applies in Phase D). |
 
@@ -58,7 +58,7 @@ Business Mind is the only product. A person signs up, gets their own organizatio
 - A "go test it" request to the owner only after the code path exists and was exercised by the agent.
 
 ## 6. Phases
-Order: A, then C, with B beside them; E overlaps C and D. Public launch needs A, B (structure only), C and E. D is required to retire Many and does not block launch.
+Order: A, then C, with B beside them; E overlaps C and D. Public launch needs A, B (structure only), C, E and the deferred mailer (A5). D is required to retire Many and does not block launch.
 
 ### Phase A: sign-up works end to end (Many stays a hidden engine)
 Why first: without it a new user cannot connect a channel, so nothing after it can be tested.
@@ -68,9 +68,9 @@ Why first: without it a new user cannot connect a channel, so nothing after it c
 - **A2 Walk every client screen as a new Owner** in a browser: channels, whatsapp, facebook, bots, knowledge, contacts, inbox, automations, analytics, settings, setup. Record works / empty / broken / missing per screen in a table. Fix only what the walk proves broken, one small PR each.
 - **A3 Checklist shows true state**; flip `CLIENT_CHANNELS_AVAILABLE` and `CLIENT_KNOWLEDGE_AVAILABLE` (or replace by real checks) only when A2 proves the screens work.
 - **A4 Owner at sign-up (D3):** provisioning assigns Owner; tests for Owner-only actions (for example hard-deleting a channel) and for the last-Owner rule.
-- **A5 SMTP mailer for Gmail (D4):** today `mailer.py` has ONLY the console backend (`MAILER_BACKEND` is `Literal["console"]`; mail kinds there are invitation and password_reset; whether an email-verification mail exists is UNVERIFIED). Build an `smtp` backend (host, port 587 STARTTLS, username, password secret, from address, timeout; never log bodies or addresses; startup check that all are set; sends not blocking the request path) configured by env names only; Gmail is just configuration, so a transactional sender can replace it later without code change. Test against a local fake SMTP server, no real mail; verification, reset and invitation mail; email verification turned on at staging after a real send works; the production startup refusal for console mail stays. The owner types the app password into the server env file.
+- **A5 SMTP mailer for Gmail (D4): DEFERRED, skip in the first run of Phase A; do not build or enable now.** Design kept for later: today `mailer.py` has ONLY the console backend (`MAILER_BACKEND` is `Literal["console"]`; mail kinds there are invitation and password_reset; whether an email-verification mail exists is UNVERIFIED). Build an `smtp` backend (host, port 587 STARTTLS, username, password secret, from address, timeout; never log bodies or addresses; startup check that all are set; sends not blocking the request path) configured by env names only; Gmail is just configuration, so a transactional sender can replace it later without code change. Test against a local fake SMTP server, no real mail; verification, reset and invitation mail; email verification turned on at staging after a real send works; the production startup refusal for console mail stays. The owner types the app password into the server env file.
 - **A6 Sign-up hardening review:** rate limits, disposable email list, global breaker, abuse path, what a stranger can reach.
-- **Exit (demonstrated to the owner):** in a private window a stranger signs up, verifies by email, lands as Owner with a true checklist, connects the Meta test WhatsApp number, and receives and answers a message inside Business Mind. No Many login involved.
+- **Exit (demonstrated to the owner):** in a private window a stranger signs up (no email step while A5 is deferred), lands as Owner with a true checklist, connects the Meta test WhatsApp number, and receives and answers a message inside Business Mind. No Many login involved.
 
 ### Phase B: plans, entitlements, payment structure (built, switched OFF)
 - B1 Entitlement keys per plan (what a plan unlocks), checked server-side by one helper, separate from subscription state (ADR-008 stays open for the provider).
