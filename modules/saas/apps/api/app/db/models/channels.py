@@ -30,11 +30,17 @@ class ChannelConnection(Base):
     bot_id: Mapped[UUID] = mapped_column(nullable=False)
     channel: Mapped[str] = mapped_column(Text, nullable=False)
     display_name: Mapped[str] = mapped_column(Text, nullable=False)
-    many_base_url: Mapped[str] = mapped_column(Text, nullable=False)
+    # Phase D: "delegated" = Many does the Meta work (today); "native" = Business Mind does it.
+    mode: Mapped[str] = mapped_column(
+        Text, nullable=False, default="delegated", server_default=text("'delegated'")
+    )
+    # NULL only for native connections (ck_channel_connections_delegated_fields); every
+    # Many-delegation code path works on delegated rows, where both are always set.
+    many_base_url: Mapped[str] = mapped_column(Text, nullable=True)
     many_channel_ref: Mapped[str | None] = mapped_column(Text)
     status: Mapped[str] = mapped_column(Text, nullable=False, default="active")
     ai_enabled: Mapped[bool] = mapped_column(nullable=False, default=True)
-    secret_ciphertext: Mapped[str] = mapped_column(Text, nullable=False)
+    secret_ciphertext: Mapped[str] = mapped_column(Text, nullable=True)
     secret_key_version: Mapped[int] = mapped_column(nullable=False, default=1)
     secret_rotated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     prev_secret_ciphertext: Mapped[str | None] = mapped_column(Text)
@@ -73,6 +79,11 @@ class ChannelConnection(Base):
             name="ck_channel_connections_health_status",
         ),
         CheckConstraint("secret_key_version > 0", name="ck_channel_connections_key_version"),
+        CheckConstraint("mode IN ('delegated', 'native')", name="ck_channel_connections_mode"),
+        CheckConstraint(
+            "mode = 'native' OR (many_base_url IS NOT NULL AND secret_ciphertext IS NOT NULL)",
+            name="ck_channel_connections_delegated_fields",
+        ),
         ForeignKeyConstraint(
             ["tenant_id", "bot_id"],
             ["bots.tenant_id", "bots.id"],

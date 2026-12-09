@@ -57,6 +57,24 @@ class Settings(BaseSettings):
     # answers 404). Needs the Many proxy and the public https URL Many uses to reach this API.
     channel_auto_delegate_enabled: bool = False
     channel_saas_public_url: str = ""
+    # --- Phase D: native Meta channel engine (docs/PHASE-D-PLAN.md) ---
+    # Off = behaviour identical to today: no native Meta route answers, no Meta schedule runs.
+    meta_native_enabled: bool = False
+    # Comma-separated Fernet keys for Meta access tokens, newest first (D0 decision 2).
+    meta_token_encryption_keys: SecretStr | None = Field(default=None, repr=False)
+    meta_app_id: str = ""
+    # Comma-separated app secrets; webhook signatures are accepted from any of them.
+    meta_app_secrets: SecretStr | None = Field(default=None, repr=False)
+    meta_webhook_verify_token: SecretStr | None = Field(default=None, repr=False)
+    meta_graph_api_version: str = "v26.0"
+    meta_graph_timeout_seconds: float = Field(default=15.0, gt=0, le=60)
+    meta_oauth_state_ttl_seconds: int = Field(default=600, ge=60, le=3600)
+    meta_public_base_url: str = ""
+    whatsapp_embedded_signup_config_id: str = ""
+    facebook_login_config_id: str = ""
+    # Seconds between scheduler checks in the worker loop.
+    scheduler_poll_seconds: float = Field(default=5.0, ge=0.5, le=300)
+    scheduler_lease_seconds: int = Field(default=600, ge=30, le=7200)
     # How long a Many session token is reused; Many's own token lives 10 minutes by default.
     many_proxy_token_cache_seconds: int = Field(default=420, ge=30, le=540)
     # Per user, per minute, across every proxied Many call (G-06). 0 turns the limit off.
@@ -311,7 +329,9 @@ def validate_startup_settings(settings: Settings) -> None:
         settings.assistant_signing_key is None
         or len(settings.assistant_signing_key.get_secret_value()) < 32
     ):
-        raise RuntimeError("ASSISTANT_ENABLED needs ASSISTANT_SIGNING_KEY (at least 32 characters).")
+        raise RuntimeError(
+            "ASSISTANT_ENABLED needs ASSISTANT_SIGNING_KEY (at least 32 characters)."
+        )
     if settings.email_verification_required and not settings.email_verification_enabled:
         raise RuntimeError("EMAIL_VERIFICATION_REQUIRED needs EMAIL_VERIFICATION_ENABLED.")
     if (
@@ -335,9 +355,8 @@ def validate_startup_settings(settings: Settings) -> None:
             raise RuntimeError("CHANNEL_AUTO_DELEGATE_ENABLED needs MANY_PROXY_ENABLED.")
         if not settings.channel_saas_public_url.strip():
             raise RuntimeError("CHANNEL_AUTO_DELEGATE_ENABLED needs CHANNEL_SAAS_PUBLIC_URL.")
-        if (
-            settings.environment == "production"
-            and not settings.channel_saas_public_url.startswith("https://")
+        if settings.environment == "production" and not settings.channel_saas_public_url.startswith(
+            "https://"
         ):
             raise RuntimeError("CHANNEL_SAAS_PUBLIC_URL must be https in production.")
     if settings.sso_issuer_enabled:
@@ -360,3 +379,25 @@ def validate_startup_settings(settings: Settings) -> None:
             encryption_keys(settings.channel_secret_encryption_keys)
         except ValueError as exc:
             raise RuntimeError("CHANNEL_SECRET_ENCRYPTION_KEYS is invalid.") from exc
+    if settings.meta_native_enabled:
+        from app.meta.credentials import token_keys
+
+        try:
+            token_keys(settings.meta_token_encryption_keys)
+        except ValueError as exc:
+            raise RuntimeError(
+                f"META_NATIVE_ENABLED needs valid META_TOKEN_ENCRYPTION_KEYS: {exc}"
+            ) from exc
+        if settings.environment == "production":
+            missing = [
+                name
+                for name, present in (
+                    ("META_APP_ID", bool(settings.meta_app_id.strip())),
+                    ("META_APP_SECRETS", settings.meta_app_secrets is not None),
+                    ("META_WEBHOOK_VERIFY_TOKEN", settings.meta_webhook_verify_token is not None),
+                    ("META_PUBLIC_BASE_URL", settings.meta_public_base_url.startswith("https://")),
+                )
+                if not present
+            ]
+            if missing:
+                raise RuntimeError("META_NATIVE_ENABLED in production needs: " + ", ".join(missing))

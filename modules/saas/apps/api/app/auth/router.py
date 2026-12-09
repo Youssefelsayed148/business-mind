@@ -37,6 +37,8 @@ CsrfOk = Annotated[None, Depends(cookies.require_csrf)]
 @router.get("/config")
 def auth_config(settings: CurrentSettings) -> dict[str, bool]:
     config = {"self_serve_signup": settings.self_serve_signup}
+    # Phase D: the web shows native Meta screens only when the engine is on.
+    config["meta_native"] = settings.meta_native_enabled
     if settings.identity_v2_enabled:
         # Only when on, so the answer is byte-for-byte what it was with the flag off: the web
         # app uses it to offer password reset and two-step verification (Phase 4E).

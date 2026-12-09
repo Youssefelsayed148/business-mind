@@ -49,6 +49,7 @@ from .knowledge import (
     SourcePage,
 )
 from .linking import CustomerLink, ErasureCase, ManyChannelClaim
+from .meta import ChannelCredential, MetaChannelAccount, OAuthState, ScheduledTask
 from .operations import ChangeRequest, OrganizationDeletion
 from .widget import RateLimitCounter, VisitorSession
 
@@ -71,6 +72,7 @@ __all__ = [
     "UserRecoveryCode",
     "AuditEvent",
     "ChannelConnection",
+    "ChannelCredential",
     "ChannelEvent",
     "ChangeRequest",
     "OrganizationDeletion",
@@ -88,6 +90,9 @@ __all__ = [
     "Invitation",
     "InboxEvent",
     "Job",
+    "MetaChannelAccount",
+    "OAuthState",
+    "ScheduledTask",
     "KnowledgeRevision",
     "Membership",
     "Message",
