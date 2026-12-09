@@ -227,7 +227,7 @@ export default function HealthPage() {
                   </span>
                 </span>
               </label>
-              <label className="grid gap-1 text-sm font-semibold">
+              <label className="grid content-start gap-1 text-sm font-semibold">
                 Opt-in keywords
                 <input
                   className="h-9 rounded-md border border-line-strong bg-white px-3 text-[13.5px] outline-none focus:border-brand-600 focus:ring-[3px] focus:ring-brand-600/15 font-normal"

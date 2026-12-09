@@ -108,6 +108,10 @@ export default function LoginPage() {
       <section className="flex items-center justify-center px-6 py-12">
         <form onSubmit={onSubmit} className="grid w-full max-w-[360px] gap-5 animate-fade-in">
           <div className="mb-3">
+            <div className="mb-8 flex items-center gap-2 lg:hidden">
+              <OsirisMark bot tone="current" className="h-8 w-8 text-brand-600" />
+              <span className="text-[17px] font-semibold text-ink">Business Mind</span>
+            </div>
             <p className="text-[13px] font-medium text-subtle">Admin workspace</p>
             <h1 className="mt-1.5 text-[30px] font-medium leading-tight text-ink">Sign in</h1>
           </div>

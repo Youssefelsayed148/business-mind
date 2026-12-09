@@ -122,7 +122,7 @@ export default function TermsPage() {
           <p className="text-sm text-muted">
             © {new Date().getFullYear()} Osiris Labs. All rights reserved.
           </p>
-          <div className="flex items-center gap-6 text-sm">
+          <div className="flex flex-wrap items-center justify-center gap-x-6 gap-y-2 text-sm [&>a]:whitespace-nowrap">
             <Link href="/privacy" className="text-muted hover:text-ink transition-colors">Privacy Policy</Link>
             <Link href="/terms" className="font-medium text-brand-600">Terms of Service</Link>
             <Link href="/overview" className="text-muted hover:text-ink transition-colors">Back to Dashboard</Link>
