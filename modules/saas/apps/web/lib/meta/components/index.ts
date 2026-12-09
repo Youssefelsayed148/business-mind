@@ -44,3 +44,4 @@ export {
   NativeStaffInstagramAutomations,
   NativeStaffInstagramConversations,
 } from "./instagram-staff";
+export { WhatsappNumbersPanel } from "./whatsapp-numbers";

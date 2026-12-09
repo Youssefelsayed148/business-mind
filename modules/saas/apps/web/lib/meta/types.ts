@@ -125,3 +125,23 @@ export interface InstagramMediaPage {
   media: InstagramMedia[];
   next_cursor: string | null;
 }
+
+/** One connected WhatsApp number (D2a, `GET /tenants/{t}/meta/whatsapp/accounts`). */
+export interface WhatsappNumber {
+  /** Business Mind account id (use it in the account routes). */
+  id: string;
+  connection_id: string;
+  bot_id: string;
+  /** Meta's phone number id. */
+  phone_number_id: string;
+  whatsapp_business_account_id: string | null;
+  display_name: string;
+  display_phone_number: string | null;
+  status: MetaAccountStatus;
+  connection_status: "active" | "paused" | "revoked";
+  /** healthy, degraded or unhealthy. */
+  health_status: string;
+  ai_enabled: boolean;
+  created_at: string;
+  updated_at: string;
+}

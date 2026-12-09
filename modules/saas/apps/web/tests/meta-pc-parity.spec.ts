@@ -76,3 +76,185 @@ test("setup checklist breadcrumb and title say Setup, not Conversations", async 
   await expect(page).toHaveTitle("Setup · Business Mind");
   await shot(page, "02-setup-breadcrumb");
 });
+
+// --- Channels: native WhatsApp numbers ------------------------------------------------------
+
+const URL_CHANNELS = `/app/${META_TENANT}/channels`;
+const WA = `tenants/${META_TENANT}/meta/whatsapp`;
+
+const NUMBER = {
+  id: "wa-acc-1",
+  connection_id: "conn-wa-1",
+  bot_id: "bot-1",
+  phone_number_id: "109876543210",
+  whatsapp_business_account_id: "200300400500",
+  display_name: "Acme support",
+  display_phone_number: "+1 555-010-0199",
+  status: "connected",
+  connection_status: "active",
+  health_status: "healthy",
+  ai_enabled: true,
+  opt_in_welcome_message: null,
+  opt_in_keywords: null,
+  opt_out_keywords: null,
+  created_at: "2026-12-01T10:00:00Z",
+  updated_at: "2026-12-01T10:00:00Z",
+};
+
+type WaOptions = {
+  role?: "owner" | "admin" | "viewer";
+  metaNative?: boolean;
+  numbers?: (typeof NUMBER)[];
+  /** First answer of the accounts list, when it should fail. */
+  failFirst?: number;
+  calls?: string[];
+  bodies?: Record<string, unknown>;
+  /** Answer of connect/callback (default: the new number). */
+  callback?: { status: number; code: string; message: string };
+};
+
+async function setupWhatsapp(page: Page, options: WaOptions = {}) {
+  let current = options.numbers ?? [];
+  let failures = options.failFirst ? 1 : 0;
+  await mockMetaApi(page, {
+    role: options.role ?? "admin",
+    metaNative: options.metaNative ?? true,
+    calls: options.calls,
+    extra: async (route, path) => {
+      const method = route.request().method();
+      // Many proxy (flag off): empty lists, organization-wide view off.
+      if (path === `many/orgs/${META_TENANT}/org-channels/accounts`) {
+        await route.fulfill(
+          json({ error: { code: "NOT_FOUND", message: "no" } }, 404),
+        );
+        return true;
+      }
+      if (path.startsWith(`many/orgs/${META_TENANT}/`)) {
+        await route.fulfill(json([]));
+        return true;
+      }
+      if (path === `${WA}/accounts` && method === "GET") {
+        if (failures > 0) {
+          failures -= 1;
+          await route.fulfill(
+            json(
+              {
+                error: {
+                  code: "UNAVAILABLE",
+                  message: "mocked failure",
+                  request_id: "req-mock",
+                },
+              },
+              options.failFirst,
+            ),
+          );
+          return true;
+        }
+        await route.fulfill(json({ items: current }));
+        return true;
+      }
+      if (path === `${WA}/connect/start` && method === "GET") {
+        await route.fulfill(
+          json({
+            app_id: "app-123",
+            config_id: "cfg-wa-1",
+            graph_api_version: "v26.0",
+            state: "state-wa",
+          }),
+        );
+        return true;
+      }
+      if (path === `${WA}/connect/callback` && method === "POST") {
+        if (options.bodies)
+          options.bodies.callback = route.request().postDataJSON();
+        if (options.callback) {
+          await route.fulfill(
+            json(
+              {
+                error: {
+                  code: options.callback.code,
+                  message: options.callback.message,
+                  request_id: "req-mock",
+                },
+              },
+              options.callback.status,
+            ),
+          );
+          return true;
+        }
+        current = [NUMBER];
+        await route.fulfill(json(NUMBER));
+        return true;
+      }
+      if (path === `${WA}/accounts/${NUMBER.id}` && method === "DELETE") {
+        current = [
+          { ...NUMBER, status: "disconnected", connection_status: "paused" },
+        ];
+        await route.fulfill(json(current[0]));
+        return true;
+      }
+      return false;
+    },
+  });
+}
+
+test("Channels with the native flag on: WhatsApp numbers with health, no Many call", async ({
+  page,
+}) => {
+  const calls: string[] = [];
+  await setupWhatsapp(page, { role: "owner", numbers: [NUMBER], calls });
+  await page.goto(URL_CHANNELS);
+  const panel = page.getByTestId("meta-whatsapp-numbers");
+  await expect(panel).toBeVisible();
+  const card = panel.getByTestId(`meta-account-${NUMBER.id}`);
+  await expect(card).toContainText("Acme support · +1 555-010-0199");
+  await expect(card.getByTestId("meta-health")).toHaveText("Connected");
+  await expect(
+    card.getByTestId(`meta-whatsapp-health-${NUMBER.id}`),
+  ).toHaveText("Number health: healthy");
+  await expect(card.getByTestId(`meta-whatsapp-delete-${NUMBER.id}`)).toBeVisible();
+  await expect(page.getByTestId("meta-instagram-accounts")).toBeVisible();
+  await expect(page.getByTestId("meta-facebook-pages")).toBeVisible();
+  // The Many proxy section is gone with the native engine on.
+  await expect(page.getByTestId("channels-page")).toHaveCount(0);
+  await expect(page.getByText("This page is not available yet.")).toHaveCount(0);
+  expect(calls.filter((call) => call.includes(" many/"))).toEqual([]);
+  await shot(page, "03-channels-native-whatsapp");
+
+  await card.getByTestId(`meta-whatsapp-disconnect-${NUMBER.id}`).click();
+  await page
+    .getByRole("dialog", { name: /Disconnect/ })
+    .getByRole("button", { name: "Disconnect" })
+    .click();
+  await expect(page.getByTestId("meta-whatsapp-note")).toContainText(
+    "WhatsApp number disconnected.",
+  );
+  expect(calls).toContain(`DELETE ${WA}/accounts/${NUMBER.id}`);
+});
+
+test("Channels WhatsApp: a viewer reads only; a failed load retries", async ({
+  page,
+}) => {
+  await setupWhatsapp(page, { role: "viewer", numbers: [NUMBER], failFirst: 503 });
+  await page.goto(URL_CHANNELS);
+  const panel = page.getByTestId("meta-whatsapp-numbers");
+  await panel.getByRole("button", { name: "Try again" }).click();
+  const card = panel.getByTestId(`meta-account-${NUMBER.id}`);
+  await expect(card).toContainText("Read only");
+  await expect(card.getByTestId(`meta-whatsapp-ai-${NUMBER.id}`)).toHaveCount(0);
+  await expect(
+    card.getByTestId(`meta-whatsapp-disconnect-${NUMBER.id}`),
+  ).toHaveCount(0);
+});
+
+test("Channels with the flag off keeps the Many sections and makes no native call", async ({
+  page,
+}) => {
+  const calls: string[] = [];
+  await setupWhatsapp(page, { metaNative: false, calls });
+  await page.goto(URL_CHANNELS);
+  await expect(page.getByTestId("channels-page")).toBeVisible();
+  await expect(page.getByTestId("meta-whatsapp-numbers")).toHaveCount(0);
+  expect(calls.filter((call) => call.includes("/meta/"))).toEqual([]);
+  expect(calls).toContain(`GET many/orgs/${META_TENANT}/whatsapp/accounts`);
+});

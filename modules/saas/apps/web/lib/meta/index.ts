@@ -63,3 +63,12 @@ export {
   takePendingInstagramConnect,
   type InstagramPendingConnect,
 } from "./instagram";
+export {
+  disconnectWhatsappNumber,
+  hardDeleteWhatsappNumber,
+  listWhatsappNumbers,
+  setWhatsappNumberAi,
+  whatsappNumberAsAccount,
+  whatsappNumberName,
+} from "./whatsapp";
+export type { WhatsappNumber } from "./types";
