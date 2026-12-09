@@ -2635,3 +2635,9 @@ export function setupDismiss(tenantId: string): Promise<SetupState> {
 export function setupReopen(tenantId: string): Promise<SetupState> {
   return api(`onboarding/${tenantId}/reopen`, { method: "POST", body: {} });
 }
+
+/** Whether the Assistant is turned on for this person in this organization (off = 404). */
+export async function assistantEnabled(tenantId: string): Promise<boolean> {
+  const status = await api<{ enabled?: boolean }>(`assistant/${tenantId}/status`);
+  return status?.enabled === true;
+}

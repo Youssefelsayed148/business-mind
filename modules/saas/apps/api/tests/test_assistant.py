@@ -327,3 +327,71 @@ def test_no_bot_is_not_ready(ready, db, monkeypatch) -> None:
     _map(db, o.tenant_id)
     model(monkeypatch)
     assert ask(o.people["admin"], o.tenant_id).status_code == 409
+
+
+def test_guide_and_setup_status_for_any_member(ready, db, monkeypatch) -> None:
+    o = org(ready, db)
+    fake = model(
+        monkeypatch,
+        {"tool": "setup_status", "args": {}},
+        {"answer": "Next: add documents. Bots > Knowledge."},
+    )
+    r = ask(o.people["viewer"], o.tenant_id, "How do I get connected?")
+    assert r.status_code == 200, r.text
+    assert r.json()["proposal"] is None
+    system = fake.seen[0][0]["content"]
+    assert "ABOUT THE APP" in system and "SETUP STEPS" in system
+    sent = json.dumps(fake.seen[-1])
+    assert "<data>" in sent and "profile" in sent and "workspace_pending" in sent + system
+    assert str(o.tenant_id) not in sent
+    audit = db.query(AuditEvent).filter(AuditEvent.action == "assistant.ask").one()
+    assert audit.metadata_json == {"tools": ["setup_status"], "proposed": False}
+
+
+def test_location_limited_member_gets_guidance_but_no_data(ready, db, many, monkeypatch) -> None:
+    from app.assistant import router as r_mod
+    from app.identity.access import Access
+
+    o = org(ready, db)
+    limited = Access(
+        org_role="viewer",
+        permissions=frozenset({"analytics.read", "campaigns.read", "campaigns.manage"}),
+        location_ids=frozenset({uuid4()}),
+    )
+    monkeypatch.setattr(r_mod, "resolve_access", lambda *a, **k: limited)
+    p = o.people["viewer"]
+    st = p.client.get(f"/api/v1/assistant/{o.tenant_id}/status")
+    assert (
+        st.status_code == 200 and st.json()["data"] is False and st.json()["automations"] is False
+    )
+    fake = model(
+        monkeypatch,
+        {"tool": "analytics_summary", "args": {}},
+        {"tool": "list_automations", "args": {}},
+        {"answer": "x", "propose": {"action": "turn_off", "automation_ref": "A1"}},
+    )
+    r = ask(p, o.tenant_id)
+    assert r.status_code == 200 and r.json()["proposal"] is None
+    assert "do not have access" in json.dumps(fake.seen[-1])
+    assert not many.forwarded  # nothing was read from Many for this person
+    token = signing.issue(
+        KEY,
+        tenant_id=o.tenant_id,
+        user_id=p.user_id,
+        action="turn_off",
+        platform="instagram",
+        automation_id=UUID(A1),
+        name="Promo",
+    )
+    assert post(p, o.tenant_id, "confirm", {"token": token}).status_code == 404
+
+
+def test_guide_page_names_exist_in_the_web_menu() -> None:
+    from pathlib import Path
+
+    from app.assistant.guide import PAGE_NAMES
+
+    web = Path(__file__).resolve().parents[2] / "web" / "lib"
+    text = ((web / "app-header.tsx").read_text() + (web / "menu.ts").read_text()).lower()
+    missing = [n for n in PAGE_NAMES if n.lower() not in text]
+    assert not missing, f"guide names a page the menu no longer has: {missing}"

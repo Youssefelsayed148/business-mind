@@ -1,9 +1,10 @@
 """W6 assistant API, mounted at ``/api/v1/assistant/{tenant_id}`` (outside ``/tenants``, like
 onboarding, so the reviewed tenant route matrix is untouched). Off = 404 for everything.
 
-Access: active tenant, active membership, org-wide access (no location limit), and
-``analytics.read``. Automations need ``campaigns.read``; proposals need the permission of the
-Many route that applying would call, checked again at confirm. Nothing is stored: no
+Access (W7): any active member can ask for guidance and setup help. Reading the business's
+analytics and automations, and proposing changes, still need org-wide access (no location limit)
+plus ``analytics.read`` / ``campaigns.read``; proposals need the permission of the Many route that
+applying would call, checked again at confirm (which stays org-wide only). Nothing is stored: no
 conversation text, no proposals. The audit rows hold tool names and the applied change only.
 """
 
@@ -65,7 +66,9 @@ def _not_found() -> ApiError:
     return ApiError(404, "NOT_FOUND", "Resource not found.")
 
 
-def _gate(db: OrmSession, settings: Settings, user: User, tenant_id: UUID) -> tuple[Tenant, Access]:
+def _gate(
+    db: OrmSession, settings: Settings, user: User, tenant_id: UUID, *, org_wide: bool = False
+) -> tuple[Tenant, Access]:
     if not settings.assistant_enabled or settings.assistant_signing_key is None:
         raise _not_found()
     tenant = db.get(Tenant, tenant_id)
@@ -79,11 +82,7 @@ def _gate(db: OrmSession, settings: Settings, user: User, tenant_id: UUID) -> tu
         )
     )
     access = resolve_access(db, user=user, tenant=tenant, membership=membership)
-    if (
-        access is None
-        or access.location_ids is not None
-        or "analytics.read" not in access.permissions
-    ):
+    if access is None or (org_wide and access.location_ids is not None):
         raise _not_found()
     return tenant, access
 
@@ -97,9 +96,12 @@ def status(
     tenant_id: UUID, db: DbSession, settings: CurrentSettings, user: CurrentUser
 ) -> dict[str, object]:
     tenant, access = _gate(db, settings, user, tenant_id)
+    org_wide = access.location_ids is None
     return {
         "enabled": True,
-        "automations": "campaigns.read" in access.permissions
+        "data": org_wide and "analytics.read" in access.permissions,
+        "automations": org_wide
+        and "campaigns.read" in access.permissions
         and tenant.many_workspace_id is not None,
         "asks_per_hour": settings.assistant_asks_per_hour,
     }
@@ -134,7 +136,7 @@ def ask(
     if inner is None:
         raise ApiError(503, "ASSISTANT_NOT_READY", "The assistant is not available right now.")
     model = MeteredChatModel(inner, db, tenant.id, bot.id, settings, "assistant")
-    perms = access.permissions
+    perms = access.permissions if access.location_ids is None else frozenset()
     turn = service.Turn(
         db=db,
         settings=settings,
@@ -146,6 +148,7 @@ def ask(
         fingerprint=_fingerprint(access),
         can_manage={p: many_calls.PERMISSION_FOR[p] in perms for p in many_calls.PERMISSION_FOR},
         can_read_automations="campaigns.read" in perms and tenant.many_workspace_id is not None,
+        can_read_data="analytics.read" in perms,
     )
     result = service.ask(turn, service.clean_history([m.model_dump() for m in body.messages]))
     record_audit(
@@ -171,7 +174,7 @@ def confirm(
     user: CurrentUser,
     _csrf: CsrfOk,
 ) -> dict[str, object]:
-    tenant, access = _gate(db, settings, user, tenant_id)
+    tenant, access = _gate(db, settings, user, tenant_id, org_wide=True)
     assert settings.assistant_signing_key is not None
     data = signing.verify(
         settings.assistant_signing_key.get_secret_value(),

@@ -39,3 +39,7 @@ Residual risks, accepted: the model can still give a wrong or incomplete answer 
 1. Plan quota numbers are placeholders (assistant questions count as messages of the first bot).
 2. Which model to use in production (uses the bot's configured provider).
 3. Sidebar entry and rollout.
+
+
+## Update (W7, 2026-12-09): guide and setup help
+The assistant also guides and advises. Access for plain guidance is now any active member; data tools, automations and proposals keep the W6 gate (org-wide plus the same permissions) and confirm is still org-wide only. Details, tests and what was not built: `docs/W7-ADMIN-CONSOLE-DESIGN.md`, section "What was built".
