@@ -17,3 +17,11 @@ export {
 } from "./whatsapp-campaigns";
 export { WhatsappHealthPanel } from "./whatsapp-health";
 export { AutomationDetailView, NativeAutomationsList } from "./automations";
+export { MetaActivityCard } from "./activity-card";
+export {
+  NativeChannelsOverview,
+  NativeOrMany,
+  NativeStaffLeads,
+  NativeStaffLogs,
+  NativeStaffMessages,
+} from "./staff-views";

@@ -9,7 +9,7 @@ from typing import Annotated
 from uuid import UUID, uuid4
 
 from fastapi import APIRouter, Depends, Query, Response
-from sqlalchemy import delete, func, select, update
+from sqlalchemy import ColumnElement, delete, func, select, update
 
 from app.auth import cookies
 from app.contacts.schemas import ContactCreate, ContactOut, ContactUpdate, StageRename
@@ -145,6 +145,47 @@ def _ensure_reachable_and_unique(
                 )
 
 
+# D4b: where a contact came from. A channel lead is a contact a channel conversation created
+# (Many's /leads: WhatsApp, Messenger and Instagram inbound), "website" one from the widget and
+# "manual" one a team member added.
+CONTACT_SOURCES = ("channel_lead", "website", "manual")
+_LEAD_CHANNELS = ("whatsapp", "messenger", "instagram")
+
+
+def _list_filters(
+    context: TenantContext, channel: str | None, source: str | None
+) -> list[ColumnElement[bool]]:
+    if channel is not None and channel not in ("website", "whatsapp", "messenger", "instagram"):
+        raise ApiError(
+            422,
+            "VALIDATION_ERROR",
+            "channel must be one of website, whatsapp, messenger, instagram.",
+        )
+    if source is not None and source not in CONTACT_SOURCES:
+        raise ApiError(
+            422, "VALIDATION_ERROR", "source must be one of channel_lead, website, manual."
+        )
+    clauses: list[ColumnElement[bool]] = []
+    if channel is not None:
+        # A contact matches when one of its channel identities is on the
+        # requested channel (website sessions and delegated channels both).
+        clauses.append(
+            Contact.id.in_(
+                select(ContactIdentity.contact_id).where(
+                    ContactIdentity.tenant_id == context.tenant_id,
+                    ContactIdentity.channel == channel,
+                )
+            )
+        )
+    if source == "channel_lead":
+        clauses.append(Contact.source_channel.in_(_LEAD_CHANNELS))
+    elif source == "website":
+        clauses.append(Contact.source_channel == "website")
+    elif source == "manual":
+        clauses.append(Contact.source_channel.is_(None))
+    return clauses
+
+
 @router.get("")
 def list_contacts(
     context: TenantContextDep,
@@ -152,34 +193,19 @@ def list_contacts(
     offset: Annotated[int, Query(ge=0)] = 0,
     q: Annotated[str | None, Query(max_length=100)] = None,
     channel: Annotated[str | None, Query(max_length=32)] = None,
+    source: Annotated[str | None, Query(max_length=32)] = None,
 ) -> dict[str, object]:
     context.require_role("viewer")
-    if channel is not None and channel not in ("website", "whatsapp", "messenger", "instagram"):
-        raise ApiError(
-            422,
-            "VALIDATION_ERROR",
-            "channel must be one of website, whatsapp, messenger, instagram.",
-        )
     query = select(Contact).where(
         Contact.tenant_id == context.tenant_id,
         location_filter(Contact.location_id, context.location_ids),
+        *_list_filters(context, channel, source),
     )
     if q:
         query = query.where(
             (Contact.display_name.ilike(f"%{q}%"))
             | (Contact.email.ilike(f"%{q}%"))
             | (Contact.phone.ilike(f"%{q}%"))
-        )
-    if channel is not None:
-        # A contact matches when one of its channel identities is on the
-        # requested channel (website sessions and delegated channels both).
-        query = query.where(
-            Contact.id.in_(
-                select(ContactIdentity.contact_id).where(
-                    ContactIdentity.tenant_id == context.tenant_id,
-                    ContactIdentity.channel == channel,
-                )
-            )
         )
     rows = (
         context.db.execute(
@@ -274,26 +300,39 @@ def rename_stage(body: StageRename, context: TenantContextDep, _: CsrfOk) -> dic
 
 
 @router.get("/export.csv")
-def export_contacts(context: TenantContextDep) -> Response:
+def export_contacts(
+    context: TenantContextDep,
+    channel: Annotated[str | None, Query(max_length=32)] = None,
+    source: Annotated[str | None, Query(max_length=32)] = None,
+) -> Response:
     context.require_role("admin")
     scope = (
         Contact.tenant_id == context.tenant_id,
         location_filter(Contact.location_id, context.location_ids),
+        *_list_filters(context, channel, source),
     )
     rows = context.db.execute(select(Contact).where(*scope).order_by(Contact.id)).scalars().all()
     identity_rows = context.db.execute(
-        select(ContactIdentity.contact_id, ContactIdentity.channel)
+        select(ContactIdentity.contact_id, ContactIdentity.channel, ContactIdentity.external_id)
         .where(
             ContactIdentity.tenant_id == context.tenant_id,
             # A subquery, not a list of ids: PostgreSQL caps bind parameters at 65,535.
             ContactIdentity.contact_id.in_(select(Contact.id).where(*scope)),
         )
-        .distinct()
-        .order_by(ContactIdentity.channel)
+        .order_by(ContactIdentity.channel, ContactIdentity.external_id)
     )
     channels_by_contact: dict[UUID, list[str]] = {}
-    for contact_id, identity_channel in identity_rows:
-        channels_by_contact.setdefault(contact_id, []).append(str(identity_channel))
+    # D4b: the channel identities (WhatsApp number, Messenger PSID, Instagram id) of each
+    # contact, as Many's leads export carried them; website session ids are not exported.
+    identities_by_contact: dict[UUID, list[str]] = {}
+    for contact_id, identity_channel, external_id in identity_rows:
+        channels = channels_by_contact.setdefault(contact_id, [])
+        if str(identity_channel) not in channels:
+            channels.append(str(identity_channel))
+        if identity_channel != "website":
+            identities_by_contact.setdefault(contact_id, []).append(
+                f"{identity_channel}:{external_id}"
+            )
     output = io.StringIO()
     writer = csv.writer(output)
     writer.writerow(
@@ -308,6 +347,8 @@ def export_contacts(context: TenantContextDep) -> Response:
             "custom_fields",
             "consent",
             "created_at",
+            "source_channel",
+            "channel_identities",
         ]
     )
     for row in rows:
@@ -325,6 +366,8 @@ def export_contacts(context: TenantContextDep) -> Response:
                 json.dumps(row.custom_fields, ensure_ascii=False, sort_keys=True),
                 json.dumps(row.consent, ensure_ascii=False, sort_keys=True),
                 row.created_at.isoformat(),
+                _export_safe(row.source_channel or ""),
+                ";".join(_export_safe(value) for value in identities_by_contact.get(row.id, [])),
             ]
         )
     return Response(
@@ -486,6 +529,65 @@ def update_contact(
     return ContactOut.model_validate(row)
 
 
+def _erase_native_contact(context: TenantContext, contact: Contact) -> bool:
+    """D4b: erase a contact reached on a native Meta connection through the channel erasure.
+
+    With the native engine on, "erase with messages" of a contact that has an identity on a
+    `native` connection runs the A16 routine (`channels.erasure.erase_channel_contact`): every
+    linked identity, conversation, message, queued payload, WhatsApp consent row and stored
+    webhook payload of that person goes, and a fence stops delayed Meta input from recreating
+    them. Many-delegated contacts keep their own flow (customer erasure). Returns False when
+    the contact has no native identity (the caller continues with the plain delete).
+    """
+    from app.channels.erasure import erase_channel_contact
+    from app.core.config import get_settings
+    from app.db.models import ChannelConnection, ChannelEvent
+
+    settings = context.settings or get_settings()
+    if not settings.meta_native_enabled:
+        return False
+    native = context.db.execute(
+        select(ContactIdentity.connection_id, ContactIdentity.external_id)
+        .join(
+            ChannelConnection,
+            (ChannelConnection.tenant_id == ContactIdentity.tenant_id)
+            & (ChannelConnection.id == ContactIdentity.connection_id),
+        )
+        .where(
+            ContactIdentity.tenant_id == context.tenant_id,
+            ContactIdentity.contact_id == contact.id,
+            ChannelConnection.mode == "native",
+        )
+        .order_by(ContactIdentity.created_at, ContactIdentity.id)
+        .limit(1)
+    ).first()
+    if native is None:
+        return False
+    connection_id, external_id = native
+    contact_ref = str(contact.id)
+    record_audit(
+        context.db,
+        action="contact.erase",
+        tenant_id=context.tenant_id,
+        actor_user_id=context.user.id,
+        target_type="contact",
+        target_id=contact_ref,
+        metadata={"erase_messages": True, "native_channel_erasure": True},
+    )
+    event = ChannelEvent(
+        tenant_id=context.tenant_id,
+        connection_id=connection_id,
+        event_id=f"contact-erase-{uuid4()}",
+        event_type="contact.erasure",
+        payload={"external_contact_id": external_id},
+        status="received",
+    )
+    context.db.add(event)
+    context.db.flush()
+    erase_channel_contact(context.db, event, uuid4())  # commits
+    return True
+
+
 @router.delete("/{contact_id}", status_code=204)
 def erase_contact(
     contact_id: UUID,
@@ -496,6 +598,8 @@ def erase_contact(
     context.require_role("admin")
     row = _contact(context, contact_id)
     _require_all_conversations_in_scope(context, row.id)
+    if erase_messages and _erase_native_contact(context, row):
+        return Response(status_code=204)
     conversations = (
         context.db.execute(
             select(Conversation).where(

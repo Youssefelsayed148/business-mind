@@ -129,6 +129,8 @@ FLAG_ON_ONLY_ROUTES = {
         "DELETE",
         "/api/v1/tenants/{tenant_id}/meta/automations/{automation_id}/keywords/{keyword_id}",
     ),
+    # Phase D4b client activity card: 404 while META_NATIVE_ENABLED is off.
+    ("GET", "/api/v1/tenants/{tenant_id}/meta/overview"),
 }
 
 
@@ -506,7 +508,7 @@ def test_exact_route_contract_and_operator_knowledge(app: Any) -> None:
         for method, operation in methods.items()
         if method.upper() in {"GET", "POST", "PUT", "PATCH", "DELETE"}
     }
-    assert len(actual) == len(TENANT_ROUTE_ROLES) == 168
+    assert len(actual) == len(TENANT_ROUTE_ROLES) == 169
     assert actual == TENANT_ROUTE_ROLES
     base = "/api/v1/tenants/{tenant_id}/bots/{bot_id}"
     for suffix in (

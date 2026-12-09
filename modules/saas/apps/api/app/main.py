@@ -82,6 +82,8 @@ def create_app() -> FastAPI:
     from app.meta.whatsapp_outreach.public import router as meta_wa_opt_in_router
     from app.meta.whatsapp_outreach.router import router as meta_wa_outreach_router
     from app.meta.whatsapp_campaigns.router import router as meta_whatsapp_campaigns_router
+    from app.meta.overview import router as meta_overview_router
+    from app.meta.staff import router as meta_staff_router
 
     meta_tenant_routers = (
         meta_accounts_router,
@@ -90,6 +92,7 @@ def create_app() -> FastAPI:
         meta_whatsapp_campaigns_router,
         meta_facebook_router,
         meta_automations_router,
+        meta_overview_router,
     )
     tenant_routers = (
         changes_router,
@@ -131,6 +134,7 @@ def create_app() -> FastAPI:
         channels_router,
         linking_router,
         linking_audit_router,
+        meta_staff_router,
     ):
         for route in source_router.routes:
             if isinstance(route, APIRoute) and route.path.startswith("/api/v1/platform"):
@@ -177,6 +181,7 @@ def create_app() -> FastAPI:
         application.include_router(meta_router)
     application.include_router(meta_wa_opt_in_router)
     application.include_router(meta_compliance_router)
+    application.include_router(meta_staff_router)
     install_error_handlers(application)
     return application
 

@@ -24,7 +24,7 @@ function menuSymbol(entry: MenuEntry) {
       return <ChannelIcon channel="messenger" size={18} />;
     case "Instagram":
       return <ChannelIcon channel="instagram" size={18} />;
-    case "Many overview":
+    case "Channels overview":
       return <Icon name="operations" />;
     case "Leads":
       return <Icon name="contacts" />;
