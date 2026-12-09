@@ -1,0 +1,88 @@
+"""Facebook Page messaging (Many ``facebook_client.py``).
+
+Both sends are ``POST /{page_id}/messages`` with the Page token as the ``access_token``
+query parameter (Many's auth style for Pages): a private reply targets
+``recipient.comment_id`` (once per comment), a direct message targets ``recipient.id``
+(a PSID inside the 24-hour window).
+"""
+
+from __future__ import annotations
+
+import logging
+from collections.abc import Mapping
+from typing import Any
+
+from app.meta.graph.config import GraphConfig
+from app.meta.graph.errors import GraphTransportError
+from app.meta.graph.results import (
+    GraphSendResult,
+    send_result_from_response,
+    send_result_from_transport_error,
+)
+from app.meta.graph.transport import GraphTransport
+
+logger = logging.getLogger(__name__)
+
+
+def _message_id(body: Mapping[str, Any]) -> object:
+    return body.get("id") or body.get("message_id")
+
+
+class FacebookPageClient:
+    def __init__(self, transport: GraphTransport, config: GraphConfig) -> None:
+        self._transport = transport
+        self._config = config
+
+    def _send(
+        self, operation: str, access_token: str, page_id: str, payload: dict[str, Any]
+    ) -> GraphSendResult:
+        try:
+            response = self._transport.request(
+                "POST",
+                f"/{page_id}/messages",
+                json=payload,
+                token=access_token,
+                token_location="query",
+            )
+        except GraphTransportError as exc:
+            return send_result_from_transport_error(
+                exc, timeout_message="Request timed out", logger=logger, operation=operation
+            )
+        return send_result_from_response(
+            response,
+            access_token=access_token,
+            fallback_message="Facebook API error",
+            logger=logger,
+            operation=operation,
+            message_id=_message_id,
+        )
+
+    def send_private_reply(
+        self, access_token: str, page_id: str, comment_id: str, text: str
+    ) -> GraphSendResult:
+        """Private reply to a Page comment; Meta allows one per comment."""
+        if self._config.mock_sends:
+            # A realistic recipient_id: the real Send API returns the commenter's PSID,
+            # which the lead flow stores; a literal "mock" would leave that path untested.
+            mock_id = f"mock_fb_message_{comment_id}"
+            return GraphSendResult(
+                success=True,
+                provider_message_id=mock_id,
+                raw_response={"recipient_id": f"mock_psid_{comment_id}", "message_id": mock_id},
+            )
+        payload = {"recipient": {"comment_id": comment_id}, "message": {"text": text}}
+        return self._send("send_private_reply", access_token, page_id, payload)
+
+    def send_direct_message(
+        self, access_token: str, page_id: str, recipient_id: str, text: str
+    ) -> GraphSendResult:
+        """Plain text to a PSID in an open conversation (after a message or postback)."""
+        if self._config.mock_sends:
+            mock_id = f"mock_fb_dm_{recipient_id}"
+            return GraphSendResult(
+                success=True,
+                provider_message_id=mock_id,
+                raw_response={"recipient_id": recipient_id, "message_id": mock_id},
+            )
+        payload = {"recipient": {"id": recipient_id}, "message": {"text": text}}
+        return self._send("send_direct_message", access_token, page_id, payload)
