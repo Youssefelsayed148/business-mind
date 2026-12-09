@@ -16,6 +16,10 @@ META_LONG_LIVED_TOKEN_URL = "https://graph.instagram.com/access_token"
 
 def build_oauth_url(state: str) -> str:
     redirect_uri = f"{settings.APP_BASE_URL}/meta/connect/callback"
+    if settings.INSTAGRAM_UNIFIED_LOGIN:
+        from app.integrations.meta.oauth_unified import build_unified_login_url
+
+        return build_unified_login_url(state, redirect_uri)
     url = (
         f"{META_OAUTH_BASE}"
         f"?client_id={settings.META_APP_ID}"

@@ -386,7 +386,7 @@ async def instagram_media(
             detail="This Instagram account has no valid access token. Please reconnect it.",
         )
     try:
-        result = await fetch_instagram_media(access_token, limit=max(1, min(limit, 50)), after=after)
+        result = await fetch_instagram_media(access_token, limit=max(1, min(limit, 50)), after=after, ig_user_id=account.ig_user_id)
     except MetaAPIError as exc:
         logger.warning("Failed to fetch Instagram media", extra={"account_id": str(account_id)})
         raise HTTPException(status_code=502, detail=f"Could not load posts from Instagram: {exc}")
