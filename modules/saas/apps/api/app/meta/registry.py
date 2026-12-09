@@ -6,7 +6,11 @@ registration (no network, no database).
 
 import importlib
 
-_MODULES: tuple[str, ...] = ("app.meta.webhooks", "app.meta.whatsapp")
+_MODULES: tuple[str, ...] = (
+    "app.meta.webhooks",
+    "app.meta.whatsapp",
+    "app.meta.compliance.service",
+)
 
 _loaded = False
 

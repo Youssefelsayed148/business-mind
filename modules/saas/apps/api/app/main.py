@@ -28,6 +28,7 @@ from app.knowledge.router import router as knowledge_router
 from app.linking.client_router import router as linking_client_router
 from app.linking.router import audit_router as linking_audit_router
 from app.linking.router import router as linking_router
+from app.meta.compliance.router import router as meta_compliance_router
 from app.meta.webhooks.router import router as meta_webhook_router
 from app.meta.whatsapp.router import router as meta_whatsapp_router
 from app.assistant.router import router as assistant_router
@@ -148,6 +149,7 @@ def create_app() -> FastAPI:
     application.include_router(capabilities_router)
     for meta_router in meta_tenant_routers:
         application.include_router(meta_router)
+    application.include_router(meta_compliance_router)
     install_error_handlers(application)
     return application
 
