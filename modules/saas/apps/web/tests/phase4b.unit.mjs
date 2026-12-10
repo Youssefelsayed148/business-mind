@@ -1,4 +1,4 @@
-/* Phase 4B unit tests: roles, menu, switcher target, old URLs, Many failures, CSS check. */
+/* Phase 4B unit tests: roles, menu, switcher target, old URLs, page failures, CSS check. */
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -42,8 +42,8 @@ const role = load("../lib/org-role.ts");
 const menu = load("../lib/menu.ts");
 const sw = load("../lib/org-switch.ts");
 const old = load("../lib/old-urls.ts");
-const many = load("../lib/many.ts", {
-  "./api": { api: async () => ({}), ApiError },
+const failure = load("../lib/page-failure.ts", {
+  "./api": { ApiError },
 });
 const { physicalCssLines } = await import("../scripts/check-logical-css.mjs");
 
@@ -75,7 +75,9 @@ test("role levels order owner > admin > manager > agent > viewer; null never pas
 test("menu: staff entries only for staff; client entries need a tenant", () => {
   const staff = menu.visibleMenu({ isStaff: true, role: null });
   assert.ok(staff.every((x) => x.href.startsWith("/platform/")));
-  assert.ok(staff.some((x) => x.href === "/platform/many"));
+  assert.ok(staff.some((x) => x.href === "/platform/channels-overview"));
+  // D8: the Many proxy page is gone from the menu.
+  assert.ok(!staff.some((x) => x.href === "/platform/many"));
   assert.ok(staff.some((x) => x.href === "/platform/instagram"));
   // A client never sees a staff entry, and without a tenant sees no client entry.
   const client = menu.visibleMenu({
@@ -180,7 +182,7 @@ test("old URLs: every old Many page has a destination that exists in the new app
   const rules = Object.fromEntries(
     old.OLD_URL_REDIRECTS.map((r) => [r.source, r.destination]),
   );
-  assert.equal(rules["/overview"], "/platform/many");
+  assert.equal(rules["/overview"], "/platform/channels-overview");
   assert.equal(rules["/campaigns"], "/platform/instagram/campaigns");
   assert.equal(rules["/campaigns/new"], "/platform/instagram/campaigns/new");
   assert.equal(rules["/campaigns/:id"], "/platform/instagram/campaigns/:id");
@@ -211,17 +213,17 @@ test("old URLs: every old Many page has a destination that exists in the new app
   }
 });
 
-test("Many failures reduce to five kinds", () => {
-  const k = many.manyFailureKind;
+test("page failures reduce to five kinds", () => {
+  const k = failure.pageFailureKind;
   assert.equal(k(new ApiError("X", 401)), "session");
   assert.equal(k(new ApiError("FORBIDDEN", 403)), "forbidden");
   assert.equal(k(new ApiError("NOT_FOUND", 404)), "not_available");
-  assert.equal(k(new ApiError("MANY_UNAVAILABLE", 502)), "unavailable");
+  assert.equal(k(new ApiError("X", 502)), "unavailable");
   assert.equal(k(new ApiError("X", 504)), "unavailable");
   assert.equal(k(new ApiError("X", 500)), "error");
   assert.equal(k(new Error("boom")), "error");
   assert.equal(k(null), "error");
-  for (const text of Object.values(many.MANY_FAILURE_MESSAGE)) {
+  for (const text of Object.values(failure.PAGE_FAILURE_MESSAGE)) {
     assert.ok(!/\b\d{3}\b/.test(text), "no raw status code in user text");
   }
 });
@@ -248,73 +250,4 @@ test("logical CSS check flags physical sides and honours the escape", () => {
   ];
   for (const css of good) assert.deepEqual(physicalCssLines(css), [], css);
   assert.deepEqual(physicalCssLines("/*\nleft: 0;\n*/\n.a { right: 0 }"), [4]);
-});
-
-test("Many error bodies reduce to a plain message", () => {
-  const m = many.manyMessage;
-  assert.equal(
-    m({ detail: "Template is not approved" }, 409),
-    "Template is not approved",
-  );
-  assert.equal(
-    m({ detail: { code: "opt_in_keyword_required" } }, 409),
-    "opt in keyword required",
-  );
-  assert.equal(m({ detail: { message: "Nope", code: "x" } }, 409), "Nope");
-  assert.equal(
-    m({ detail: [{ msg: "field required" }, { msg: "too short" }] }, 422),
-    "field required, too short",
-  );
-  assert.equal(
-    m({ error: { code: "FORBIDDEN", message: "No access." } }, 403),
-    "No access.",
-  );
-  assert.equal(
-    m(null, 500),
-    "The channel service had a problem. Try again later.",
-  );
-  assert.equal(m("<html>", 422), "Some fields need attention.");
-  assert.ok(!/\b\d{3}\b/.test(m({}, 404)));
-});
-
-test("ManyError feeds the same failure kinds", () => {
-  const E = many.ManyError;
-  const k = many.manyFailureKind;
-  assert.equal(k(new E(401, "x")), "session");
-  assert.equal(k(new E(403, "x")), "forbidden");
-  assert.equal(k(new E(404, "x")), "not_available");
-  assert.equal(k(new E(502, "x", "MANY_UNAVAILABLE")), "unavailable");
-  assert.equal(k(new E(409, "x")), "error");
-});
-
-test("Many proxy URLs: organization id encoded, leading slash dropped", () => {
-  assert.equal(
-    many.manyUrl({ kind: "staff" }, "/stats/overview"),
-    "/api/v1/many/staff/stats/overview",
-  );
-  assert.equal(
-    many.manyUrl({ kind: "org", tenantId: "a/b" }, "whatsapp/accounts?x=1"),
-    "/api/v1/many/orgs/a%2Fb/whatsapp/accounts?x=1",
-  );
-});
-
-test("downloads: the file name comes from Content-Disposition or falls back", () => {
-  const { downloadName } = many;
-  assert.equal(
-    downloadName('attachment; filename="leads-2026.csv"', "leads.csv"),
-    "leads-2026.csv",
-  );
-  assert.equal(
-    downloadName("attachment; filename=plain.csv", "x.csv"),
-    "plain.csv",
-  );
-  assert.equal(downloadName(null, "leads.csv"), "leads.csv");
-  assert.equal(
-    downloadName('attachment; filename="../../etc/passwd"', "leads.csv"),
-    "leads.csv",
-  );
-  assert.equal(
-    downloadName('attachment; filename="a b.csv"', "leads.csv"),
-    "leads.csv",
-  );
 });
