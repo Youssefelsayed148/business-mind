@@ -8,7 +8,8 @@ before D6 (cutover) and D7 (data migration) have run for real and the owner says
 1. D6 cutover done for every channel; every connection is `native`; no `delegated` rows left active.
 2. D7 migration done on a restored copy, then live; reconciliation counts signed off.
 3. Deploy this branch (Business Mind without the Many bridge).
-4. Remove the Many services from compose (step not yet built, see below).
+4. Remove the Many services from compose (built on this branch for `docker-compose.unified*.yml`;
+   nginx and the ops scripts still need their own change, see below).
 5. Keep Many's database and containers idle, read only, for 2 to 4 weeks.
 6. Archive Many's database dump; rotate every secret Many held (Meta app secret, tokens,
    `CHANNEL_*` signing secrets, Many DB password).
@@ -27,13 +28,73 @@ Removed (list from `docs/D0-INVENTORY.md` section 6):
 Kept: `channels/inbound.py` storage, `contact_identities`, the inbox, customer erasure, and
 `tests/meta_migration_many.py` (D7 needs Many's schema).
 
+## Built on the branch (web, `modules/saas/apps/web`)
+
+Removed: `lib/many.ts`, `lib/use-many.ts`, `lib/many-channels/`, `lib/many-facebook/`, `lib/many-instagram/`,
+`lib/many-staff/`, `NativeOrMany` (and its export in `lib/meta/components/index.ts`), the
+`app/platform/many` page, `app/channels-screen-many.css`, `app/instagram-screen.css`, and in
+`lib/api.ts` the calls to the removed bridge routes (create connection, rotate secret, delegation,
+check health). `lib/many-channels/meta-sdk.ts` moved unchanged to `lib/meta/meta-sdk.ts`. The page
+loader and failure mapping that native pages still use moved to `lib/use-page-data.ts` and
+`lib/page-failure.ts` (same behaviour, Many-free names).
+
+Pages now native only (the Many branch is gone; with `META_NATIVE_ENABLED` off each shows the native
+"not available" state, never Many):
+- Staff: `/platform/leads`, `/platform/logs`, `/platform/messages`, `/platform/instagram/conversations`,
+  `/platform/instagram/accounts`, `/platform/instagram/campaigns`, `.../campaigns/new` (shows the
+  native automations list), `.../campaigns/[id]` and `.../[id]/stats`.
+- Clients: `/app/{tenant}/channels`, `/facebook/pages`, `/facebook/campaigns` (always points to
+  Automations), `/automations`, `/whatsapp/*` (frame, contacts, templates, QR codes, campaigns,
+  campaign detail, new campaign, health), and the public `/opt-in/{token}` (native endpoint only).
+
+Removed page and menu entries:
+- `/platform/many` (menu "Channels overview" in group "Many (staff)"). The native Channels overview
+  it showed moved to the new `/platform/channels-overview`; the menu group is now "Channels (staff)";
+  the old `/overview` redirect points there.
+- No other page was removed: every other Many page had a native counterpart.
+
+Behaviour changes for staff or clients:
+- Staff Channels (`/platform/channels`): no create connection, rotate secret, "Check now" or
+  "Connect to SaaS" (their API routes are gone); pause, resume, revoke and the AI switch stay.
+- WhatsApp: the paused banner links to native campaigns ("Open campaigns"); Many's "Resume with
+  note" dialog is gone. The QR codes keyword link always opens Channels.
+- Opt-in: an old Many opt-in link is no longer forwarded to Many; the native endpoint answers it as
+  "not valid any more".
+- Automations: no Many unified or legacy lists and no staff links on the client page.
+- Facebook pages: the read-only Many list is gone. Facebook campaigns: always the pointer.
+- Staff logs: Many's log grouping and the "Combined audit trail" link are gone (the audit trail stays in
+  the header menu and the signups page).
+- Flag off: pages show "not available" instead of the Many view.
+
+Tests: Many-only specs and units deleted (`phase4c-whatsapp`, `phase4d-instagram` spec and unit,
+`phase4d-staff` spec and unit, `phase4f-walk`, `w3-meta-channels` with `playwright.w3.config.ts`,
+`w4-automations` with `playwright.w4.config.ts`, `channels`, `channel-insights`); the meta-* specs,
+`phase4b-shell`, `phase4c-channels`, `phase4c-optin`, `phase5de-overview-audit` and the
+`phase4b`/`phase4c-channels` units rewritten to native behaviour. `tests/meta-fixtures.ts` answers 404
+on native routes when the flag is off, as the API does.
+
+## Built on the branch (compose, `docker-compose.unified*.yml`)
+
+- Base: `x-many-image`, `x-many-env`, `many-migrate`, `many-api`, `many-worker`, `many-beat`,
+  `many-dashboard` removed; `MANY_PROXY_ENABLED`, `MANY_API_BASE_URL` and
+  `CHANNEL_INTERNAL_ALLOWED_HOSTS: many-api` removed from the SaaS env; nginx no longer waits for
+  Many services.
+- Prod overlay: the Many service overrides and `MANY_API_BASE_URL` removed.
+- e2e overlay: `x-many-e2e-env`, the Many services, `many-seed` and the Many webhook `driver` removed;
+  `pki`, `mock-meta` and `nginx-checks` now run on the Business Mind API image.
+- Kept on purpose: `pg15` (Many's database, with `MANY_DB_PASSWORD`) for the read-only window, D7 and
+  `scripts/ops/backup_all.sh`; `redis` (now unused, remove after the window); `MANY_HOST` on nginx
+  (the nginx template still needs it).
+
 ## Not built yet (remaining D8 work)
 
-- Web (`modules/saas/apps/web`): `lib/many.ts`, `lib/use-many.ts`, `lib/many-channels`, `lib/many-facebook`,
-  `lib/many-instagram`, `lib/many-staff`, the `platform/many` page, the platform Instagram pages and the
-  Many fallbacks in the tenant WhatsApp, Facebook, channels and automations pages. Until this is done
-  the web still calls the removed bridge routes on this branch.
-- Compose: the `many-*` services and `x-many-*` anchors in `docker-compose.unified*.yml`.
+- nginx: `nginx/unified.conf` still has the Many vhost and the `many-api` / `many-dashboard`
+  upstreams, so nginx will not start on this compose until it is changed. The Many vhost carries the
+  Meta webhook edge (`/webhooks/meta`); the change needs the owner.
+- Scripts that still expect Many services: `scripts/test_secret_split.py` and
+  `scripts/test_proxied_mode.py` now fail on the missing `many-api` / `many-dashboard`;
+  `scripts/dev-up.sh test` expects the removed driver; `scripts/staging/preflight.sh`,
+  `scripts/test_preflight_keys.py`, `scripts/tls/*` and `scripts/ops/*` still name Many.
 - Many side (`backend/`): delegation, SaaS-message and SSO routes, `saas_*` services. Some sit next
   to the frozen Instagram files; any edit there needs the owner first (CLAUDE.md rule 3).
 
