@@ -137,9 +137,11 @@ class Settings(BaseSettings):
     # GET /tenants/{id}/entitlements answers 404 (the web keeps every lock screen hidden).
     entitlements_enforced: bool = False
     # Provider-neutral billing webhook receiver skeleton (B5). Off: POST /api/billing/webhook/*
-    # answers 404. No provider is chosen (owner decision D1 open); no signature check exists yet,
-    # so it must stay off until a provider adapter verifies signatures.
+    # answers 404. No provider is chosen (owner decision D1 open). While on, every event must carry
+    # `X-Billing-Signature: sha256=<hex HMAC-SHA256 of the raw body>` under BILLING_WEBHOOK_SECRET;
+    # without a secret every event is refused (403). A provider adapter may replace this check.
     billing_webhook_enabled: bool = False
+    billing_webhook_secret: SecretStr | None = Field(default=None, repr=False)
     # Comma-separated provider names the receiver accepts while on; empty accepts none.
     billing_webhook_providers: str = ""
     client_playground_daily_limit: int = Field(default=50, ge=1, le=100000)

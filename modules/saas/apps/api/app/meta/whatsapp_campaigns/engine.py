@@ -664,6 +664,21 @@ def _send_one(
         return "next"
     # Durability boundary: the claim is committed before the Graph call.
     db.commit()
+    # Re-read consent under a lock held until the send's outcome is committed: a STOP that
+    # arrived after the policy check is honoured, and one arriving now waits for this send.
+    current = db.scalar(
+        select(WhatsappConsent)
+        .where(
+            WhatsappConsent.tenant_id == campaign.tenant_id, WhatsappConsent.id == row.consent_id
+        )
+        .with_for_update()
+        .execution_options(populate_existing=True)
+    )
+    if current is None or current.marketing_consent == "opted_out":
+        db.refresh(row)
+        _skip(row, "contact_opted_out" if current is not None else "account_mismatch", _now())
+        db.commit()
+        return "next"
 
     token = _token(db, settings, account)
     if token is None:

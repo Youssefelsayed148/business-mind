@@ -26,6 +26,7 @@ from app.core.errors import ApiError
 from app.core.ratelimit import rate_limit
 from app.core.tenancy import TenantContext, TenantContextDep
 from app.db.models import ChannelConnection, MetaChannelAccount
+from app.identity.locations import location_filter
 from app.meta.credentials import CredentialMissing, read_credential
 from app.meta.graph import WhatsappManagementClient, mask_wa_id
 from app.meta.whatsapp import client as graph_client
@@ -224,6 +225,16 @@ def _conflict(code: str, message: str | None = None) -> ApiError:
     return ApiError(409, code.upper(), message or code.replace("_", " ").capitalize() + ".")
 
 
+def _in_scope(context: TenantContext, connection_id: Any) -> Any:
+    """The caller's locations: a connection outside them reads as not found."""
+    return connection_id.in_(
+        select(ChannelConnection.id).where(
+            ChannelConnection.tenant_id == context.tenant_id,
+            location_filter(ChannelConnection.location_id, context.location_ids),
+        )
+    )
+
+
 def _account_query() -> Select[tuple[MetaChannelAccount, ChannelConnection]]:
     return select(MetaChannelAccount, ChannelConnection).join(
         ChannelConnection,
@@ -237,6 +248,7 @@ def _account(
 ) -> tuple[MetaChannelAccount, ChannelConnection]:
     statement = _account_query().where(
         MetaChannelAccount.tenant_id == context.tenant_id,
+        location_filter(ChannelConnection.location_id, context.location_ids),
         MetaChannelAccount.id == account_id,
         MetaChannelAccount.platform == "whatsapp",
     )
@@ -254,6 +266,7 @@ def _account_for_connection(
     row = context.db.execute(
         _account_query().where(
             MetaChannelAccount.tenant_id == context.tenant_id,
+            location_filter(ChannelConnection.location_id, context.location_ids),
             MetaChannelAccount.connection_id == connection_id,
             MetaChannelAccount.platform == "whatsapp",
         )
@@ -275,6 +288,7 @@ def _contact(
         )
         .where(
             WhatsappConsent.tenant_id == context.tenant_id,
+            _in_scope(context, WhatsappConsent.connection_id),
             WhatsappConsent.id == contact_id,
             MetaChannelAccount.platform == "whatsapp",
         )
@@ -289,7 +303,9 @@ def _contact(
 
 def _template(context: TenantContext, template_id: UUID, *, lock: bool = False) -> WhatsappTemplate:
     statement = select(WhatsappTemplate).where(
-        WhatsappTemplate.tenant_id == context.tenant_id, WhatsappTemplate.id == template_id
+        WhatsappTemplate.tenant_id == context.tenant_id,
+        WhatsappTemplate.id == template_id,
+        _in_scope(context, WhatsappTemplate.connection_id),
     )
     if lock:
         statement = statement.with_for_update()
@@ -401,6 +417,7 @@ def list_whatsapp_contacts(
         )
         .where(
             WhatsappConsent.tenant_id == context.tenant_id,
+            _in_scope(context, WhatsappConsent.connection_id),
             MetaChannelAccount.platform == "whatsapp",
         )
     )
@@ -546,6 +563,7 @@ def list_whatsapp_templates(
         )
         .where(
             WhatsappTemplate.tenant_id == context.tenant_id,
+            _in_scope(context, WhatsappTemplate.connection_id),
             MetaChannelAccount.platform == "whatsapp",
         )
     )

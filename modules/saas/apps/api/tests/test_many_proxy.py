@@ -269,7 +269,10 @@ def test_the_whatsapp_qr_code_routes_are_allowed_for_the_contact_permission_only
         ("GET", f"whatsapp/accounts/{account}/qr-codes/{qr}/image/extra"),
     ):
         assert many_routes.match(method, path, many_routes.ORG) is None, (method, path)
-    assert many_routes.match("GET", f"whatsapp/accounts/{account}/qr-codes", many_routes.GLOBAL) is None
+    assert (
+        many_routes.match("GET", f"whatsapp/accounts/{account}/qr-codes", many_routes.GLOBAL)
+        is None
+    )
 
 
 # --- role matrix: every allowlisted org route, every role ------------------------------------

@@ -5,6 +5,7 @@ from fastapi.routing import APIRoute
 from app.analytics.handoff import router as handoff_analytics_router
 from app.analytics.router import router as analytics_router
 from app.api.health import router as health_router
+from app.assistant.router import router as assistant_router
 from app.auth.router import router as auth_router
 from app.billing.router import platform_router as billing_platform_router
 from app.billing.router import router as billing_router
@@ -37,7 +38,6 @@ from app.meta.facebook.router import router as meta_facebook_router
 from app.meta.instagram.router import router as meta_instagram_router
 from app.meta.webhooks.router import router as meta_webhook_router
 from app.meta.whatsapp.router import router as meta_whatsapp_router
-from app.assistant.router import router as assistant_router
 from app.onboarding.router import router as onboarding_router
 from app.platform.bots import router as platform_bots_router
 from app.platform.router import router as platform_router
@@ -83,11 +83,11 @@ def create_app() -> FastAPI:
     )
     # Phase D: every native Meta router with tenant routes (roles in TENANT_ROUTE_ROLES).
     from app.meta.accounts import router as meta_accounts_router
-    from app.meta.whatsapp_outreach.public import router as meta_wa_opt_in_router
-    from app.meta.whatsapp_outreach.router import router as meta_wa_outreach_router
-    from app.meta.whatsapp_campaigns.router import router as meta_whatsapp_campaigns_router
     from app.meta.overview import router as meta_overview_router
     from app.meta.staff import router as meta_staff_router
+    from app.meta.whatsapp_campaigns.router import router as meta_whatsapp_campaigns_router
+    from app.meta.whatsapp_outreach.public import router as meta_wa_opt_in_router
+    from app.meta.whatsapp_outreach.router import router as meta_wa_outreach_router
 
     meta_tenant_routers = (
         meta_accounts_router,

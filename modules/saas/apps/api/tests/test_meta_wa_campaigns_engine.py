@@ -11,7 +11,7 @@ from typing import Any
 from uuid import UUID
 
 import pytest
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
 from app.core.config import Settings
@@ -520,3 +520,36 @@ def test_jobs_never_touch_another_tenants_campaign(
     assert campaign_a.status == "draft"
     assert recipients(db, campaign_a) == {}
     assert isinstance(users_b.tenant_id, UUID)
+
+
+def test_stop_after_the_policy_check_is_honoured_before_the_send(
+    app: Any,
+    db: Session,
+    graph: MockGraphTransport,
+    settings: Settings,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _, connection, account = setup(app, db, settings, "wac-race")
+    row = contact(db, connection, "15550000021")
+    campaign = make_campaign(db, account)
+    enqueue_start(db, settings, campaign)
+    assert run_next(db, settings) is not None
+    original = policy.evaluate_can_send
+
+    def check_then_stop(*args: Any, **kwargs: Any) -> Any:
+        decision = original(*args, **kwargs)
+        # The STOP lands between the policy check and the Graph call.
+        db.execute(
+            update(WhatsappConsent)
+            .where(WhatsappConsent.id == row.id)
+            .values(marketing_consent="opted_out")
+        )
+        return decision
+
+    monkeypatch.setattr(policy, "evaluate_can_send", check_then_stop)
+    drain(db, settings)
+
+    assert graph.calls == []
+    rows = recipients(db, campaign)
+    assert rows["15550000021"].status == "skipped_not_eligible"
+    assert rows["15550000021"].error_code == "contact_opted_out"
