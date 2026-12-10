@@ -281,6 +281,28 @@ class Preflight(unittest.TestCase):
                 fh.write("TOKEN_ENCRYPTION_KEY=sentinel-wrong\n")
             self._fails_with(root, "TOKEN_ENCRYPTION_KEY is a Many secret")
 
+    def test_the_saas_file_may_hold_the_native_meta_webhook_verify_token(self) -> None:
+        # Both products read META_WEBHOOK_VERIFY_TOKEN, each from its own file (native Meta, Phase D).
+        with tempfile.TemporaryDirectory() as tmp:
+            root = _preflight_tree(tmp)
+            with (root / ".env.saas").open("a", encoding="utf-8") as fh:
+                fh.write("META_WEBHOOK_VERIFY_TOKEN=sentinel-native-verify\n")
+            result = _preflight(root)
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assertNotIn("sentinel-", result.stdout + result.stderr)
+
+    def test_native_meta_secrets_stay_out_of_the_many_and_compose_files(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = _preflight_tree(tmp)
+            with (root / ".env.many").open("a", encoding="utf-8") as fh:
+                fh.write("META_APP_SECRETS=sentinel-wrong\n")
+            self._fails_with(root, "META_APP_SECRETS is a SaaS secret")
+        with tempfile.TemporaryDirectory() as tmp:
+            root = _preflight_tree(tmp)
+            with (root / ".env.unified").open("a", encoding="utf-8") as fh:
+                fh.write("META_WEBHOOK_VERIFY_TOKEN=sentinel-wrong\n")
+            self._fails_with(root, "META_WEBHOOK_VERIFY_TOKEN is defined in .env.unified")
+
     def test_an_app_secret_left_in_the_compose_file_fails_because_it_is_not_injected(
         self,
     ) -> None:
