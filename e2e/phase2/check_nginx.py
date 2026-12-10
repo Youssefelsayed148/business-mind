@@ -2,6 +2,9 @@
 normalize), the Host header selects the vhost. Fake/unauthenticated requests only.
 
 A request is an EDGE DENY when it gets 403 + header X-Edge-Deny: 1 + body "denied at the edge".
+D8: the old Many host (MANY_HOST, "localhost" here) is retired. It proxies only /webhooks/meta (to the
+SaaS API's native webhook) and answers every other path with 301 to the SaaS web root, so the old Many
+signed, SSO-exchange and admin routes can no longer reach any app.
 """
 
 import http.client
@@ -32,6 +35,7 @@ def call(
     out = {
         "status": response.status,
         "edge_deny": response.getheader("X-Edge-Deny") == "1" and "denied at the edge" in text,
+        "location": response.getheader("Location") or "",
         "body": text[:120].replace("\n", " "),
     }
     conn.close()
@@ -55,6 +59,9 @@ def check(name: str, method: str, host: str, path: str, expect: str) -> None:
         ok = got["status"] in (307, 308, 404, 405) and not got["edge_deny"]
     elif expect == "not_found":
         ok = got["status"] in (404, 405) and not got["edge_deny"]
+    elif expect == "retired_redirect":
+        # D8 retired Many host: 301 to the SaaS web root (dev edge scheme is http), nothing proxied.
+        ok = got["status"] == 301 and got["location"] == f"http://{SAAS_WEB}/" and not got["edge_deny"]
     elif expect == "ok":
         ok = got["status"] < 500 and not got["edge_deny"]
     else:
@@ -63,27 +70,32 @@ def check(name: str, method: str, host: str, path: str, expect: str) -> None:
     print(json.dumps(results[-1]), flush=True)
 
 
-# (a) Many's signed service-to-service routes are denied at the edge, in every spelling.
-for path in (
-    "/api/saas/messages",
-    "/saas/messages",
-    "//api/saas/messages",
-    "/api/%73aas/messages",
-    "/api/saas/../saas/messages",
-    "/api/./saas/messages",
-    "/%73aas/messages",
-    "/api/saas/messages/",
-    "/api/saas/connections/x/health",
-    "/saas/connections/x/health",
+# (a) D8 retired Many host: the old Many routes (signed service-to-service, SSO exchange, delegation
+# admin, login, health, dashboard) all answer 301 to the SaaS web root, in every spelling. None reaches an app.
+for method, path in (
+    ("GET", "/"),
+    ("GET", "/health"),
+    ("GET", "/some/old/page?x=1"),
+    ("POST", "/api/saas/messages"),
+    ("POST", "/saas/messages"),
+    ("POST", "//api/saas/messages"),
+    ("POST", "/api/%73aas/messages"),
+    ("POST", "/API/saas/messages"),
+    ("GET", "/api/saas/connections/x/health"),
+    ("POST", "/auth/sso/exchange"),
+    ("POST", "/api/auth/sso/exchange"),
+    ("POST", "/AUTH/sso/exchange"),
+    ("POST", "/auth/login"),
+    ("GET", f"/api/instagram/accounts/{UID}/saas-delegation"),
+    ("GET", "/webhooks/meta/"),
+    ("POST", "/WEBHOOKS/meta"),
 ):
-    check("many-signed", "POST" if path.endswith("messages") else "GET", MANY, path, "deny")
-# Spellings that do not normalize to the signed prefix must simply not reach the handler.
-for path in ("/api/%2573aas/messages", "/api/saas%2fmessages"):
-    check("many-signed-unreached", "POST", MANY, path, "deny_or_unreached")
-# Mixed-case spellings: nginx prefix locations are case-sensitive, so case-insensitive
-# regex locations must deny them at the edge.
-for path in ("/API/saas/messages", "/Api/saas/messages"):
-    check("many-signed-mixedcase", "POST", MANY, path, "deny")
+    check("retired-many-host-redirects", method, MANY, path, "retired_redirect")
+# The Meta webhook safety net: forwarded to the SaaS API's native webhook, which answers with its own
+# JSON (flag off: 404 like an unknown route; flag on: an unsigned POST or a GET without the verify token
+# is refused). Never an nginx 404/5xx and never the redirect.
+for method, path in (("GET", "/webhooks/meta"), ("POST", "/webhooks/meta"), ("GET", "/webhooks/meta?hub.mode=subscribe")):
+    check("retired-many-host-webhook-reaches-saas-api", method, MANY, path, "app_4xx_json")
 
 # SaaS signed events endpoint: denied on BOTH hosts that reach saas-api.
 for host in (SAAS_API, SAAS_WEB):
@@ -103,44 +115,16 @@ for host in (SAAS_API, SAAS_WEB):
         check("saas-signed-events-mixedcase", "POST", host, path, "deny")
     check("saas-signed-events-mixedcase-segment", "POST", host, "/api/CHANNELS/manyosiris/events", "deny_or_unreached")
 
-# (b) Delegation admin routes (JWT) must reach the app and get ITS 401/403, not the edge deny.
-for path in (
-    f"/instagram/accounts/{UID}/saas-delegation",
-    f"/api/instagram/accounts/{UID}/saas-delegation",
-    f"/api/whatsapp/accounts/{UID}/saas-delegation",
-    f"/api/facebook/accounts/{UID}/saas-delegation",
-):
-    check("many-admin-not-shadowed", "GET", MANY, path, "app_401_403")
+# (b) Admin routes must reach the app and get ITS 401/403, not the edge deny.
 # SaaS admin API (session auth) is not shadowed either.
 check("saas-admin-not-shadowed", "GET", SAAS_API, "/api/v1/platform/channel-connections", "app_401_403")
 check("saas-admin-via-web-not-shadowed", "GET", SAAS_WEB, "/api/v1/platform/channel-connections", "app_401_403")
 
 # Routing sanity (the vhosts reach the right services).
-check("many-health", "GET", MANY, "/health", "ok")
-check("many-dashboard", "GET", MANY, "/", "ok")
 check("saas-api-ready", "GET", SAAS_API, "/ready", "ok")
 check("saas-web", "GET", SAAS_WEB, "/", "ok")
 
-# (c) SSO exchange (Phase 4F, design D3 option b). The SaaS API exchanges server-side over the
-# internal network, so the public Many host denies the route at the edge in every spelling.
-for path in (
-    "/auth/sso/exchange",
-    "//auth/sso/exchange",
-    "/auth/./sso/exchange",
-    "/auth/sso/../sso/exchange",
-    "/auth/%73so/exchange",
-    "/auth/sso/%65xchange",
-    "/auth/sso/exchange/",
-    "/AUTH/sso/exchange",
-    "/Auth/SSO/Exchange",
-    "/auth/SSO/exchange",
-    "/auth/sso/EXCHANGE",
-    "/api/auth/sso/exchange",
-    "//api/auth/%73so/exchange",
-    "/API/auth/sso/exchange",
-    "/api/auth/sso/exchange/",
-):
-    check("sso-exchange-denied-at-the-edge", "POST", MANY, path, "deny")
+# (c) SSO exchange (Phase 4F) went with Many in D8; on the retired Many host it redirects (above).
 # Not routed to Many on the SaaS hosts (404 from the SaaS API or from Next, never 2xx).
 for host in (SAAS_API, SAAS_WEB):
     for path in ("/auth/sso/exchange", "/AUTH/sso/exchange"):
@@ -149,10 +133,6 @@ for host in (SAAS_API, SAAS_WEB):
 for host in (SAAS_API, SAAS_WEB):
     check("sso-issuer-routes-reach-the-saas-app", "POST", host, "/api/v1/sso/assertions", "app_4xx_json")
     check("sso-issuer-authorize-reaches-the-saas-app", "GET", host, "/api/v1/sso/authorize", "app_4xx_json")
-# The signed routes stay denied right next to the new location.
-check("signed-still-denied-after-sso", "POST", MANY, "/api/saas/messages", "deny")
-# Other Many auth routes (the old dashboard login) are not shadowed by the exchange deny.
-check("many-login-not-shadowed", "POST", MANY, "/auth/login", "app_4xx_json")
 
 
 # (d) Native Meta webhook (Phase D1b): public on the SaaS API host only. Reached there, the app

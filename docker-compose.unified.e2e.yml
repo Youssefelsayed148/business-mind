@@ -7,7 +7,7 @@
 # - nginx-checks talks to nginx only (http://nginx, Host header selects the vhost).
 # - D8: Many's services, its seed and the Many webhook driver (run_cases.py) are removed; the
 #   helper containers run on the Business Mind API image (it has `cryptography`).
-#   scripts/dev-up.sh test still expects the driver; it needs its own D8 change.
+#   scripts/dev-up.sh test runs only nginx-checks (e2e/phase2/check_nginx.py, retired Many host).
 name: unified-e2e
 
 x-e2e-volumes: &e2e-volumes

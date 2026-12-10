@@ -1,8 +1,10 @@
-"""G-12 tests: Redis password and secrets split by product.
+"""G-12 tests: Redis password and secrets split by product, as of D8 (Many switched off).
 
 Renders the real compose files (`docker compose config`, no engine needed) in a temporary folder with
-sentinel secrets and checks which container receives which value. Also runs the real preflight in a
-temporary tree. Skipped when the `docker compose` CLI is missing."""
+sentinel secrets and checks which container receives which value: SaaS services get only SaaS secrets,
+no Many service is left, a left-over .env.many reaches no container, and a missing .env.saas stops the
+stack. Also runs the real preflight in a temporary tree. The compose tests are skipped when the
+`docker compose` CLI is missing."""
 
 from __future__ import annotations
 
@@ -22,18 +24,22 @@ HAVE_COMPOSE = shutil.which("docker") is not None and (
     ).returncode
     == 0
 )
+# Many's secrets (Many is switched off since D8). The SaaS API reads none of these names.
 MANY_SECRETS = {
     "JWT_SECRET": "sentinel-many-jwt",
     "APP_SECRET_KEY": "sentinel-many-app",
     "TOKEN_ENCRYPTION_KEY": "sentinel-many-token-key",
     "META_APP_SECRET": "sentinel-many-meta",
-    "META_WEBHOOK_VERIFY_TOKEN": "sentinel-many-verify",
+    "FACEBOOK_APP_SECRET": "sentinel-many-facebook",
     "OPENAI_API_KEY": "sentinel-many-openai",
+    "SSO_PUBLIC_KEYS": "sentinel-many-sso-keys",
 }
+# The native Meta engine reads META_WEBHOOK_VERIFY_TOKEN from .env.saas (app/core/config.py).
 SAAS_SECRETS = {
     "CHANNEL_SECRET_ENCRYPTION_KEYS": "sentinel-saas-channel-keys",
     "CHAT_OPENAI_API_KEY": "sentinel-saas-openai",
     "CHAT_OPENAI_MODEL": "sentinel-saas-model",
+    "META_WEBHOOK_VERIFY_TOKEN": "sentinel-saas-verify",
     "DATA_UNIFICATION_ENABLED": "false",
 }
 REDIS_PASSWORD = "a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718"
@@ -50,9 +56,9 @@ UNIFIED = {
     "CERTBOT_WEBROOT": "/cb",
     "UNIFIED_ONLY_CANARY": "sentinel-unified-only",
 }
-MANY_SERVICES = ("many-api", "many-worker", "many-beat", "many-migrate")
+REMOVED_MANY_SERVICES = ("many-api", "many-worker", "many-beat", "many-migrate", "many-dashboard")
 SAAS_SERVICES = ("saas-api", "saas-worker", "saas-migrate")
-NO_SECRET_SERVICES = ("pg15", "pg17", "nginx", "many-dashboard", "saas-web", "redis")
+NO_SECRET_SERVICES = ("pg15", "pg17", "nginx", "saas-web", "redis")
 
 
 def _write(path: Path, values: dict[str, str]) -> None:
@@ -63,7 +69,7 @@ def _write(path: Path, values: dict[str, str]) -> None:
 def _tree(
     tmp: str,
     *,
-    many: bool = True,
+    many: bool = False,
     saas: bool = True,
     unified: dict[str, str] | None = None,
 ) -> Path:
@@ -71,7 +77,7 @@ def _tree(
     for name in ("docker-compose.unified.yml", "docker-compose.unified.prod.yml"):
         shutil.copy(REPO / name, root / name)
     _write(root / ".env.unified", UNIFIED if unified is None else unified)
-    if many:
+    if many:  # a left-over file from before D8; no service may read it
         _write(root / ".env.many", MANY_SECRETS)
     if saas:
         _write(root / ".env.saas", SAAS_SECRETS)
@@ -108,21 +114,31 @@ def _services(root: Path) -> dict[str, dict]:
 
 @unittest.skipUnless(HAVE_COMPOSE, "needs the docker compose CLI")
 class SecretSplit(unittest.TestCase):
-    def test_each_container_gets_only_its_own_products_secrets(self) -> None:
+    def test_no_many_service_is_left(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             services = _services(_tree(tmp))
-            for name in MANY_SERVICES:
-                env = services[name]["environment"]
-                for key in MANY_SECRETS:
-                    self.assertIn(key, env, f"{name} lacks {key}")
-                for key in SAAS_SECRETS:
-                    self.assertNotIn(key, env, f"{name} must not hold {key}")
+            self.assertFalse(set(REMOVED_MANY_SERVICES) & set(services))
+            self.assertEqual(
+                set(services), set(SAAS_SERVICES) | set(NO_SECRET_SERVICES), sorted(services)
+            )
+
+    def test_saas_containers_get_only_saas_secrets(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            services = _services(_tree(tmp, many=True))
             for name in SAAS_SERVICES:
                 env = services[name]["environment"]
-                for key in SAAS_SECRETS:
-                    self.assertIn(key, env, f"{name} lacks {key}")
+                for key, value in SAAS_SECRETS.items():
+                    self.assertEqual(env.get(key), value, f"{name} lacks {key}")
                 for key in MANY_SECRETS:
                     self.assertNotIn(key, env, f"{name} must not hold {key}")
+
+    def test_a_left_over_many_file_reaches_no_container(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            services = _services(_tree(tmp, many=True))
+            for name, service in services.items():
+                blob = json.dumps(service)
+                self.assertNotIn("sentinel-many-", blob, name)
+                self.assertNotIn(".env.many", blob, name)
 
     def test_unified_env_is_not_injected_anywhere(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -135,7 +151,7 @@ class SecretSplit(unittest.TestCase):
 
     def test_databases_nginx_and_web_apps_hold_no_application_secret(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
-            services = _services(_tree(tmp))
+            services = _services(_tree(tmp, many=True))
             blob_keys = set(MANY_SECRETS) | set(SAAS_SECRETS)
             for name in NO_SECRET_SERVICES:
                 env = services[name].get("environment", {})
@@ -153,30 +169,31 @@ class SecretSplit(unittest.TestCase):
             self.assertIn("REDISCLI_AUTH", json.dumps(redis["healthcheck"]))
             self.assertNotIn("ports", redis)
 
-    def test_only_many_services_get_the_redis_url_with_the_password(self) -> None:
+    def test_no_service_gets_a_redis_url_since_many_is_gone(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             services = _services(_tree(tmp))
-            for name in MANY_SERVICES:
-                self.assertEqual(
-                    services[name]["environment"]["REDIS_URL"],
-                    f"redis://:{REDIS_PASSWORD}@redis:6379/0",
-                    name,
-                )
-            for name in SAAS_SERVICES + ("saas-web", "nginx", "pg15", "pg17"):
-                self.assertNotIn(
-                    "REDIS_URL", services[name].get("environment", {}), name
-                )
+            for name, service in services.items():
+                self.assertNotIn("REDIS_URL", service.get("environment", {}), name)
+                if name != "redis":
+                    self.assertNotIn(REDIS_PASSWORD, json.dumps(service), name)
 
-    def test_missing_secret_files_or_redis_password_stop_the_stack(self) -> None:
+    def test_missing_saas_file_or_redis_password_stop_the_stack(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
-            self.assertNotEqual(_config(_tree(tmp, many=False)).returncode, 0)
-        with tempfile.TemporaryDirectory() as tmp:
-            self.assertNotEqual(_config(_tree(tmp, saas=False)).returncode, 0)
+            result = _config(_tree(tmp, saas=False))
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn(".env.saas", result.stderr)
         with tempfile.TemporaryDirectory() as tmp:
             without = {k: v for k, v in UNIFIED.items() if k != "REDIS_PASSWORD"}
             result = _config(_tree(tmp, unified=without))
             self.assertNotEqual(result.returncode, 0)
             self.assertIn("REDIS_PASSWORD", result.stderr)
+
+    def test_the_many_file_is_not_needed(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = _tree(tmp, many=False)
+            self.assertFalse((root / ".env.many").exists())
+            result = _config(root)
+            self.assertEqual(result.returncode, 0, result.stderr)
 
     def test_dev_stack_is_unchanged_without_the_new_files_or_password(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -190,9 +207,10 @@ class SecretSplit(unittest.TestCase):
             self.assertEqual(result.returncode, 0, result.stderr)
             services = json.loads(result.stdout)["services"]
             self.assertIsNone(services["redis"].get("command"))
-            self.assertEqual(
-                services["many-api"]["environment"]["REDIS_URL"], "redis://redis:6379/0"
-            )
+            self.assertFalse(set(REMOVED_MANY_SERVICES) & set(services))
+            for name in SAAS_SERVICES:
+                env = services[name]["environment"]
+                self.assertFalse((set(MANY_SECRETS) | set(SAAS_SECRETS)) & set(env), name)
 
 
 def _preflight_tree(tmp: str) -> Path:
@@ -216,22 +234,15 @@ def _preflight_tree(tmp: str) -> Path:
     pki, le = root / "pki", root / "le/live/edge"
     pki.mkdir()
     le.mkdir(parents=True)
-    for f in (
-        "ca.pem",
-        "ca-bundle.pem",
-        "many-api.pem",
-        "many-api.key",
-        "saas-api.pem",
-        "saas-api.key",
-    ):
+    for f in ("ca.pem", "ca-bundle.pem", "saas-api.pem", "saas-api.key"):  # D8: no many-api files
         (pki / f).write_text("x", encoding="utf-8")
     (le / "fullchain.pem").write_text("x", encoding="utf-8")
     unified = {**UNIFIED, "PKI_DIR": str(pki), "LETSENCRYPT_DIR": str(root / "le")}
     del unified["UNIFIED_ONLY_CANARY"]
     _write(root / ".env.unified", unified)
-    # Preflight checks the Fernet shape of the two encryption keys and EMBEDDING_PROVIDER.
+    # Preflight checks the Fernet shape of the SaaS encryption keys and EMBEDDING_PROVIDER.
+    # D8: no .env.many.
     fernet = "A" * 43 + "="
-    _write(root / ".env.many", {**MANY_SECRETS, "TOKEN_ENCRYPTION_KEY": fernet})
     _write(
         root / ".env.saas",
         {**SAAS_SECRETS, "CHANNEL_SECRET_ENCRYPTION_KEYS": fernet, "EMBEDDING_PROVIDER": "openai"},
@@ -255,9 +266,13 @@ class Preflight(unittest.TestCase):
     def test_a_correct_layout_passes(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             result = _preflight(_preflight_tree(tmp))
-            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            out = result.stdout + result.stderr
+            self.assertEqual(result.returncode, 0, out)
             self.assertIn("REDIS_PASSWORD set", result.stdout)
-            self.assertNotIn(REDIS_PASSWORD, result.stdout + result.stderr)
+            self.assertNotIn(REDIS_PASSWORD, out)
+            self.assertNotIn("sentinel-", out)
+            for gone in (".env.many", "many-api", "MANY_PROXY_ENABLED", "SSO_ASSERTION_ENABLED"):
+                self.assertNotIn(gone, out)
 
     def _fails_with(self, root: Path, text: str) -> None:
         result = _preflight(root)
@@ -267,28 +282,56 @@ class Preflight(unittest.TestCase):
             "sentinel-", result.stdout + result.stderr, "a value was printed"
         )
 
-    def test_a_saas_secret_in_the_many_file_fails(self) -> None:
+    def test_a_left_over_many_file_is_ignored_with_a_note_and_never_read(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = _preflight_tree(tmp)
-            with (root / ".env.many").open("a", encoding="utf-8") as fh:
-                fh.write("CHANNEL_SECRET_ENCRYPTION_KEYS=sentinel-wrong\n")
-            self._fails_with(root, "CHANNEL_SECRET_ENCRYPTION_KEYS is a SaaS secret")
+            # A SaaS secret, a placeholder or a loose mode in it no longer matter: nothing reads the file.
+            _write(
+                root / ".env.many",
+                {**MANY_SECRETS, "CHANNEL_SECRET_ENCRYPTION_KEYS": "sentinel-wrong", "X": "CHANGE_ME"},
+            )
+            (root / ".env.many").chmod(0o644)
+            result = _preflight(root)
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assertIn("NOTE .env.many is present but ignored since D8", result.stdout)
+            self.assertNotIn("sentinel-", result.stdout + result.stderr)
 
-    def test_a_many_secret_in_the_saas_file_fails(self) -> None:
+    def test_the_saas_file_may_hold_the_native_webhook_verify_token(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = _preflight_tree(tmp)
-            with (root / ".env.saas").open("a", encoding="utf-8") as fh:
-                fh.write("TOKEN_ENCRYPTION_KEY=sentinel-wrong\n")
-            self._fails_with(root, "TOKEN_ENCRYPTION_KEY is a Many secret")
+            text = (root / ".env.saas").read_text(encoding="utf-8")
+            self.assertIn("META_WEBHOOK_VERIFY_TOKEN=", text)
+            result = _preflight(root)
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assertNotIn("META_WEBHOOK_VERIFY_TOKEN", result.stdout)
+
+    def test_every_many_secret_in_the_saas_file_fails(self) -> None:
+        for name in MANY_SECRETS:
+            with self.subTest(name=name), tempfile.TemporaryDirectory() as tmp:
+                root = _preflight_tree(tmp)
+                with (root / ".env.saas").open("a", encoding="utf-8") as fh:
+                    fh.write(f"{name}=sentinel-wrong\n")
+                self._fails_with(root, f"{name} is a Many secret")
 
     def test_an_app_secret_left_in_the_compose_file_fails_because_it_is_not_injected(
         self,
     ) -> None:
+        for name in ("JWT_SECRET", "CHAT_OPENAI_API_KEY"):
+            with self.subTest(name=name), tempfile.TemporaryDirectory() as tmp:
+                root = _preflight_tree(tmp)
+                with (root / ".env.unified").open("a", encoding="utf-8") as fh:
+                    fh.write(f"{name}=sentinel-old-place\n")
+                self._fails_with(root, f"{name} is defined in .env.unified")
+
+    def test_a_missing_saas_file_or_saas_pki_file_fails(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = _preflight_tree(tmp)
-            with (root / ".env.unified").open("a", encoding="utf-8") as fh:
-                fh.write("JWT_SECRET=sentinel-old-place\n")
-            self._fails_with(root, "JWT_SECRET is defined in .env.unified")
+            (root / ".env.saas").unlink()
+            self._fails_with(root, ".env.saas missing")
+        with tempfile.TemporaryDirectory() as tmp:
+            root = _preflight_tree(tmp)
+            (root / "pki" / "saas-api.key").unlink()
+            self._fails_with(root, "PKI file missing: saas-api.key")
 
     def test_weak_or_missing_redis_password_and_loose_modes_fail(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -306,10 +349,6 @@ class Preflight(unittest.TestCase):
             root = _preflight_tree(tmp)
             (root / ".env.saas").chmod(stat.S_IRUSR | stat.S_IWUSR | stat.S_IRGRP)
             self._fails_with(root, ".env.saas mode is 640")
-        with tempfile.TemporaryDirectory() as tmp:
-            root = _preflight_tree(tmp)
-            (root / ".env.many").unlink()
-            self._fails_with(root, ".env.many missing")
 
 
 if __name__ == "__main__":
