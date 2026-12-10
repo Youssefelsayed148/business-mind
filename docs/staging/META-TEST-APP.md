@@ -59,6 +59,9 @@ Subscriptions are made by the API when an account connects (`subscribed_apps`): 
 `messaging_postbacks`, `feed`; Instagram `comments`, `messages`, `messaging_postbacks`, `message_reactions`;
 WhatsApp per WABA. In the dashboard, tick the same fields on the webhook product.
 
+The Facebook Login configuration (`FACEBOOK_LOGIN_CONFIG_ID`) must issue a **user access token**: the
+code rejects any other type, and Meta cannot change the token type of an existing configuration.
+
 Permissions the native code uses (development mode needs no App Review; role holders only):
 - WhatsApp: `whatsapp_business_messaging`, `whatsapp_business_management`, `business_management`.
 - Facebook Page: `pages_show_list`, `pages_messaging`, `pages_manage_metadata`, `pages_read_engagement`,
