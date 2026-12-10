@@ -18,13 +18,12 @@ x-trust: &trust
   REQUESTS_CA_BUNDLE: /pki/ca-bundle.pem
   CURL_CA_BUNDLE: /pki/ca-bundle.pem
 x-pki-mount: &pki-mount ${PKI_DIR:?set PKI_DIR to the internal PKI directory}:/pki:ro
-# Phase 7 hardening (G-13): the four third-party images are pinned by digest (tag@sha256), read from
+# Phase 7 hardening (G-13): the three third-party images (D8: redis removed) are pinned by digest (tag@sha256), read from
 #  Docker Hub on 2026-11-29. A tag can move; a digest cannot. To update one, see "Image digests" in
 #  docs/staging/6B-staging-stack.md and change the line here; scripts/test_image_pins.py fails when a
 #  third-party image is not pinned. Our own images (unified-*:local) are built here and not pinned.
 # Phase 7 hardening (G-12), also NOT yet run as containers:
-#  3. Redis has a password (REDIS_PASSWORD, hex only so it is safe inside the URL). Only Many used
-#     Redis; after D8 no service here uses it.
+#  3. (D8) Redis is gone: only Many used it. REDIS_PASSWORD is no longer read.
 #  4. Secrets are split by product. `.env.unified` is used for compose interpolation only and is NOT
 #     injected into any container. SaaS services read `.env.saas` (D8: no Many service reads
 #     `.env.many` any more). Postgres and nginx read no env file.
@@ -37,14 +36,6 @@ services:
   pg17:
     image: pgvector/pgvector:pg17@sha256:b513c48566e4777cd3370451400000c78eda6a08131d68f4c31d4a76f27bd8fd
     restart: unless-stopped
-  redis:
-    image: redis:7-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe
-    restart: unless-stopped
-    environment:
-      REDIS_PASSWORD: ${REDIS_PASSWORD:?set REDIS_PASSWORD, letters and digits only, from openssl rand -hex 24}
-    command: ["sh", "-c", "exec redis-server --requirepass \"$$REDIS_PASSWORD\""]
-    healthcheck:
-      test: ["CMD-SHELL", "REDISCLI_AUTH=\"$$REDIS_PASSWORD\" redis-cli ping | grep -q PONG"]
 
   saas-api:
     env_file: !override

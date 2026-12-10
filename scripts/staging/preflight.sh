@@ -32,10 +32,7 @@ if [ -f .env.saas ]; then
   [ $good -eq 1 ] && ok "CHANNEL_SECRET_ENCRYPTION_KEYS has the Fernet shape" || fail "CHANNEL_SECRET_ENCRYPTION_KEYS must be one or more Fernet keys, comma separated"
   grep -qE '^EMBEDDING_PROVIDER=.+' .env.saas && ok "EMBEDDING_PROVIDER set in .env.saas" || fail "EMBEDDING_PROVIDER missing in .env.saas (production refuses to start without it)"
 fi
-rp=$(grep -E '^REDIS_PASSWORD=' "$ENV_FILE" | cut -d= -f2- || true)
-if [ -z "$rp" ]; then fail "REDIS_PASSWORD missing in $ENV_FILE (openssl rand -hex 24)"
-elif ! printf %s "$rp" | grep -qE '^[A-Za-z0-9]{24,}$'; then fail "REDIS_PASSWORD must be 24 or more letters and digits only (it is used inside a URL); it is not shown here"
-else ok "REDIS_PASSWORD set (letters and digits, 24 or more)"; fi
+# D8: redis is gone (only Many used it), so REDIS_PASSWORD is no longer checked.
 git diff --quiet && git diff --cached --quiet && ok "working tree clean at $(git rev-parse --short HEAD)" || fail "uncommitted changes in the checkout"
 "${COMPOSE[@]}" config -q 2>/dev/null && ok "compose config valid" || fail "compose config failed (run it by hand to read the error)"
 for f in ca.pem ca-bundle.pem saas-api.pem saas-api.key; do  # D8: no many-api certificate
@@ -53,9 +50,9 @@ else
   le="$(grep -E '^LETSENCRYPT_DIR=' "$ENV_FILE" | cut -d= -f2-)"
   [ -r "$le/live/edge/fullchain.pem" ] && ok "edge certificate present" || fail "no $le/live/edge/fullchain.pem (certbot step in docs/staging/6A)"
 fi
-# D8: MANY_PROXY_ENABLED and SSO_ASSERTION_ENABLED are gone (nothing in compose or the API reads them).
-# SSO_ISSUER_ENABLED is still passed by docker-compose.unified.yml, so it is still checked.
-for flag in IDENTITY_V2_ENABLED SSO_ISSUER_ENABLED DATA_UNIFICATION_ENABLED; do
+# D8: MANY_PROXY_ENABLED, SSO_ASSERTION_ENABLED and SSO_ISSUER_ENABLED are gone (nothing in compose
+# or the API reads them).
+for flag in IDENTITY_V2_ENABLED DATA_UNIFICATION_ENABLED; do
   src="$ENV_FILE"; [ "$flag" = "DATA_UNIFICATION_ENABLED" ] && src=.env.saas  # SaaS-only since Phase 7 (G-12)
   v=$(grep -E "^$flag=" "$src" 2>/dev/null | cut -d= -f2- || true)
   [ "${v:-false}" = "false" ] && ok "$flag is false" || echo "NOTE $flag is $v (allowed only after 6G; say so in the report)"

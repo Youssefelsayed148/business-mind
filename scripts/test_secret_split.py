@@ -58,7 +58,7 @@ UNIFIED = {
 }
 REMOVED_MANY_SERVICES = ("many-api", "many-worker", "many-beat", "many-migrate", "many-dashboard")
 SAAS_SERVICES = ("saas-api", "saas-worker", "saas-migrate")
-NO_SECRET_SERVICES = ("pg15", "pg17", "nginx", "saas-web", "redis")
+NO_SECRET_SERVICES = ("pg15", "pg17", "nginx", "saas-web")
 
 
 def _write(path: Path, values: dict[str, str]) -> None:
@@ -159,25 +159,16 @@ class SecretSplit(unittest.TestCase):
                     blob_keys & set(env), f"{name} holds {blob_keys & set(env)}"
                 )
 
-    def test_redis_has_a_password_that_is_never_written_into_the_command(self) -> None:
-        with tempfile.TemporaryDirectory() as tmp:
-            redis = _services(_tree(tmp))["redis"]
-            self.assertEqual(redis["environment"], {"REDIS_PASSWORD": REDIS_PASSWORD})
-            self.assertIn("--requirepass", " ".join(redis["command"]))
-            self.assertNotIn(REDIS_PASSWORD, json.dumps(redis["command"]))
-            self.assertNotIn(REDIS_PASSWORD, json.dumps(redis["healthcheck"]))
-            self.assertIn("REDISCLI_AUTH", json.dumps(redis["healthcheck"]))
-            self.assertNotIn("ports", redis)
-
-    def test_no_service_gets_a_redis_url_since_many_is_gone(self) -> None:
+    def test_redis_is_gone_and_a_left_over_password_reaches_no_service(self) -> None:
+        # D8: only Many used redis. A REDIS_PASSWORD left in .env.unified is harmless.
         with tempfile.TemporaryDirectory() as tmp:
             services = _services(_tree(tmp))
+            self.assertNotIn("redis", services)
             for name, service in services.items():
                 self.assertNotIn("REDIS_URL", service.get("environment", {}), name)
-                if name != "redis":
-                    self.assertNotIn(REDIS_PASSWORD, json.dumps(service), name)
+                self.assertNotIn(REDIS_PASSWORD, json.dumps(service), name)
 
-    def test_missing_saas_file_or_redis_password_stop_the_stack(self) -> None:
+    def test_missing_saas_file_stops_the_stack_but_no_redis_password_is_needed(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             result = _config(_tree(tmp, saas=False))
             self.assertNotEqual(result.returncode, 0)
@@ -185,8 +176,7 @@ class SecretSplit(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             without = {k: v for k, v in UNIFIED.items() if k != "REDIS_PASSWORD"}
             result = _config(_tree(tmp, unified=without))
-            self.assertNotEqual(result.returncode, 0)
-            self.assertIn("REDIS_PASSWORD", result.stderr)
+            self.assertEqual(result.returncode, 0, result.stderr)
 
     def test_the_many_file_is_not_needed(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -206,7 +196,7 @@ class SecretSplit(unittest.TestCase):
             result = _config(root, prod=False)
             self.assertEqual(result.returncode, 0, result.stderr)
             services = json.loads(result.stdout)["services"]
-            self.assertIsNone(services["redis"].get("command"))
+            self.assertNotIn("redis", services)
             self.assertFalse(set(REMOVED_MANY_SERVICES) & set(services))
             for name in SAAS_SERVICES:
                 env = services[name]["environment"]
@@ -268,10 +258,16 @@ class Preflight(unittest.TestCase):
             result = _preflight(_preflight_tree(tmp))
             out = result.stdout + result.stderr
             self.assertEqual(result.returncode, 0, out)
-            self.assertIn("REDIS_PASSWORD set", result.stdout)
+            self.assertNotIn("REDIS_PASSWORD", result.stdout)
             self.assertNotIn(REDIS_PASSWORD, out)
             self.assertNotIn("sentinel-", out)
-            for gone in (".env.many", "many-api", "MANY_PROXY_ENABLED", "SSO_ASSERTION_ENABLED"):
+            for gone in (
+                ".env.many",
+                "many-api",
+                "MANY_PROXY_ENABLED",
+                "SSO_ASSERTION_ENABLED",
+                "SSO_ISSUER_ENABLED",
+            ):
                 self.assertNotIn(gone, out)
 
     def _fails_with(self, root: Path, text: str) -> None:
@@ -341,18 +337,7 @@ class Preflight(unittest.TestCase):
             (root / "pki" / "saas-api.key").unlink()
             self._fails_with(root, "PKI file missing: saas-api.key")
 
-    def test_weak_or_missing_redis_password_and_loose_modes_fail(self) -> None:
-        with tempfile.TemporaryDirectory() as tmp:
-            root = _preflight_tree(tmp)
-            text = (
-                (root / ".env.unified")
-                .read_text(encoding="utf-8")
-                .replace(REDIS_PASSWORD, "short&bad")
-            )
-            (root / ".env.unified").write_text(text, encoding="utf-8")
-            self._fails_with(
-                root, "REDIS_PASSWORD must be 24 or more letters and digits"
-            )
+    def test_loose_modes_fail(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = _preflight_tree(tmp)
             (root / ".env.saas").chmod(stat.S_IRUSR | stat.S_IWUSR | stat.S_IRGRP)

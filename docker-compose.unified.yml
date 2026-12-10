@@ -7,10 +7,10 @@
 # - Postgres 17+pgvector for Business Mind, one migration chain.
 # - D8: Many's services (many-api, many-worker, many-beat, many-migrate, many-dashboard) are gone.
 #   pg15 (Many's database) stays idle for the 2 to 4 week read-only window and for backups
-#   (docs/cutover/D8-SWITCH-OFF.md); redis is no longer used by any service here.
+#   (docs/cutover/D8-SWITCH-OFF.md). redis (only Many used it) is removed; its volume is left on the host.
 # - nginx is the only published service, bound to 127.0.0.1 (dev). Hosts:
 #     MANY_HOST (localhost), SAAS_WEB_HOST (saas.localhost), SAAS_API_HOST (saas-api.localhost).
-#   nginx/unified.conf still has the Many vhost; it needs its own D8 change (see the runbook).
+#   MANY_HOST is the retired Many name: nginx forwards only /webhooks/meta and /health, the rest 301s to the web host.
 # - Secrets: only placeholders in .env.unified.example. App secrets are read from the
 #   optional .env.unified; database passwords are required (compose fails without them).
 # - The base `internal` network is NOT internal:true (builds and dev need egress); the
@@ -36,7 +36,6 @@ x-saas-env: &saas-env
   # Phase 3 identity (off by default). Keys (SSO_SIGNING_KEY_PEM, MFA_SECRET_ENCRYPTION_KEYS)
   # come from .env.unified only, never from a default here.
   IDENTITY_V2_ENABLED: ${IDENTITY_V2_ENABLED:-false}
-  SSO_ISSUER_ENABLED: ${SSO_ISSUER_ENABLED:-false}
   MFA_ENFORCE_STAFF: ${MFA_ENFORCE_STAFF:-false}
   MFA_ENFORCE_ADMINS: ${MFA_ENFORCE_ADMINS:-false}
   PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-http://localhost:3000}
@@ -49,7 +48,6 @@ networks:
 volumes:
   pg15_data:
   pg17_data:
-  redis_data:
   saas_data:
 
 services:
@@ -77,16 +75,6 @@ services:
     volumes: [pg17_data:/var/lib/postgresql/data]
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U saas -d saas"]
-      interval: 5s
-      timeout: 3s
-      retries: 20
-
-  redis:
-    image: redis:7-alpine
-    networks: [internal]
-    volumes: [redis_data:/data]
-    healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
       interval: 5s
       timeout: 3s
       retries: 20

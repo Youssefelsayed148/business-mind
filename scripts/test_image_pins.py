@@ -21,11 +21,10 @@ HAVE_COMPOSE = shutil.which("docker") is not None and (
     == 0
 )
 DIGEST = re.compile(r"@sha256:[0-9a-f]{64}$")
-EXPECTED_THIRD_PARTY = {"pg15", "pg17", "redis", "nginx"}
+EXPECTED_THIRD_PARTY = {"pg15", "pg17", "nginx"}  # D8: redis removed with Many
 ENV = {
     "MANY_DB_PASSWORD": "dbm",
     "SAAS_DB_PASSWORD": "dbs",
-    "REDIS_PASSWORD": "a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718",
     "MANY_HOST": "m.test",
     "SAAS_WEB_HOST": "w.test",
     "SAAS_API_HOST": "a.test",

@@ -70,4 +70,4 @@ def test_preflight_no_longer_requires_the_many_file_or_certificate():
     assert "for f in .env.many" not in text
     assert "many-api.pem" not in text and "many-api.key" not in text
     flags = re.search(r"^for flag in (.*); do$", text, re.M).group(1).split()
-    assert flags == ["IDENTITY_V2_ENABLED", "SSO_ISSUER_ENABLED", "DATA_UNIFICATION_ENABLED"]
+    assert flags == ["IDENTITY_V2_ENABLED", "DATA_UNIFICATION_ENABLED"]
