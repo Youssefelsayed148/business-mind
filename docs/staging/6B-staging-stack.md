@@ -71,6 +71,8 @@ Which container reads what, in the production overlay:
 | `redis` | only `REDIS_PASSWORD` |
 | `pg15`, `pg17`, `nginx`, both dashboards | no env file |
 
+Native Meta secrets (`META_APP_SECRETS`, `META_TOKEN_ENCRYPTION_KEYS`, `META_WEBHOOK_VERIFY_TOKEN`) are read only from `.env.saas`; dashboard values are in `META-TEST-APP.md`, "Native Meta on the SaaS API". `.env.many`, `redis` and the Many containers go away at D8.
+
 Many's Redis URL is built from `REDIS_PASSWORD`; the SaaS does not use Redis. Tested by rendering the real compose config (`scripts/test_secret_split.py`, 12 tests); NOT run as containers. The dev stack (`docker-compose.unified.yml` alone) is unchanged.
 
 ## Image digests (Phase 7, G-13)

@@ -13,8 +13,9 @@ Rules: never print or commit secrets; the live ManyOsirisChat stack and every ot
    - Meta values come from the owner (secrets typed on the server, not sent in chat).
 5. Caddy: one new site file in `/etc/caddy/sites/` from `deploy/caddy/business-mind.caddy`; nginx listens on `127.0.0.1:18080` only.
 6. `EDGE_MODE=proxied`; run `scripts/staging/preflight.sh`, then `scripts/staging/deploy.sh`.
-7. Verify: both Alembic heads (Many `0033_sso_link`, SaaS `0038_grant_location_scope`), `check_outside.py` exit 0, `https://<MANY_HOST>/health` 200.
-8. Report outputs back (no secrets). Only then does the owner register the Meta webhook.
+7. Verify: both Alembic heads (Many `0033_sso_link`, SaaS `0048_meta_instagram_messaging`), `check_outside.py` exit 0, `https://<MANY_HOST>/health` 200.
+8. Report outputs back (no secrets). Only then does the owner register the Meta webhook
+   (native: `https://<API_HOST>/api/meta/webhook`, see `META-TEST-APP.md`, "Native Meta on the SaaS API").
 
 ## Check before running anything
 - Ports 80 and 443 belong to the existing Caddy; do not start another web server on them.
