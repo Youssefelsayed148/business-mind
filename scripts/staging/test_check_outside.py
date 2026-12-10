@@ -28,7 +28,9 @@ def _certs(tmp: Path, days: int = 60) -> tuple[Path, Path, Path]:
     return tmp / "ca.pem", tmp / "s.pem", tmp / "s.key"
 
 
-def _handler(leak: bool, hsts: bool, redirect_ok: bool):
+def _handler(
+    leak: bool, hsts: bool, redirect_ok: bool, retired_ok: bool = True, webhook_status: int = 403
+):
     class H(http.server.BaseHTTPRequestHandler):
         def log_message(self, *a: object) -> None:
             pass
@@ -37,21 +39,32 @@ def _handler(leak: bool, hsts: bool, redirect_ok: bool):
             self.send_response(code)
             for k, v in (headers or {}).items():
                 self.send_header(k, v)
+            if hsts and self.server.is_tls:  # type: ignore[attr-defined]
+                self.send_header("Strict-Transport-Security", "max-age=1")
             self.send_header("Content-Length", str(len(body)))
             self.end_headers()
             self.wfile.write(body.encode())
 
         def do_GET(self) -> None:
+            host = self.headers["Host"]
             if not self.server.is_tls:  # type: ignore[attr-defined]
-                loc = f"https://{self.headers['Host']}{self.path}"
+                loc = f"https://{host}{self.path}"
                 self._send(301 if redirect_ok else 200, "", {"Location": loc})
+            elif host == "many.test" and self.path == "/webhooks/meta":
+                # Retired Many host: forwarded to the SaaS API, which refuses a GET without a valid token.
+                self._send(webhook_status, '{"error": {}}')
+            elif host == "many.test":
+                if retired_ok:
+                    self._send(301, "", {"Location": "https://saas.test/"})
+                else:
+                    self._send(200, "old many page")
             elif self.path in ("/health", "/ready"):
-                self._send(200, "ok", {"Strict-Transport-Security": "max-age=1"} if hsts else {})
+                self._send(200, "ok")
             else:
-                self._send(200, "page", {"Strict-Transport-Security": "max-age=1"} if hsts else {})
+                self._send(200, "page")
 
         def do_POST(self) -> None:
-            if leak and self.path == "/auth/sso/exchange":
+            if leak and self.path == "/api/channels/manyosiris/events":
                 self._send(200, "{}")
             else:
                 self._send(403, "denied at the edge\n", {"X-Edge-Deny": "1"})
@@ -60,7 +73,7 @@ def _handler(leak: bool, hsts: bool, redirect_ok: bool):
 
 
 class Fake:
-    def __init__(self, tmp: Path, days: int = 60, **kw: bool) -> None:
+    def __init__(self, tmp: Path, days: int = 60, **kw: object) -> None:
         self.ca, pem, key = _certs(tmp, days)
         flags = {"leak": False, "hsts": True, "redirect_ok": True, **kw}
         h = _handler(**flags)
@@ -90,7 +103,7 @@ class Fake:
 
 
 class CheckOutside(unittest.TestCase):
-    def _run(self, **kw: bool) -> list[tuple[bool, str]]:
+    def _run(self, **kw: object) -> list[tuple[bool, str]]:
         days = int(kw.pop("days", 60))  # type: ignore[arg-type]
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
@@ -101,12 +114,33 @@ class CheckOutside(unittest.TestCase):
     def test_everything_correct_passes(self) -> None:
         results = self._run()
         self.assertTrue(all(ok for ok, _ in results), [t for ok, t in results if not ok])
-        self.assertEqual(len(results), 17)
+        # 3 hosts x (redirect, certificate, HSTS) + 2 retired-host checks + 2 denies + SaaS API /ready.
+        self.assertEqual(len(results), 14)
+        texts = " ".join(t for _, t in results)
+        for gone in ("/auth/sso/exchange", "/api/saas/messages", "/saas/messages", "many.test/health"):
+            self.assertNotIn(gone, texts)
 
-    def test_a_leaked_exchange_route_fails(self) -> None:
+    def test_a_leaked_signed_events_route_fails(self) -> None:
         results = self._run(leak=True)
         bad = [t for ok, t in results if not ok]
-        self.assertTrue(any("/auth/sso/exchange" in t for t in bad), bad)
+        self.assertEqual(len(bad), 2, bad)  # on both SaaS hosts
+        self.assertTrue(all("/api/channels/manyosiris/events" in t for t in bad), bad)
+
+    def test_the_retired_host_serving_a_page_instead_of_the_redirect_fails(self) -> None:
+        bad = [t for ok, t in self._run(retired_ok=False) if not ok]
+        self.assertEqual(len(bad), 1, bad)
+        self.assertIn("redirects to https://saas.test/", bad[0])
+
+    def test_the_webhook_safety_net_not_forwarded_fails(self) -> None:
+        for status in (404, 502):
+            bad = [t for ok, t in self._run(webhook_status=status) if not ok]
+            self.assertEqual(len(bad), 1, (status, bad))
+            self.assertIn("/webhooks/meta", bad[0])
+
+    def test_the_webhook_refusing_an_unverified_get_passes(self) -> None:
+        for status in (400, 403):
+            results = self._run(webhook_status=status)
+            self.assertTrue(all(ok for ok, _ in results), [t for ok, t in results if not ok])
 
     def test_missing_hsts_fails(self) -> None:
         self.assertTrue(any(not ok and "HSTS" in t for ok, t in self._run(hsts=False)))
