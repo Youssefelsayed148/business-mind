@@ -149,6 +149,9 @@ class Settings(BaseSettings):
     # Identity-v2 credentials and sessions (design 6.3 to 6.6, D9). Only read with the flag on.
     # Fernet keys, newest first (same pattern as channel secrets); TOTP stays off without them.
     mfa_secret_encryption_keys: SecretStr | None = Field(default=None, repr=False)
+    # How many 30 s steps in the past a TOTP code is still accepted. Raise it only where the
+    # server clock runs ahead and the host cannot be changed (shared staging VM).
+    totp_past_steps: int = Field(default=1, ge=1, le=4)
     mfa_verify_attempts: int = Field(default=5, ge=1, le=100)
     mfa_verify_window_seconds: int = Field(default=300, ge=1, le=86400)
     login_email_ip_attempts: int = Field(default=5, ge=1, le=1000)

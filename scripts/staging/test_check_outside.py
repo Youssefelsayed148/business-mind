@@ -44,7 +44,7 @@ def _handler(leak: bool, hsts: bool, redirect_ok: bool):
         def do_GET(self) -> None:
             if not self.server.is_tls:  # type: ignore[attr-defined]
                 loc = f"https://{self.headers['Host']}{self.path}"
-                self._send(301 if redirect_ok else 200, "", {"Location": loc})
+                self._send(redirect_ok if redirect_ok else 200, "", {"Location": loc})
             elif self.path in ("/health", "/ready"):
                 self._send(200, "ok", {"Strict-Transport-Security": "max-age=1"} if hsts else {})
             else:
@@ -62,7 +62,7 @@ def _handler(leak: bool, hsts: bool, redirect_ok: bool):
 class Fake:
     def __init__(self, tmp: Path, days: int = 60, **kw: bool) -> None:
         self.ca, pem, key = _certs(tmp, days)
-        flags = {"leak": False, "hsts": True, "redirect_ok": True, **kw}
+        flags = {"leak": False, "hsts": True, "redirect_ok": 301, **kw}
         h = _handler(**flags)
         self.https = http.server.ThreadingHTTPServer(("127.0.0.1", 0), h)
         self.https.is_tls = True  # type: ignore[attr-defined]
@@ -110,6 +110,9 @@ class CheckOutside(unittest.TestCase):
 
     def test_missing_hsts_fails(self) -> None:
         self.assertTrue(any(not ok and "HSTS" in t for ok, t in self._run(hsts=False)))
+
+    def test_308_redirect_passes(self) -> None:
+        self.assertTrue(all(ok for ok, t in self._run(redirect_ok=308) if "redirects" in t))
 
     def test_no_redirect_fails(self) -> None:
         self.assertTrue(any(not ok and "redirects" in t for ok, t in self._run(redirect_ok=False)))
