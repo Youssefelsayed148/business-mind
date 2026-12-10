@@ -1,7 +1,6 @@
 /**
  * Where the contacts, templates and QR code pages get their data (Phase D, D2b): Business
- * Mind's native routes (`lib/meta/whatsapp-outreach`) when `meta_native` is on, otherwise
- * Many through the SaaS proxy, exactly as before. Both answer in the same page shapes.
+ * Mind's native routes (`lib/meta/whatsapp-outreach`). D8: the Many proxy variant is gone.
  */
 import {
   changeWhatsappConsent,
@@ -22,7 +21,6 @@ import {
   type WhatsappImportResult,
   type WhatsappTemplateInput,
 } from "@/lib/meta/whatsapp-outreach";
-import { manyRequest } from "@/lib/many";
 import type {
   WhatsappContact,
   WhatsappContactDetail,
@@ -104,72 +102,5 @@ export function nativeOutreachApi(tenantId: string): OutreachApi {
       whatsappQrImage(tenantId, accountId, qrId, format),
     deleteQrCode: (accountId, qrId) =>
       deleteWhatsappQrCode(tenantId, accountId, qrId),
-  };
-}
-
-/** The Many paths the pages used before D2b (unchanged behaviour while the flag is off). */
-export function manyOutreachApi(tenantId: string): OutreachApi {
-  const scope = { kind: "org", tenantId } as const;
-  const qr = (accountId: string, rest = "") =>
-    `whatsapp/accounts/${accountId}/qr-codes${rest}`;
-  return {
-    listContacts: ({ accountId, consent, search }) => {
-      const params = new URLSearchParams({ account_id: accountId });
-      if (search) params.set("search", search);
-      if (consent) params.set("consent", consent);
-      return manyRequest(scope, "GET", `whatsapp/contacts?${params}`);
-    },
-    getContact: (contactId) =>
-      manyRequest(scope, "GET", `whatsapp/contacts/${contactId}`),
-    changeConsent: (contactId, action, proof) =>
-      manyRequest(scope, "POST", `whatsapp/contacts/${contactId}/${action}`, {
-        proof,
-      }),
-    importContacts: (accountId, attestation, file) => {
-      const body = new FormData();
-      body.set("account_id", accountId);
-      body.set("attestation", attestation);
-      body.set("file", file);
-      return manyRequest(scope, "POST", "whatsapp/contacts/import", body);
-    },
-    listTemplates: (accountId) =>
-      manyRequest(scope, "GET", `whatsapp/templates?account_id=${accountId}`),
-    createTemplate: (accountId, input) =>
-      manyRequest(scope, "POST", "whatsapp/templates", {
-        account_id: accountId,
-        ...input,
-      }),
-    updateTemplate: (templateId, input) =>
-      manyRequest(scope, "PATCH", `whatsapp/templates/${templateId}`, input),
-    submitTemplate: (templateId) =>
-      manyRequest(scope, "POST", `whatsapp/templates/${templateId}/submit`),
-    deleteTemplate: (templateId) =>
-      manyRequest(scope, "DELETE", `whatsapp/templates/${templateId}`),
-    syncTemplates: (accountId) =>
-      manyRequest(
-        scope,
-        "POST",
-        `whatsapp/accounts/${accountId}/templates/sync`,
-      ),
-    testSend: (templateId, contactId, variables) =>
-      manyRequest(scope, "POST", `whatsapp/templates/${templateId}/test-send`, {
-        contact_id: contactId,
-        variables,
-      }),
-    listQrCodes: (accountId) => manyRequest(scope, "GET", qr(accountId)),
-    createQrCode: (accountId, input) =>
-      manyRequest(scope, "POST", qr(accountId), input),
-    qrImage: (accountId, qrId, format) =>
-      manyRequest(
-        scope,
-        "GET",
-        qr(accountId, `/${encodeURIComponent(qrId)}/image?format=${format}`),
-      ),
-    deleteQrCode: (accountId, qrId) =>
-      manyRequest(
-        scope,
-        "DELETE",
-        qr(accountId, `/${encodeURIComponent(qrId)}`),
-      ),
   };
 }

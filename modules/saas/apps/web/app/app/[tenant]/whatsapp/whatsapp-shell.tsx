@@ -2,13 +2,14 @@
 
 /**
  * The shared frame of the WhatsApp outreach pages (Phase 4C): the section tabs, the number
- * (WhatsApp account) picker, the outreach banners and the resume-with-note dialog. It ports
+ * (WhatsApp account) picker and the outreach banners. It ports
  * `components/whatsapp/WhatsappShell.tsx` from the old dashboard. The layout puts it inside
  * a RoleGate, so it only runs for an Admin or Owner.
  *
- * Phase D (D2b): with `meta_native` on, the numbers come from Business Mind and the contacts,
- * templates and QR code pages use the native routes (`outreach` in the context); the
- * paused/disabled banners read D2c's native health and link to the native campaigns page.
+ * Phase D (D2b): the numbers come from Business Mind and the contacts, templates and QR code
+ * pages use the native routes (`outreach` in the context); the paused/disabled banners read
+ * D2c's native health and link to the native campaigns page. D8: the Many-backed frame and its
+ * resume dialog are gone; with `meta_native` off the number list shows its not-available state.
  */
 
 import Link from "next/link";
@@ -23,36 +24,17 @@ import {
 } from "react";
 
 import { ApiError } from "@/lib/api";
-import { MetaError, useMetaNative } from "@/lib/meta";
-import { MetaLoading } from "@/lib/meta/components";
+import { MetaError } from "@/lib/meta";
 import { listWaHealth } from "@/lib/meta/whatsapp-campaigns";
 import { listWhatsappOutreachAccounts } from "@/lib/meta/whatsapp-outreach";
-import { manyRequest, ManyError } from "@/lib/many";
 import { PageState, type PageStatus } from "@/lib/page-state";
-import { useManyData } from "@/lib/use-many";
-import {
-  Button,
-  Dialog,
-  Field,
-  LinkButton,
-  Loading,
-  Notice,
-  PageHeader,
-  Toast,
-} from "@/lib/ui";
-import type {
-  OutreachHealth,
-  WhatsappAccount,
-  WhatsappCampaign,
-} from "@/lib/whatsapp-types";
+import { usePageData } from "@/lib/use-page-data";
+import { Field, LinkButton, PageHeader, Toast } from "@/lib/ui";
+import type { OutreachHealth, WhatsappAccount } from "@/lib/whatsapp-types";
 
 import { ChannelBadge } from "@/lib/section-tabs";
 
-import {
-  manyOutreachApi,
-  nativeOutreachApi,
-  type OutreachApi,
-} from "./outreach-api";
+import { nativeOutreachApi, type OutreachApi } from "./outreach-api";
 
 import "@/app/whatsapp-screen.css";
 
@@ -68,9 +50,7 @@ export type WhatsappContextValue = {
   outreachDisabled: boolean;
   /** A short transient message (a success or a warning, never an error of an action). */
   notify: (message: string, tone?: "info" | "error") => void;
-  /** Business Mind's native routes serve the outreach pages (`meta_native` on). */
-  native: boolean;
-  /** Contacts, templates and QR codes: native or Many, by `native`. */
+  /** Contacts, templates and QR codes (Business Mind's native routes). */
   outreach: OutreachApi;
 };
 
@@ -84,8 +64,7 @@ export function useWhatsapp(): WhatsappContextValue {
 
 /** The plain message of a failed action (never a status code). */
 export function actionMessage(caught: unknown, fallback: string): string {
-  return (caught instanceof ManyError || caught instanceof ApiError) &&
-    caught.message
+  return caught instanceof ApiError && caught.message
     ? caught.message
     : fallback;
 }
@@ -102,11 +81,7 @@ export function accountLabel(account: WhatsappAccount): string {
   return account.display_phone_number || account.phone_number_id;
 }
 
-/**
- * Sections served by Business Mind itself while `meta_native` is on (Phase D). They load
- * their own data, so the frame makes no Many call for them; the other sections keep the
- * Many-backed frame until their lane moves them.
- */
+/** Sections that load their own native data (D2c); the others use the number frame. */
 const NATIVE_SECTIONS: ReadonlySet<string> = new Set(["campaigns", "health"]);
 
 function WhatsappTabs({ base, pathname }: { base: string; pathname: string }) {
@@ -145,51 +120,26 @@ export function WhatsappShell({
   tenantId: string;
   children: ReactNode;
 }) {
-  const flag = useMetaNative();
-  if (flag.loading) return <MetaLoading />;
-  return (
-    <ShellFrame tenantId={tenantId} native={flag.enabled}>
-      {children}
-    </ShellFrame>
-  );
-}
-
-function ShellFrame({
-  tenantId,
-  native,
-  children,
-}: {
-  tenantId: string;
-  native: boolean;
-  children: ReactNode;
-}) {
   const pathname = usePathname() ?? "";
   const base = `/app/${tenantId}/whatsapp`;
   const segment = pathname.startsWith(`${base}/`)
     ? pathname.slice(base.length + 1).split("/")[0]
     : "";
-  // D2c sections load their own native data; the rest use the account frame (D2b: native or Many).
-  if (native && NATIVE_SECTIONS.has(segment))
+  if (NATIVE_SECTIONS.has(segment))
     return (
       <main className="wa-page" data-testid="whatsapp-shell" data-native="true">
         <WhatsappTabs base={base} pathname={pathname} />
         {children}
       </main>
     );
-  return (
-    <ManyWhatsappShell tenantId={tenantId} native={native}>
-      {children}
-    </ManyWhatsappShell>
-  );
+  return <NumberFrame tenantId={tenantId}>{children}</NumberFrame>;
 }
 
-function ManyWhatsappShell({
+function NumberFrame({
   tenantId,
-  native,
   children,
 }: {
   tenantId: string;
-  native: boolean;
   children: ReactNode;
 }) {
   const pathname = usePathname() ?? "";
@@ -202,16 +152,9 @@ function ManyWhatsappShell({
       setToast({ message, tone }),
     [],
   );
-  const { data, status } = useManyData<WhatsappAccount[]>(
-    () =>
-      native
-        ? listWhatsappOutreachAccounts(tenantId)
-        : manyRequest<WhatsappAccount[]>(
-            { kind: "org", tenantId },
-            "GET",
-            "whatsapp/accounts",
-          ),
-    `${tenantId}:${native ? "native" : "many"}`,
+  const { data, status } = usePageData<WhatsappAccount[]>(
+    () => listWhatsappOutreachAccounts(tenantId),
+    tenantId,
     {
       isEmpty: (rows) => rows.length === 0,
       emptyMessage:
@@ -240,7 +183,6 @@ function ManyWhatsappShell({
           <AccountScope
             key={tenantId}
             tenantId={tenantId}
-            native={native}
             accounts={data}
             notify={notify}
           >
@@ -261,39 +203,26 @@ function ManyWhatsappShell({
 
 function AccountScope({
   tenantId,
-  native,
   accounts,
   notify,
   children,
 }: {
   tenantId: string;
-  native: boolean;
   accounts: WhatsappAccount[];
   notify: WhatsappContextValue["notify"];
   children: ReactNode;
 }) {
   const [accountId, setAccountId] = useState(accounts[0].id);
   const account = accounts.find((item) => item.id === accountId) ?? accounts[0];
-  const [resumeOpen, setResumeOpen] = useState(false);
   const {
     data: health,
     status: healthStatus,
     reload,
-  } = useManyData<OutreachHealth>(
-    () =>
-      native
-        ? nativeOutreachHealth(tenantId, account)
-        : manyRequest<OutreachHealth>(
-            { kind: "org", tenantId },
-            "GET",
-            `whatsapp/accounts/${account.id}/outreach-health`,
-          ),
+  } = usePageData<OutreachHealth>(
+    () => nativeOutreachHealth(tenantId, account),
     account.id,
   );
-  const outreach = useMemo(
-    () => (native ? nativeOutreachApi(tenantId) : manyOutreachApi(tenantId)),
-    [native, tenantId],
-  );
+  const outreach = useMemo(() => nativeOutreachApi(tenantId), [tenantId]);
   const outreachDisabled = health?.outreach_enabled === false;
   const value = useMemo<WhatsappContextValue>(
     () => ({
@@ -306,7 +235,6 @@ function AccountScope({
       refreshHealth: reload,
       outreachDisabled,
       notify,
-      native,
       outreach,
     }),
     [
@@ -318,7 +246,6 @@ function AccountScope({
       reload,
       outreachDisabled,
       notify,
-      native,
       outreach,
     ],
   );
@@ -360,46 +287,16 @@ function AccountScope({
               Reason: {health.outreach_paused_reason || "No reason provided"}
             </p>
           </div>
-          {native ? (
-            // Native campaigns resume with a note on their own page (D2c).
-            <LinkButton
-              href={`/app/${tenantId}/whatsapp/campaigns`}
-              data-testid="wa-resume-open"
-            >
-              Open campaigns
-            </LinkButton>
-          ) : (
-            <Button
-              variant="quiet"
-              data-testid="wa-resume-open"
-              disabled={outreachDisabled}
-              onClick={() => setResumeOpen(true)}
-            >
-              Resume with note
-            </Button>
-          )}
+          {/* Native campaigns resume with a note on their own page (D2c). */}
+          <LinkButton
+            href={`/app/${tenantId}/whatsapp/campaigns`}
+            data-testid="wa-resume-open"
+          >
+            Open campaigns
+          </LinkButton>
         </div>
       )}
       {children}
-      <Dialog
-        open={resumeOpen}
-        onClose={() => setResumeOpen(false)}
-        title="Resume outreach"
-        className="wa-dialog"
-        data-testid="wa-resume-dialog"
-      >
-        <ResumeForm
-          tenantId={tenantId}
-          accountId={account.id}
-          onClose={() => setResumeOpen(false)}
-          onDone={() => {
-            notify(
-              "Campaign resumed. Outreach health was re-checked by the server.",
-            );
-            reload();
-          }}
-        />
-      </Dialog>
     </WhatsappContext.Provider>
   );
 }
@@ -436,110 +333,4 @@ async function nativeOutreachHealth(
     opt_out_keywords: null,
     outreach_daily_cap: row.daily_cap,
   };
-}
-
-function ResumeForm({
-  tenantId,
-  accountId,
-  onClose,
-  onDone,
-}: {
-  tenantId: string;
-  accountId: string;
-  onClose: () => void;
-  onDone: () => void;
-}) {
-  const { data, status } = useManyData<WhatsappCampaign[]>(
-    () =>
-      manyRequest<WhatsappCampaign[]>(
-        { kind: "org", tenantId },
-        "GET",
-        `whatsapp/campaigns?account_id=${accountId}&campaign_status=paused`,
-      ),
-    accountId,
-  );
-  const [picked, setPicked] = useState("");
-  const [note, setNote] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const campaignId = picked || data?.[0]?.id || "";
-  async function resume() {
-    setBusy(true);
-    setError(null);
-    try {
-      await manyRequest(
-        { kind: "org", tenantId },
-        "POST",
-        `whatsapp/campaigns/${campaignId}/resume`,
-        { note: note.trim() },
-      );
-      onDone();
-      onClose();
-    } catch (caught) {
-      setError(actionMessage(caught, "Could not resume the campaign."));
-    } finally {
-      setBusy(false);
-    }
-  }
-  if (status.kind === "loading") return <Loading />;
-  return (
-    <div className="wa-form">
-      <p className="muted">
-        A fresh, non-red health check is required. Your note is saved to the
-        audit log.
-      </p>
-      {error && <Notice message={error} tone="error" scope="item" />}
-      {status.kind === "failed" ? (
-        <Notice message="Could not load paused campaigns." tone="error" />
-      ) : !data || data.length === 0 ? (
-        <p className="muted" data-testid="wa-resume-none">
-          There is no paused campaign to resume. Account outreach remains paused
-          until a campaign can be resumed.
-        </p>
-      ) : (
-        <>
-          <Field label="Paused campaign">
-            {(control) => (
-              <select
-                {...control}
-                dir="auto"
-                value={campaignId}
-                onChange={(event) => setPicked(event.target.value)}
-              >
-                {data.map((item) => (
-                  <option key={item.id} value={item.id}>
-                    {item.name}
-                  </option>
-                ))}
-              </select>
-            )}
-          </Field>
-          <Field label="Required resume note" required>
-            {(control) => (
-              <textarea
-                {...control}
-                dir="auto"
-                rows={3}
-                value={note}
-                placeholder="Why is it safe to resume?"
-                onChange={(event) => setNote(event.target.value)}
-              />
-            )}
-          </Field>
-        </>
-      )}
-      <div className="action-row">
-        <Button variant="quiet" onClick={onClose}>
-          Cancel
-        </Button>
-        <Button
-          data-testid="wa-resume-submit"
-          onClick={resume}
-          disabled={!campaignId || !note.trim() || busy}
-        >
-          {busy ? "Resuming…" : "Resume"}
-        </Button>
-      </div>
-    </div>
-  );
 }

@@ -432,7 +432,7 @@ export function AppShell({
               const inside = sidebarLinks.some(
                 (link) =>
                   sectionFor(link) === SHORTCUTS && pathname === link.href,
-              ) || /^\/platform\/(members|bots|change-requests|channels|many|leads|messages|logs|instagram)/.test(pathname);
+              ) || /^\/platform\/(members|bots|change-requests|channels|channels-overview|leads|messages|logs|instagram)/.test(pathname);
               return (
                 <details
                   className="nav-section nav-shortcuts"
