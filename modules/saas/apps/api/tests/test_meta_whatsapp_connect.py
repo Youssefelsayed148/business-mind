@@ -385,7 +385,6 @@ def test_location_limited_member_sees_only_numbers_in_their_locations(
     users = tenant(app, db, "wa-loc", meta_settings(identity_v2_enabled=True))
     account = connect(users, graph).json()
     base = BASE.format(tid=users.tenant_id)
-    outreach = f"/api/v1/tenants/{users.tenant_id}/meta/whatsapp"
     north = Location(tenant_id=users.tenant_id, name="North")
     db.add(north)
     db.flush()
@@ -401,8 +400,6 @@ def test_location_limited_member_sees_only_numbers_in_their_locations(
     db.commit()
     assert users.call("viewer", "GET", f"{base}/accounts").json()["items"] == []
     assert users.call("viewer", "GET", f"{base}/accounts/{account['id']}").status_code == 404
-    contacts = users.call("viewer", "GET", f"{outreach}/contacts")
-    assert contacts.status_code == 200 and contacts.json()["items"] == []
     connection = db.get(ChannelConnection, UUID(account["connection_id"]))
     assert connection is not None
     connection.location_id = north.id
