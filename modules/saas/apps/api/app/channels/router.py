@@ -58,7 +58,7 @@ class StaffConnectionOut(BaseModel):
     bot_id: UUID
     channel: ChannelName
     display_name: str
-    many_base_url: str
+    many_base_url: str | None  # historic delegated rows only; native rows have none
     many_channel_ref: str | None
     status: ConnectionStatus
     ai_enabled: bool

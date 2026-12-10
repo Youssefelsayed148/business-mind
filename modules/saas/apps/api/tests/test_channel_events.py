@@ -38,7 +38,9 @@ from tests.conftest import build_test_settings
 from tests.helpers import make_bot, seeded_tenant
 
 
-def _connection(app: Any, db: Session, *, status: str = "active") -> tuple[UUID, str]:
+def _connection(
+    app: Any, db: Session, *, status: str = "active", mode: str = "delegated"
+) -> tuple[UUID, str]:
     key = getattr(app.state, "channel_test_key", None) or Fernet.generate_key().decode("ascii")
     app.state.channel_test_key = key
     secret = f"phase6-event-secret-{uuid4().hex}"
@@ -54,6 +56,7 @@ def _connection(app: Any, db: Session, *, status: str = "active") -> tuple[UUID,
         bot_id=UUID(bot["id"]),
         channel="whatsapp",
         display_name="Events",
+        mode=mode,
         many_base_url="https://many.example.test",
         status=status,
         ai_enabled=True,
