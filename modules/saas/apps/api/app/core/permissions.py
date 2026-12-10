@@ -1,5 +1,31 @@
 """Reviewed authorization declarations. The tenant dependency enforces this metadata."""
 
+# Phase D2b native WhatsApp outreach: (method, path under .../meta/whatsapp, permission).
+# Like Many (and the Many proxy in app/identity/many_routes.py), reads need Admin too:
+# contact lists carry phone numbers. Legacy minimum role is "admin" for every entry.
+_WA_OUTREACH = "/api/v1/tenants/{tenant_id}/meta/whatsapp"
+_WA_OUTREACH_ROUTES: tuple[tuple[str, str, str], ...] = (
+    ("GET", "/contacts", "campaigns.run"),
+    ("GET", "/contacts/{contact_id}", "campaigns.run"),
+    ("POST", "/contacts/import", "campaigns.run"),
+    ("POST", "/contacts/{contact_id}/grant", "campaigns.run"),
+    ("POST", "/contacts/{contact_id}/revoke", "campaigns.run"),
+    ("GET", "/templates", "templates.manage"),
+    ("POST", "/templates", "templates.manage"),
+    ("GET", "/templates/{template_id}", "templates.manage"),
+    ("PATCH", "/templates/{template_id}", "templates.manage"),
+    ("DELETE", "/templates/{template_id}", "templates.manage"),
+    ("POST", "/templates/{template_id}/submit", "templates.manage"),
+    ("POST", "/templates/{template_id}/preview", "templates.manage"),
+    ("POST", "/templates/{template_id}/test-send", "templates.manage"),
+    ("POST", "/accounts/{account_id}/templates/sync", "templates.manage"),
+    ("POST", "/accounts/{account_id}/opt-in-link", "campaigns.run"),
+    ("GET", "/accounts/{account_id}/qr-codes", "campaigns.run"),
+    ("POST", "/accounts/{account_id}/qr-codes", "campaigns.run"),
+    ("GET", "/accounts/{account_id}/qr-codes/{qr_id}/image", "campaigns.run"),
+    ("DELETE", "/accounts/{account_id}/qr-codes/{qr_id}", "campaigns.run"),
+)
+
 TENANT_ROUTE_ROLES: dict[tuple[str, str], str] = {
     ("GET", "/api/v1/tenants/{tenant_id}/customer-overview"): "admin",
     ("POST", "/api/v1/tenants/{tenant_id}/customer-links/{link_id}/erase"): "admin",
@@ -21,6 +47,12 @@ TENANT_ROUTE_ROLES: dict[tuple[str, str], str] = {
     ): "admin",
     ("GET", "/api/v1/tenants/{tenant_id}/quota"): "viewer",
     ("GET", "/api/v1/tenants/{tenant_id}/channels"): "viewer",
+    # Phase D native Meta engine (app/meta); routers listed in main.META_TENANT_ROUTERS.
+    ("GET", "/api/v1/tenants/{tenant_id}/meta/accounts"): "viewer",
+    # D4b client activity card on the Overview (native Meta data).
+    ("GET", "/api/v1/tenants/{tenant_id}/meta/overview"): "viewer",
+    # Phase B: plan, lifecycle and unlocked keys (404 while ENTITLEMENTS_ENFORCED is off).
+    ("GET", "/api/v1/tenants/{tenant_id}/entitlements"): "viewer",
     ("GET", "/api/v1/tenants/{tenant_id}/bots/{bot_id}/quota"): "viewer",
     ("POST", "/api/v1/tenants"): "authenticated",
     ("GET", "/api/v1/tenants/{tenant_id}"): "viewer",
@@ -157,6 +189,94 @@ TENANT_ROUTE_ROLES: dict[tuple[str, str], str] = {
     ("GET", "/api/v1/tenants/{tenant_id}/bots/{bot_id}/analytics/leads.csv"): "admin",
     ("GET", "/api/v1/tenants/{tenant_id}/analytics"): "viewer",
     ("GET", "/api/v1/tenants/{tenant_id}/analytics/timeseries"): "viewer",
+    # Phase D2a native WhatsApp (404 while META_NATIVE_ENABLED is off).
+    ("GET", "/api/v1/tenants/{tenant_id}/meta/whatsapp/connect/start"): "admin",
+    ("POST", "/api/v1/tenants/{tenant_id}/meta/whatsapp/connect/callback"): "admin",
+    ("GET", "/api/v1/tenants/{tenant_id}/meta/whatsapp/accounts"): "viewer",
+    ("GET", "/api/v1/tenants/{tenant_id}/meta/whatsapp/accounts/{account_id}"): "viewer",
+    (
+        "PATCH",
+        "/api/v1/tenants/{tenant_id}/meta/whatsapp/accounts/{account_id}/ai-settings",
+    ): "admin",
+    ("DELETE", "/api/v1/tenants/{tenant_id}/meta/whatsapp/accounts/{account_id}"): "admin",
+    # Legacy roles have no Owner: hard delete is staff-only there, Owner with identity v2.
+    (
+        "DELETE",
+        "/api/v1/tenants/{tenant_id}/meta/whatsapp/accounts/{account_id}/hard",
+    ): "platform_staff_only",
+    # Phase D2b native WhatsApp outreach (404 while META_NATIVE_ENABLED is off).
+    **{(method, _WA_OUTREACH + suffix): "admin" for method, suffix, _ in _WA_OUTREACH_ROUTES},
+    # Phase D2c WhatsApp campaigns and outreach health (404 while META_NATIVE_ENABLED is off).
+    ("GET", "/api/v1/tenants/{tenant_id}/meta/whatsapp/campaigns"): "viewer",
+    ("POST", "/api/v1/tenants/{tenant_id}/meta/whatsapp/campaigns"): "admin",
+    ("GET", "/api/v1/tenants/{tenant_id}/meta/whatsapp/campaigns/{campaign_id}"): "viewer",
+    ("PATCH", "/api/v1/tenants/{tenant_id}/meta/whatsapp/campaigns/{campaign_id}"): "admin",
+    (
+        "POST",
+        "/api/v1/tenants/{tenant_id}/meta/whatsapp/campaigns/{campaign_id}/dry-run",
+    ): "admin",
+    ("POST", "/api/v1/tenants/{tenant_id}/meta/whatsapp/campaigns/{campaign_id}/start"): "admin",
+    ("POST", "/api/v1/tenants/{tenant_id}/meta/whatsapp/campaigns/{campaign_id}/pause"): "admin",
+    (
+        "POST",
+        "/api/v1/tenants/{tenant_id}/meta/whatsapp/campaigns/{campaign_id}/resume",
+    ): "admin",
+    (
+        "POST",
+        "/api/v1/tenants/{tenant_id}/meta/whatsapp/campaigns/{campaign_id}/cancel",
+    ): "admin",
+    ("GET", "/api/v1/tenants/{tenant_id}/meta/whatsapp/campaigns/{campaign_id}/stats"): "viewer",
+    ("GET", "/api/v1/tenants/{tenant_id}/meta/whatsapp/health"): "viewer",
+    ("POST", "/api/v1/tenants/{tenant_id}/meta/whatsapp/health/{account_id}/refresh"): "admin",
+    (
+        "PATCH",
+        "/api/v1/tenants/{tenant_id}/meta/whatsapp/outreach-settings/{account_id}",
+    ): "admin",
+    # Phase D3a native Facebook Pages (404 while META_NATIVE_ENABLED is off).
+    ("GET", "/api/v1/tenants/{tenant_id}/meta/facebook/connect/start"): "admin",
+    ("POST", "/api/v1/tenants/{tenant_id}/meta/facebook/connect/callback"): "admin",
+    ("GET", "/api/v1/tenants/{tenant_id}/meta/facebook/pages"): "viewer",
+    ("GET", "/api/v1/tenants/{tenant_id}/meta/facebook/pages/{account_id}"): "viewer",
+    ("PATCH", "/api/v1/tenants/{tenant_id}/meta/facebook/pages/{account_id}/ai-settings"): "admin",
+    ("DELETE", "/api/v1/tenants/{tenant_id}/meta/facebook/pages/{account_id}"): "admin",
+    # Legacy roles have no Owner: hard delete is staff-only there, Owner with identity v2.
+    (
+        "DELETE",
+        "/api/v1/tenants/{tenant_id}/meta/facebook/pages/{account_id}/hard",
+    ): "platform_staff_only",
+    # D4a comment-to-DM automations (one API for Facebook and Instagram).
+    ("GET", "/api/v1/tenants/{tenant_id}/meta/automations"): "viewer",
+    ("POST", "/api/v1/tenants/{tenant_id}/meta/automations"): "admin",
+    ("GET", "/api/v1/tenants/{tenant_id}/meta/automations/conflicts"): "viewer",
+    ("GET", "/api/v1/tenants/{tenant_id}/meta/automations/{automation_id}"): "viewer",
+    ("PATCH", "/api/v1/tenants/{tenant_id}/meta/automations/{automation_id}"): "admin",
+    ("DELETE", "/api/v1/tenants/{tenant_id}/meta/automations/{automation_id}"): "admin",
+    ("POST", "/api/v1/tenants/{tenant_id}/meta/automations/{automation_id}/activate"): "admin",
+    ("POST", "/api/v1/tenants/{tenant_id}/meta/automations/{automation_id}/pause"): "admin",
+    ("GET", "/api/v1/tenants/{tenant_id}/meta/automations/{automation_id}/log"): "viewer",
+    ("POST", "/api/v1/tenants/{tenant_id}/meta/automations/{automation_id}/clone"): "admin",
+    ("POST", "/api/v1/tenants/{tenant_id}/meta/automations/{automation_id}/simulate"): "viewer",
+    ("POST", "/api/v1/tenants/{tenant_id}/meta/automations/{automation_id}/keywords"): "admin",
+    (
+        "DELETE",
+        "/api/v1/tenants/{tenant_id}/meta/automations/{automation_id}/keywords/{keyword_id}",
+    ): "admin",
+    # Phase D5a native Instagram accounts (404 while META_NATIVE_ENABLED is off).
+    ("GET", "/api/v1/tenants/{tenant_id}/meta/instagram/connect/start"): "admin",
+    ("POST", "/api/v1/tenants/{tenant_id}/meta/instagram/connect/callback"): "admin",
+    ("GET", "/api/v1/tenants/{tenant_id}/meta/instagram/accounts"): "viewer",
+    ("GET", "/api/v1/tenants/{tenant_id}/meta/instagram/accounts/{account_id}"): "viewer",
+    (
+        "PATCH",
+        "/api/v1/tenants/{tenant_id}/meta/instagram/accounts/{account_id}/ai-settings",
+    ): "admin",
+    ("DELETE", "/api/v1/tenants/{tenant_id}/meta/instagram/accounts/{account_id}"): "admin",
+    ("GET", "/api/v1/tenants/{tenant_id}/meta/instagram/accounts/{account_id}/media"): "viewer",
+    # Legacy roles have no Owner: hard delete is staff-only there, Owner with identity v2.
+    (
+        "DELETE",
+        "/api/v1/tenants/{tenant_id}/meta/instagram/accounts/{account_id}/hard",
+    ): "platform_staff_only",
 }
 
 
@@ -188,6 +308,9 @@ TENANT_ROUTE_PERMISSIONS: dict[tuple[str, str], str] = {
     ("GET", _T + "/change-requests/{request_id}/attachments/{attachment_id}"): "org.settings",
     ("GET", _T + "/quota"): "analytics.read",
     ("GET", _T + "/channels"): "channels.read",
+    ("GET", _T + "/meta/accounts"): "channels.read",
+    ("GET", _T + "/meta/overview"): "analytics.read",
+    ("GET", _T + "/entitlements"): "org.read",
     ("GET", _B + "/quota"): "analytics.read",
     ("POST", "/api/v1/tenants"): "authenticated",
     ("GET", _T): "org.read",
@@ -280,6 +403,55 @@ TENANT_ROUTE_PERMISSIONS: dict[tuple[str, str], str] = {
     ("GET", _B + "/analytics/leads.csv"): "analytics.export",
     ("GET", _T + "/analytics"): "analytics.read",
     ("GET", _T + "/analytics/timeseries"): "analytics.read",
+    ("GET", _T + "/meta/whatsapp/connect/start"): "channels.connect",
+    ("POST", _T + "/meta/whatsapp/connect/callback"): "channels.connect",
+    ("GET", _T + "/meta/whatsapp/accounts"): "channels.read",
+    ("GET", _T + "/meta/whatsapp/accounts/{account_id}"): "channels.read",
+    ("PATCH", _T + "/meta/whatsapp/accounts/{account_id}/ai-settings"): "channels.connect",
+    ("DELETE", _T + "/meta/whatsapp/accounts/{account_id}"): "channels.disconnect",
+    ("DELETE", _T + "/meta/whatsapp/accounts/{account_id}/hard"): "channels.hard_delete",
+    **{(method, _WA_OUTREACH + suffix): perm for method, suffix, perm in _WA_OUTREACH_ROUTES},
+    ("GET", _T + "/meta/whatsapp/campaigns"): "campaigns.read",
+    ("POST", _T + "/meta/whatsapp/campaigns"): "campaigns.run",
+    ("GET", _T + "/meta/whatsapp/campaigns/{campaign_id}"): "campaigns.read",
+    ("PATCH", _T + "/meta/whatsapp/campaigns/{campaign_id}"): "campaigns.run",
+    ("POST", _T + "/meta/whatsapp/campaigns/{campaign_id}/dry-run"): "campaigns.run",
+    ("POST", _T + "/meta/whatsapp/campaigns/{campaign_id}/start"): "campaigns.run",
+    ("POST", _T + "/meta/whatsapp/campaigns/{campaign_id}/pause"): "campaigns.run",
+    ("POST", _T + "/meta/whatsapp/campaigns/{campaign_id}/resume"): "campaigns.run",
+    ("POST", _T + "/meta/whatsapp/campaigns/{campaign_id}/cancel"): "campaigns.run",
+    ("GET", _T + "/meta/whatsapp/campaigns/{campaign_id}/stats"): "campaigns.read",
+    ("GET", _T + "/meta/whatsapp/health"): "campaigns.read",
+    ("POST", _T + "/meta/whatsapp/health/{account_id}/refresh"): "campaigns.run",
+    ("PATCH", _T + "/meta/whatsapp/outreach-settings/{account_id}"): "campaigns.run",
+    ("GET", _T + "/meta/facebook/connect/start"): "channels.connect",
+    ("POST", _T + "/meta/facebook/connect/callback"): "channels.connect",
+    ("GET", _T + "/meta/facebook/pages"): "channels.read",
+    ("GET", _T + "/meta/facebook/pages/{account_id}"): "channels.read",
+    ("PATCH", _T + "/meta/facebook/pages/{account_id}/ai-settings"): "channels.connect",
+    ("DELETE", _T + "/meta/facebook/pages/{account_id}"): "channels.disconnect",
+    ("DELETE", _T + "/meta/facebook/pages/{account_id}/hard"): "channels.hard_delete",
+    ("GET", _T + "/meta/automations"): "campaigns.read",
+    ("POST", _T + "/meta/automations"): "campaigns.manage",
+    ("GET", _T + "/meta/automations/conflicts"): "campaigns.read",
+    ("GET", _T + "/meta/automations/{automation_id}"): "campaigns.read",
+    ("PATCH", _T + "/meta/automations/{automation_id}"): "campaigns.manage",
+    ("DELETE", _T + "/meta/automations/{automation_id}"): "campaigns.run",
+    ("POST", _T + "/meta/automations/{automation_id}/activate"): "campaigns.manage",
+    ("POST", _T + "/meta/automations/{automation_id}/pause"): "campaigns.manage",
+    ("GET", _T + "/meta/automations/{automation_id}/log"): "campaigns.read",
+    ("POST", _T + "/meta/automations/{automation_id}/clone"): "campaigns.manage",
+    ("POST", _T + "/meta/automations/{automation_id}/simulate"): "campaigns.read",
+    ("POST", _T + "/meta/automations/{automation_id}/keywords"): "campaigns.manage",
+    ("DELETE", _T + "/meta/automations/{automation_id}/keywords/{keyword_id}"): "campaigns.manage",
+    ("GET", _T + "/meta/instagram/connect/start"): "channels.connect",
+    ("POST", _T + "/meta/instagram/connect/callback"): "channels.connect",
+    ("GET", _T + "/meta/instagram/accounts"): "channels.read",
+    ("GET", _T + "/meta/instagram/accounts/{account_id}"): "channels.read",
+    ("PATCH", _T + "/meta/instagram/accounts/{account_id}/ai-settings"): "channels.connect",
+    ("DELETE", _T + "/meta/instagram/accounts/{account_id}"): "channels.disconnect",
+    ("DELETE", _T + "/meta/instagram/accounts/{account_id}/hard"): "channels.hard_delete",
+    ("GET", _T + "/meta/instagram/accounts/{account_id}/media"): "channels.read",
 }
 
 

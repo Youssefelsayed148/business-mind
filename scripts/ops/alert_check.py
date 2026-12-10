@@ -6,6 +6,8 @@ Checks (each one only when configured):
   * backup age: newest entry (mtime) inside a backup directory
   * disk usage: percent used per path
   * optional commands (no shell): Redis ping, queue length
+  * optional signals command (ALERT_SIGNALS_CMD, e.g. the API's `python -m scripts.ops_signals`):
+    exit 0 = ok, exit 1 = the FAIL lines it printed become the alert detail
 
 One run = one pass. Run it from cron or a systemd timer (see docs/staging/6D-alerts.md).
 Sends ONE mail per run listing all failing checks, using SMTP settings from environment variables.
@@ -137,6 +139,20 @@ def check_queue_length(name: str, cmd: str, max_len: int,
     return Result(label, n <= max_len, f"length {n} (limit {max_len})")
 
 
+def check_signals(cmd: str, run: Callable[[list[str], float], tuple[int, str]]) -> Result:
+    label = "signals"
+    try:
+        code, out = run(shlex.split(cmd), DEFAULT_CMD_TIMEOUT)
+    except Exception as exc:
+        return Result(label, False, f"could not run: {type(exc).__name__}: {exc}")
+    if code == 0:
+        return Result(label, True, "ok")
+    failing = [line.strip() for line in out.splitlines() if line.strip().startswith("[FAIL]")]
+    if code == 1 and failing:
+        return Result(label, False, "; ".join(failing)[:1000])
+    return Result(label, False, f"exit code {code}")
+
+
 # ---------------------------------------------------------------- real I/O
 
 def http_fetch(url: str, timeout: float) -> tuple[int, str]:
@@ -236,6 +252,8 @@ def run_checks(env: dict, now: float, fetch=http_fetch, run=run_command,
     if env.get("ALERT_QUEUE_CMD"):
         results.append(check_queue_length(
             "backlog", env["ALERT_QUEUE_CMD"], int(env.get("ALERT_QUEUE_MAX", DEFAULT_QUEUE_MAX)), run))
+    if env.get("ALERT_SIGNALS_CMD"):
+        results.append(check_signals(env["ALERT_SIGNALS_CMD"], run))
     return results
 
 

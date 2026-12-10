@@ -1,0 +1,76 @@
+/* Native Instagram screens (Phase D, D5c): account notes, detail facts, posts grid.
+ * Tokens only; logical properties so right-to-left text works. */
+
+.meta-ig-item {
+  display: grid;
+  gap: var(--space-2);
+}
+.meta-ig-connect {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: var(--space-3);
+}
+.meta-ig-connect .field {
+  margin: 0;
+  min-inline-size: 16rem;
+}
+.meta-ig-facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+  gap: var(--space-3);
+  margin: 0;
+}
+.meta-ig-facts div {
+  display: grid;
+  gap: var(--space-1);
+}
+.meta-ig-facts dt {
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+.meta-ig-facts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.meta-ig-media {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr));
+  gap: var(--space-3);
+}
+.meta-ig-media li {
+  display: grid;
+  gap: var(--space-2);
+  align-content: start;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  padding: var(--space-3);
+}
+.meta-ig-media img {
+  inline-size: 100%;
+  aspect-ratio: 1;
+  object-fit: cover;
+  border-radius: var(--radius-sm);
+}
+.meta-ig-media p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.meta-ig-form {
+  display: grid;
+  gap: var(--space-3);
+}
+.meta-ig-callback {
+  display: grid;
+  gap: var(--space-4);
+  max-inline-size: 40rem;
+  margin-inline: auto;
+  padding: var(--space-6, 2rem) var(--space-4);
+}
+.meta-ig-callback ul {
+  margin: 0;
+}

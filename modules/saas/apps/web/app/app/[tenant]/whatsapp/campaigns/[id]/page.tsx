@@ -5,6 +5,8 @@ import { useEffect, useState } from "react";
 
 import type { IconName } from "@/lib/icons";
 import { manyRequest } from "@/lib/many";
+import { useMetaNative } from "@/lib/meta";
+import { MetaLoading, WhatsappCampaignDetail } from "@/lib/meta/components";
 import { PageState } from "@/lib/page-state";
 import { useManyData } from "@/lib/use-many";
 import {
@@ -51,7 +53,7 @@ const METRIC_TONE: Record<
 
 const REFRESH_MS = 5000;
 
-export default function WhatsappCampaignPage() {
+function ManyWhatsappCampaign() {
   const { id } = useParams<{ id: string }>();
   const { tenantId, outreachDisabled, refreshHealth, notify } = useWhatsapp();
   const { data, status, reload } = useManyData<CampaignStats>(
@@ -276,4 +278,16 @@ function CampaignBody({
       </Card>
     </div>
   );
+}
+
+/**
+ * With `meta_native` on the page is served by Business Mind (D2c, lib/meta); otherwise the
+ * Many-backed page above (inside the WhatsApp frame's number picker) is kept.
+ */
+export default function WhatsappCampaignPage() {
+  const params = useParams<{ tenant: string; id: string }>();
+  const flag = useMetaNative();
+  if (flag.loading) return <MetaLoading />;
+  if (flag.enabled) return <WhatsappCampaignDetail tenantId={params.tenant} campaignId={params.id} />;
+  return <ManyWhatsappCampaign />;
 }

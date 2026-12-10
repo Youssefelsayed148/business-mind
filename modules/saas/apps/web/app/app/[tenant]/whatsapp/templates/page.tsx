@@ -2,7 +2,6 @@
 
 import { useMemo, useState } from "react";
 
-import { manyRequest } from "@/lib/many";
 import { PageState } from "@/lib/page-state";
 import { useManyData } from "@/lib/use-many";
 import {
@@ -33,19 +32,14 @@ import { actionMessage, useWhatsapp } from "../whatsapp-shell";
 import "@/app/whatsapp-screen.css";
 
 export default function WhatsappTemplatesPage() {
-  const { tenantId, account, notify } = useWhatsapp();
+  const { tenantId, account, notify, native, outreach } = useWhatsapp();
   const [editing, setEditing] = useState<WhatsappTemplate | "new" | null>(null);
   const [testing, setTesting] = useState<WhatsappTemplate | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const { data, status, reload } = useManyData<WhatsappTemplate[]>(
-    () =>
-      manyRequest(
-        { kind: "org", tenantId },
-        "GET",
-        `whatsapp/templates?account_id=${account.id}`,
-      ),
-    account.id,
+    () => outreach.listTemplates(account.id),
+    `${native ? "native" : "many"}:${account.id}`,
     {
       isEmpty: (rows) => rows.length === 0,
       emptyMessage:
@@ -54,14 +48,13 @@ export default function WhatsappTemplatesPage() {
   );
 
   async function run(
-    path: string,
-    method: "POST" | "DELETE",
+    action: () => Promise<unknown>,
     done: string,
   ): Promise<void> {
     setBusy(true);
     setActionError(null);
     try {
-      await manyRequest({ kind: "org", tenantId }, method, path);
+      await action();
       notify(done);
       reload();
     } catch (caught) {
@@ -84,8 +77,7 @@ export default function WhatsappTemplatesPage() {
               disabled={busy}
               onClick={() =>
                 run(
-                  `whatsapp/accounts/${account.id}/templates/sync`,
-                  "POST",
+                  () => outreach.syncTemplates(account.id),
                   "Template statuses synced.",
                 )
               }
@@ -155,8 +147,7 @@ export default function WhatsappTemplatesPage() {
                         disabled={busy}
                         onClick={() =>
                           run(
-                            `whatsapp/templates/${template.id}/submit`,
-                            "POST",
+                            () => outreach.submitTemplate(template.id),
                             "Template submitted to Meta.",
                           )
                         }
@@ -171,8 +162,7 @@ export default function WhatsappTemplatesPage() {
                         disabled={busy}
                         onConfirm={() =>
                           run(
-                            `whatsapp/templates/${template.id}`,
-                            "DELETE",
+                            () => outreach.deleteTemplate(template.id),
                             "Template deleted.",
                           )
                         }
@@ -244,7 +234,7 @@ function TemplateEditor({
   onClose: () => void;
   onSaved: () => void;
 }) {
-  const { tenantId, account } = useWhatsapp();
+  const { account, outreach } = useWhatsapp();
   const bodyComponent = template?.components.find(
     (c) => c.type.toLowerCase() === "body",
   );
@@ -272,26 +262,11 @@ function TemplateEditor({
       },
     ];
     try {
+      const input = { name, language, category, components };
       if (template) {
-        await manyRequest(
-          { kind: "org", tenantId },
-          "PATCH",
-          `whatsapp/templates/${template.id}`,
-          { name, language, category, components },
-        );
+        await outreach.updateTemplate(template.id, input);
       } else {
-        await manyRequest(
-          { kind: "org", tenantId },
-          "POST",
-          "whatsapp/templates",
-          {
-            account_id: account.id,
-            name,
-            language,
-            category,
-            components,
-          },
-        );
+        await outreach.createTemplate(account.id, input);
       }
       onSaved();
       onClose();
@@ -414,14 +389,9 @@ function TestSend({
   onClose: () => void;
   notify: (message: string, tone?: "info" | "error") => void;
 }) {
-  const { tenantId, account, outreachDisabled } = useWhatsapp();
+  const { tenantId, account, outreachDisabled, outreach } = useWhatsapp();
   const { data, status, reload } = useManyData<{ items: WhatsappContact[] }>(
-    () =>
-      manyRequest(
-        { kind: "org", tenantId },
-        "GET",
-        `whatsapp/contacts?account_id=${account.id}&consent=opted_in`,
-      ),
+    () => outreach.listContacts({ accountId: account.id, consent: "opted_in" }),
     account.id,
   );
   const indexes = useMemo(() => templateIndexes(template), [template]);
@@ -437,12 +407,7 @@ function TestSend({
     setBusy(true);
     setError(null);
     try {
-      await manyRequest(
-        { kind: "org", tenantId },
-        "POST",
-        `whatsapp/contacts/${contactId}/grant`,
-        { proof: proof.trim() },
-      );
+      await outreach.changeConsent(contactId, "grant", proof.trim());
       notify(
         "Manual permission recorded; this number can now receive the test.",
       );
@@ -458,16 +423,10 @@ function TestSend({
     setBusy(true);
     setError(null);
     try {
-      const result = await manyRequest<{ accepted: boolean }>(
-        { kind: "org", tenantId },
-        "POST",
-        `whatsapp/templates/${template.id}/test-send`,
-        {
-          contact_id: contactId,
-          variables: Object.fromEntries(
-            indexes.map((i) => [String(i), values[i]]),
-          ),
-        },
+      const result = await outreach.testSend(
+        template.id,
+        contactId,
+        Object.fromEntries(indexes.map((i) => [String(i), values[i]])),
       );
       if (result.accepted) {
         notify("Test message accepted.");

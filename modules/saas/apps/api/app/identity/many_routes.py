@@ -98,8 +98,9 @@ ROUTES: Final[tuple[ManyRoute, ...]] = (
     _r("POST", f"{_WA}{_ACC}/health-refresh", "campaigns.run"),
     _r("PATCH", f"{_WA}{_ACC}/outreach-settings", "campaigns.run"),
     _r("POST", f"{_WA}{_ACC}/opt-in-link", "campaigns.run"),
-    # Message QR codes (Many's manage_contacts guard, the same one as the contacts routes). The image
-    # call answers JSON with a Meta-hosted link, never image bytes, so nothing binary is relayed.
+    # Message QR codes (Many's manage_contacts guard, the same one as the contacts routes).
+    # The image call answers JSON with a Meta-hosted link, never image bytes, so nothing
+    # binary is relayed.
     _r("GET", f"{_WA}{_ACC}/qr-codes", "campaigns.run"),
     _r("POST", f"{_WA}{_ACC}/qr-codes", "campaigns.run"),
     _r("GET", f"{_WA}{_ACC}/qr-codes/{{qr_id}}/image", "campaigns.run"),

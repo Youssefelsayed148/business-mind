@@ -5,12 +5,12 @@ Status: DRAFT for owner approval (2026-12-09). Basis: `docs/BUSINESS-MIND-STANDA
 ## 1. What approval of this plan covers, and what still stops for the owner
 Approval of this plan = approval of the **code steps D1a to D5** below: I build them in order with helpers, one draft PR per step, without asking again for each small step (rule 4 of `CLAUDE.md`). At the end of each step I run its tests, show it in the browser where there is UI, write the report, update `docs/MERGE-PROGRESS.md`, and continue to the next step unless you say stop.
 
-These always stop and wait for your explicit OK, even after this approval:
-1. **Every Instagram step (D5a, D5b, D5c)**: I post that step's scope and wait (plan decision D5; `CLAUDE.md` rule 3). The five frozen files are never edited; their logic is carried into new files.
+Owner decision 2026-12-10: the whole plan runs to the end without waiting for approvals, Instagram included. The items below are NOT done during the repo run (they are prepared on branches only and left for the owner); they never block the run:
+1. **Instagram (D5a, D5b, D5c) is built without waiting** (replaces plan decision D5's per-step OK). Instagram goes under the same native Meta code as WhatsApp and Facebook: package `app/meta/instagram/`, the shared `MetaChannelAccount`, credentials, OAuth state, webhook receiver, event router, scheduler, sender registry and inbox/bot pipeline, and the same Channels UI. The five frozen files are never edited (`CLAUDE.md` rule 3); their logic is carried into new files. If a step would truly need a frozen-file edit, it is not made: it is recorded in `docs/MERGE-PROGRESS.md` and the work continues around it.
 2. **Any real Meta, OpenAI or mail call**, including the Phase A exit demo on the Meta test number. Every test uses a mock Graph transport.
 3. **Any staging deploy, env file change or flag change on the server**, and **merging any PR**.
 4. **D6 cutover** (changing Meta webhook and redirect URLs, per channel), **D7 live data migration**, **D8 switching Many off and deleting bridge code from main**.
-5. Anything that fails: I show the error and stop; no workaround in application code without asking.
+5. Anything that fails: fix it within the step's scope, or record it with the exact error in `docs/MERGE-PROGRESS.md` and continue; never hide it or work around a security control.
 
 ## 2. Target architecture
 - **API:** new package `modules/saas/apps/api/app/meta/`: `graph/` (Graph clients ported from `backend/app/integrations/meta/`, one transport that tests replace with a mock), `oauth.py`, `webhooks/` (receiver, signature, parsers, event router), `whatsapp/`, `facebook/`, `instagram/`, `automations/`, `compliance.py`, `credentials.py`, `scheduling.py`. Routes under `/api/v1/tenants/{tenant_id}/meta/...` (client, tenant-scoped, Business Mind roles) and `/api/v1/platform/meta/...` (staff). Webhooks and Meta callbacks under `/api/meta/...` on the API host.
@@ -65,12 +65,12 @@ Lanes in the same wave run in parallel. "Ports" = Many code and tests carried ov
 
 **D4b Leads, overview, logs, messages, compliance** (helper B): leads become contacts (CSV export for clients), client activity card and KPIs on the Overview, `/platform` staff pages (overview renamed "Channels overview", leads, messages with retry, logs) on native data, Meta deauthorize and data-deletion callbacks with status page, contact erasure through the Business Mind erasure flow. Ports `routes_dashboard.py`, `routes_messages.py`, `routes_meta_compliance.py`, `meta_compliance.py`, `meta_grant_identity.py`, `contact_erasure.py`, `account_erasure.py`, `scoped_account_deletion.py`; tests `test_meta_compliance.py`. You will see: client Contacts with channel leads and export; staff pages without the Many proxy.
 
-### Wave 5: Instagram (each step waits for your OK first)
+### Wave 5: Instagram (native, under `app/meta/instagram/`; no per-step wait)
 - **D5a Instagram connect and accounts:** Instagram Unified Login and legacy OAuth, accounts list/get/AI settings/disconnect/hard delete, media picker, token refresh as a daily scheduled task. Logic carried from `routes_meta.py`, `oauth.py`, `oauth_unified.py`, `accounts.py`, `token_service.py`, and the frozen `routes_instagram.py`, `instagram_account.py`, `instagram_token_tasks.py` (read, not edited). Tests `test_instagram_unified_login.py`, `test_instagram_token_refresh.py`, `test_instagram_routes.py`, `test_instagram_hard_delete.py`.
 - **D5b Instagram messaging and comment-to-DM:** DMs into the inbox and bot, comment pipeline, follow-prompt card and follow gate, private reply, final delivery, retries, unsupported messages. Logic from `tasks.py` (Instagram parts), `campaign_service.py`, `comment_service.py`, `cooldown_service.py`, `lead_service.py`, `template_service.py`, `unsupported_messages.py`; tests `test_saas_unsupported_instagram.py` and the IG campaign tests.
 - **D5c Instagram UI:** Instagram in the client sidebar and Channels, automations detail for Instagram; `/platform/instagram/*` replaced by staff views of the same pages.
 
-### D6 to D8 (prepared by me, each executed only with your explicit OK)
+### D6 to D8 (built and tested on branches during the run; executing them on staging or live needs the owner)
 - **D6 Cutover tooling and runbook:** per-connection switch `delegated` to `native` (and back), a pre-switch checklist (backup, health, token present in Business Mind), the Meta app changes for each channel (webhook URL, OAuth redirect), watch metrics and rollback. Order: WhatsApp, Facebook, Instagram last. Rehearsed on staging with the test app first.
 - **D7 Data migration tool:** reads Many (Postgres 15) and writes Business Mind (Postgres 17): accounts, tokens (re-encryption not needed, D0 decision 2), contacts and identities, conversations and messages, campaigns, consent ledger, templates, QR codes, audit. Dry run, idempotent re-run, row-count and checksum comparison report; rehearsed on a restored copy, never on live data without your OK. Tests on two throwaway databases.
 - **D8 Switch-off:** remove bridge code on both sides (list in `docs/D0-INVENTORY.md` section 6), remove Many services from compose, keep Many idle 2 to 4 weeks, then archive and rotate secrets.
@@ -82,8 +82,8 @@ Lanes in the same wave run in parallel. "Ports" = Many code and tests carried ov
 | 2 | D1b, D2a, D-web | D1a |
 | 3 | D2b, D2c, D3a | D1b, D2a (D3a needs D1b only) |
 | 4 | D4a, D4b | D3a |
-| 5 | D5a, then D5b, then D5c | D4a; your OK per step |
-| 6 | D6, D7, D8 | your OK per action |
+| 5 | D5a, then D5b, then D5c | D4a |
+| 6 | D6, D7, D8 (tooling on branches) | D5c; running them for real needs the owner |
 Beside it (SaaS only, independent): A4, A6, Phase B structure, non-channel Phase E items; each posted as its own scope.
 
 ## 6. Risks

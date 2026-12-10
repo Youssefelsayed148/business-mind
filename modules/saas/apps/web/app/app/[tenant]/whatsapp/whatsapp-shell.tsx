@@ -5,6 +5,10 @@
  * (WhatsApp account) picker, the outreach banners and the resume-with-note dialog. It ports
  * `components/whatsapp/WhatsappShell.tsx` from the old dashboard. The layout puts it inside
  * a RoleGate, so it only runs for an Admin or Owner.
+ *
+ * Phase D (D2b): with `meta_native` on, the numbers come from Business Mind and the contacts,
+ * templates and QR code pages use the native routes (`outreach` in the context); the
+ * paused/disabled banners read D2c's native health and link to the native campaigns page.
  */
 
 import Link from "next/link";
@@ -18,6 +22,11 @@ import {
   type ReactNode,
 } from "react";
 
+import { ApiError } from "@/lib/api";
+import { MetaError, useMetaNative } from "@/lib/meta";
+import { MetaLoading } from "@/lib/meta/components";
+import { listWaHealth } from "@/lib/meta/whatsapp-campaigns";
+import { listWhatsappOutreachAccounts } from "@/lib/meta/whatsapp-outreach";
 import { manyRequest, ManyError } from "@/lib/many";
 import { PageState, type PageStatus } from "@/lib/page-state";
 import { useManyData } from "@/lib/use-many";
@@ -39,6 +48,12 @@ import type {
 
 import { ChannelBadge } from "@/lib/section-tabs";
 
+import {
+  manyOutreachApi,
+  nativeOutreachApi,
+  type OutreachApi,
+} from "./outreach-api";
+
 import "@/app/whatsapp-screen.css";
 
 export type WhatsappContextValue = {
@@ -53,6 +68,10 @@ export type WhatsappContextValue = {
   outreachDisabled: boolean;
   /** A short transient message (a success or a warning, never an error of an action). */
   notify: (message: string, tone?: "info" | "error") => void;
+  /** Business Mind's native routes serve the outreach pages (`meta_native` on). */
+  native: boolean;
+  /** Contacts, templates and QR codes: native or Many, by `native`. */
+  outreach: OutreachApi;
 };
 
 const WhatsappContext = createContext<WhatsappContextValue | null>(null);
@@ -65,7 +84,8 @@ export function useWhatsapp(): WhatsappContextValue {
 
 /** The plain message of a failed action (never a status code). */
 export function actionMessage(caught: unknown, fallback: string): string {
-  return caught instanceof ManyError && caught.message
+  return (caught instanceof ManyError || caught instanceof ApiError) &&
+    caught.message
     ? caught.message
     : fallback;
 }
@@ -82,11 +102,94 @@ export function accountLabel(account: WhatsappAccount): string {
   return account.display_phone_number || account.phone_number_id;
 }
 
+/**
+ * Sections served by Business Mind itself while `meta_native` is on (Phase D). They load
+ * their own data, so the frame makes no Many call for them; the other sections keep the
+ * Many-backed frame until their lane moves them.
+ */
+const NATIVE_SECTIONS: ReadonlySet<string> = new Set(["campaigns", "health"]);
+
+function WhatsappTabs({ base, pathname }: { base: string; pathname: string }) {
+  return (
+    <div className="channel-tabbar">
+      <ChannelBadge channel="whatsapp" name="WhatsApp" />
+      <nav
+        className="section-tabs"
+        aria-label="WhatsApp section"
+        data-testid="wa-tabs"
+      >
+        {SECTIONS.map((section) => {
+          const href = `${base}/${section.segment}`;
+          const active = pathname === href || pathname.startsWith(`${href}/`);
+          return (
+            <Link
+              key={section.segment}
+              href={href}
+              data-active={active ? "true" : "false"}
+              data-testid={`wa-tab-${section.segment}`}
+              aria-current={active ? "page" : undefined}
+            >
+              {section.label}
+            </Link>
+          );
+        })}
+      </nav>
+    </div>
+  );
+}
+
 export function WhatsappShell({
   tenantId,
   children,
 }: {
   tenantId: string;
+  children: ReactNode;
+}) {
+  const flag = useMetaNative();
+  if (flag.loading) return <MetaLoading />;
+  return (
+    <ShellFrame tenantId={tenantId} native={flag.enabled}>
+      {children}
+    </ShellFrame>
+  );
+}
+
+function ShellFrame({
+  tenantId,
+  native,
+  children,
+}: {
+  tenantId: string;
+  native: boolean;
+  children: ReactNode;
+}) {
+  const pathname = usePathname() ?? "";
+  const base = `/app/${tenantId}/whatsapp`;
+  const segment = pathname.startsWith(`${base}/`)
+    ? pathname.slice(base.length + 1).split("/")[0]
+    : "";
+  // D2c sections load their own native data; the rest use the account frame (D2b: native or Many).
+  if (native && NATIVE_SECTIONS.has(segment))
+    return (
+      <main className="wa-page" data-testid="whatsapp-shell" data-native="true">
+        <WhatsappTabs base={base} pathname={pathname} />
+        {children}
+      </main>
+    );
+  return (
+    <ManyWhatsappShell tenantId={tenantId} native={native}>
+      {children}
+    </ManyWhatsappShell>
+  );
+}
+
+function ManyWhatsappShell({
+  tenantId,
+  native,
+  children,
+}: {
+  tenantId: string;
+  native: boolean;
   children: ReactNode;
 }) {
   const pathname = usePathname() ?? "";
@@ -101,12 +204,14 @@ export function WhatsappShell({
   );
   const { data, status } = useManyData<WhatsappAccount[]>(
     () =>
-      manyRequest<WhatsappAccount[]>(
-        { kind: "org", tenantId },
-        "GET",
-        "whatsapp/accounts",
-      ),
-    tenantId,
+      native
+        ? listWhatsappOutreachAccounts(tenantId)
+        : manyRequest<WhatsappAccount[]>(
+            { kind: "org", tenantId },
+            "GET",
+            "whatsapp/accounts",
+          ),
+    `${tenantId}:${native ? "native" : "many"}`,
     {
       isEmpty: (rows) => rows.length === 0,
       emptyMessage:
@@ -115,36 +220,15 @@ export function WhatsappShell({
   );
   const base = `/app/${tenantId}/whatsapp`;
   const channelsLink = (
-    <LinkButton href={`/app/${tenantId}/channels`}>Open channels</LinkButton>
+    <LinkButton href={`/app/${tenantId}/channels#whatsapp`}>
+      Open channels
+    </LinkButton>
   );
   const shown: PageStatus =
     status.kind === "empty" ? { ...status, action: channelsLink } : status;
   return (
     <main className="wa-page" data-testid="whatsapp-shell">
-      <div className="channel-tabbar">
-        <ChannelBadge channel="whatsapp" name="WhatsApp" />
-        <nav
-          className="section-tabs"
-          aria-label="WhatsApp section"
-          data-testid="wa-tabs"
-        >
-          {SECTIONS.map((section) => {
-            const href = `${base}/${section.segment}`;
-            const active = pathname === href || pathname.startsWith(`${href}/`);
-            return (
-              <Link
-                key={section.segment}
-                href={href}
-                data-active={active ? "true" : "false"}
-                data-testid={`wa-tab-${section.segment}`}
-                aria-current={active ? "page" : undefined}
-              >
-                {section.label}
-              </Link>
-            );
-          })}
-        </nav>
-      </div>
+      <WhatsappTabs base={base} pathname={pathname} />
       {(shown.kind === "empty" || shown.kind === "failed") && (
         <PageHeader
           title="WhatsApp"
@@ -156,6 +240,7 @@ export function WhatsappShell({
           <AccountScope
             key={tenantId}
             tenantId={tenantId}
+            native={native}
             accounts={data}
             notify={notify}
           >
@@ -176,11 +261,13 @@ export function WhatsappShell({
 
 function AccountScope({
   tenantId,
+  native,
   accounts,
   notify,
   children,
 }: {
   tenantId: string;
+  native: boolean;
   accounts: WhatsappAccount[];
   notify: WhatsappContextValue["notify"];
   children: ReactNode;
@@ -194,12 +281,18 @@ function AccountScope({
     reload,
   } = useManyData<OutreachHealth>(
     () =>
-      manyRequest<OutreachHealth>(
-        { kind: "org", tenantId },
-        "GET",
-        `whatsapp/accounts/${account.id}/outreach-health`,
-      ),
+      native
+        ? nativeOutreachHealth(tenantId, account)
+        : manyRequest<OutreachHealth>(
+            { kind: "org", tenantId },
+            "GET",
+            `whatsapp/accounts/${account.id}/outreach-health`,
+          ),
     account.id,
+  );
+  const outreach = useMemo(
+    () => (native ? nativeOutreachApi(tenantId) : manyOutreachApi(tenantId)),
+    [native, tenantId],
   );
   const outreachDisabled = health?.outreach_enabled === false;
   const value = useMemo<WhatsappContextValue>(
@@ -213,6 +306,8 @@ function AccountScope({
       refreshHealth: reload,
       outreachDisabled,
       notify,
+      native,
+      outreach,
     }),
     [
       tenantId,
@@ -223,6 +318,8 @@ function AccountScope({
       reload,
       outreachDisabled,
       notify,
+      native,
+      outreach,
     ],
   );
   return (
@@ -263,14 +360,24 @@ function AccountScope({
               Reason: {health.outreach_paused_reason || "No reason provided"}
             </p>
           </div>
-          <Button
-            variant="quiet"
-            data-testid="wa-resume-open"
-            disabled={outreachDisabled}
-            onClick={() => setResumeOpen(true)}
-          >
-            Resume with note
-          </Button>
+          {native ? (
+            // Native campaigns resume with a note on their own page (D2c).
+            <LinkButton
+              href={`/app/${tenantId}/whatsapp/campaigns`}
+              data-testid="wa-resume-open"
+            >
+              Open campaigns
+            </LinkButton>
+          ) : (
+            <Button
+              variant="quiet"
+              data-testid="wa-resume-open"
+              disabled={outreachDisabled}
+              onClick={() => setResumeOpen(true)}
+            >
+              Resume with note
+            </Button>
+          )}
         </div>
       )}
       {children}
@@ -295,6 +402,40 @@ function AccountScope({
       </Dialog>
     </WhatsappContext.Provider>
   );
+}
+
+/** D2c's native health row for this number, in the frame's outreach-health shape. */
+async function nativeOutreachHealth(
+  tenantId: string,
+  account: WhatsappAccount,
+): Promise<OutreachHealth> {
+  const row = (await listWaHealth(tenantId)).find(
+    (item) => item.account_id === account.id,
+  );
+  if (!row)
+    throw new MetaError(
+      "not_available",
+      "NOT_AVAILABLE",
+      404,
+      "Not available.",
+    );
+  return {
+    quality_rating: row.quality_rating,
+    messaging_limit_tier: row.messaging_limit_tier,
+    outreach_paused: row.outreach_paused,
+    outreach_paused_reason: row.outreach_paused_reason,
+    outreach_paused_at: row.outreach_paused_at,
+    health_checked_at: row.health_checked_at,
+    health_age_seconds: row.health_age_seconds,
+    sent_recipient_count_24h: row.sent_recipient_count_24h,
+    daily_cap: row.daily_cap,
+    outreach_enabled: true,
+    ctwa_counts_as_consent: row.ctwa_counts_as_consent,
+    transactional_utility_attested: row.transactional_utility_attested,
+    opt_in_keywords: account.opt_in_keywords ?? null,
+    opt_out_keywords: null,
+    outreach_daily_cap: row.daily_cap,
+  };
 }
 
 function ResumeForm({

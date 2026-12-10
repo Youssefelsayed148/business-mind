@@ -2,6 +2,7 @@
 
 from app.db.models.types import CITEXT, TSVECTOR
 
+from .billing import BillingAccount, BillingEvent
 from .channels import ChannelConnection, ChannelEvent
 from .chat import (
     Contact,
@@ -49,10 +50,13 @@ from .knowledge import (
     SourcePage,
 )
 from .linking import CustomerLink, ErasureCase, ManyChannelClaim
+from .meta import ChannelCredential, MetaChannelAccount, OAuthState, ScheduledTask
 from .operations import ChangeRequest, OrganizationDeletion
 from .widget import RateLimitCounter, VisitorSession
 
 __all__ = [
+    "BillingAccount",
+    "BillingEvent",
     "CustomerLink",
     "ErasureCase",
     "ManyChannelClaim",
@@ -71,6 +75,7 @@ __all__ = [
     "UserRecoveryCode",
     "AuditEvent",
     "ChannelConnection",
+    "ChannelCredential",
     "ChannelEvent",
     "ChangeRequest",
     "OrganizationDeletion",
@@ -88,6 +93,9 @@ __all__ = [
     "Invitation",
     "InboxEvent",
     "Job",
+    "MetaChannelAccount",
+    "OAuthState",
+    "ScheduledTask",
     "KnowledgeRevision",
     "Membership",
     "Message",

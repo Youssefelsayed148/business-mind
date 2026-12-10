@@ -3,7 +3,6 @@
 import Link from "next/link";
 import { useState } from "react";
 
-import { manyRequest } from "@/lib/many";
 import { PageState } from "@/lib/page-state";
 import { safeHttpUrl } from "@/lib/safe-url";
 import { useManyData } from "@/lib/use-many";
@@ -30,23 +29,28 @@ import "@/app/whatsapp-screen.css";
  * that opens in a new tab; the page never relays image bytes.
  */
 export default function WhatsappQrCodesPage() {
-  const { tenantId, account, health, outreachDisabled, notify } = useWhatsapp();
-  const scope = { kind: "org", tenantId } as const;
+  const {
+    tenantId,
+    account,
+    health,
+    outreachDisabled,
+    notify,
+    native,
+    outreach,
+  } = useWhatsapp();
   const base = `/app/${tenantId}/whatsapp`;
-  const hasOptInKeywords = (health?.opt_in_keywords ?? []).length > 0;
+  // Native numbers carry their keywords (set on Channels); Many sends them with the health.
+  const keywords = native ? account.opt_in_keywords : health?.opt_in_keywords;
+  const hasOptInKeywords = (keywords ?? []).length > 0;
+  const keywordsHref = native ? `/app/${tenantId}/channels` : `${base}/health`;
   const [label, setLabel] = useState("");
   const [tag, setTag] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const { data, status, reload } = useManyData<WhatsappQrCode[]>(
-    () =>
-      manyRequest<WhatsappQrCode[]>(
-        scope,
-        "GET",
-        `whatsapp/accounts/${account.id}/qr-codes`,
-      ),
-    account.id,
+    () => outreach.listQrCodes(account.id),
+    `${native ? "native" : "many"}:${account.id}`,
     {
       isEmpty: (rows) => rows.length === 0,
       emptyMessage: "No QR codes yet.",
@@ -59,7 +63,7 @@ export default function WhatsappQrCodesPage() {
     setBusy(true);
     setError(null);
     try {
-      await manyRequest(scope, "POST", `whatsapp/accounts/${account.id}/qr-codes`, {
+      await outreach.createQrCode(account.id, {
         label: label.trim(),
         tag: tag.trim() || null,
       });
@@ -77,11 +81,7 @@ export default function WhatsappQrCodesPage() {
   async function openImage(row: WhatsappQrCode, format: "SVG" | "PNG") {
     setError(null);
     try {
-      const image = await manyRequest<{ qr_image_url?: unknown }>(
-        scope,
-        "GET",
-        `whatsapp/accounts/${account.id}/qr-codes/${encodeURIComponent(row.id)}/image?format=${format}`,
-      );
+      const image = await outreach.qrImage(account.id, row.id, format);
       const url = safeHttpUrl(image.qr_image_url);
       if (!url) throw new Error("The service returned no usable image link.");
       window.open(url, "_blank", "noopener,noreferrer");
@@ -102,11 +102,7 @@ export default function WhatsappQrCodesPage() {
   async function remove(row: WhatsappQrCode) {
     setError(null);
     try {
-      await manyRequest(
-        scope,
-        "DELETE",
-        `whatsapp/accounts/${account.id}/qr-codes/${encodeURIComponent(row.id)}`,
-      );
+      await outreach.deleteQrCode(account.id, row.id);
       notify("QR code deleted.");
       reload();
     } catch (caught) {
@@ -134,7 +130,9 @@ export default function WhatsappQrCodesPage() {
               scope="item"
             />
             <p>
-              <Link href={`${base}/health`}>Open the Health tab</Link>
+              <Link href={keywordsHref}>
+                {native ? "Open Channels" : "Open the Health tab"}
+              </Link>
             </p>
           </div>
         ) : (
@@ -155,7 +153,9 @@ export default function WhatsappQrCodesPage() {
               <Field
                 label="Tag (optional)"
                 hint="Letters, numbers, dash and underscore only. For example: T5."
-                error={tagValid ? undefined : "Use letters, numbers, - and _ only."}
+                error={
+                  tagValid ? undefined : "Use letters, numbers, - and _ only."
+                }
               >
                 {(control) => (
                   <input
@@ -173,7 +173,9 @@ export default function WhatsappQrCodesPage() {
               <Button
                 data-testid="wa-qr-submit"
                 onClick={create}
-                disabled={busy || outreachDisabled || !label.trim() || !tagValid}
+                disabled={
+                  busy || outreachDisabled || !label.trim() || !tagValid
+                }
               >
                 {busy ? "Creating…" : "Create QR code"}
               </Button>
@@ -203,7 +205,9 @@ export default function WhatsappQrCodesPage() {
                 {
                   key: "message",
                   header: "Sends",
-                  cell: (row) => <span dir="auto">{row.prefilled_message}</span>,
+                  cell: (row) => (
+                    <span dir="auto">{row.prefilled_message}</span>
+                  ),
                 },
                 {
                   key: "link",

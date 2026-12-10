@@ -102,7 +102,7 @@ def status(
         "data": org_wide and "analytics.read" in access.permissions,
         "automations": org_wide
         and "campaigns.read" in access.permissions
-        and tenant.many_workspace_id is not None,
+        and many_calls.automations_available(settings, tenant),
         "asks_per_hour": settings.assistant_asks_per_hour,
     }
 
@@ -147,7 +147,8 @@ def ask(
         session_token=cookies.read_session_token(request, settings),
         fingerprint=_fingerprint(access),
         can_manage={p: many_calls.PERMISSION_FOR[p] in perms for p in many_calls.PERMISSION_FOR},
-        can_read_automations="campaigns.read" in perms and tenant.many_workspace_id is not None,
+        can_read_automations="campaigns.read" in perms
+        and many_calls.automations_available(settings, tenant),
         can_read_data="analytics.read" in perms,
     )
     result = service.ask(turn, service.clean_history([m.model_dump() for m in body.messages]))

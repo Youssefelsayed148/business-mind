@@ -324,7 +324,9 @@ class ProvisioningService:
                 actor_user_id=actor.id,
                 target_type="membership",
                 target_id=str(actor.id),
-                metadata={"request_id": str(row.id)},
+                # The action name stays (audit history); the metadata says when it is the Owner.
+                metadata={"request_id": str(row.id)}
+                | ({"org_role": "owner"} if membership.org_role == "owner" else {}),
             )
         else:
             raw_token = secrets.token_urlsafe(24)

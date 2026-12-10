@@ -77,6 +77,17 @@ def main() -> None:
     print(f"worker: {worker_id} started", flush=True)
     last_purge = 0.0  # monotonic seconds; first purge runs after the interval
     last_health_poll = 0.0  # monotonic seconds; first poll schedule runs after the interval
+    last_schedule_check = -settings.scheduler_poll_seconds  # first check runs at once
+    if settings.meta_native_enabled:
+        from app.meta.registry import load_meta_engine
+        from app.meta.scheduling import ensure_schedules
+
+        load_meta_engine()
+        session = session_factory(engine)()
+        try:
+            ensure_schedules(session)
+        finally:
+            session.close()
     started = time.monotonic()
     try:
         while not stop:
@@ -120,6 +131,24 @@ def main() -> None:
                 finally:
                     session.close()
                 last_health_poll = time.monotonic() - started
+            if (
+                settings.meta_native_enabled
+                and time.monotonic() - started - last_schedule_check
+                >= settings.scheduler_poll_seconds
+            ):
+                from app.meta.scheduling import run_due_task
+
+                session = session_factory(engine)()
+                try:
+                    ran = run_due_task(session, worker_id, settings)
+                    if ran:
+                        print(f"jobs: ran schedule {ran}", flush=True)
+                except Exception:
+                    session.rollback()
+                    logging.exception("Scheduled task check failed; will retry.")
+                finally:
+                    session.close()
+                last_schedule_check = time.monotonic() - started
             session = session_factory(engine)()
             try:
                 job = claim_job(session, worker_id, settings)

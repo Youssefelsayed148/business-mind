@@ -1,5 +1,6 @@
 "use client";
 
+import { NativeOrMany, NativeStaffMessages } from "@/lib/meta/components";
 import { useEffect, useState } from "react";
 
 import { ManyError, manyRequest } from "@/lib/many";
@@ -65,7 +66,7 @@ function useNames() {
 }
 
 /** Delivery records for campaign messages, with retry of a failed one (platform staff only). */
-export default function StaffMessagesPage() {
+function ManyStaffMessagesPage() {
   const { campaigns, leads } = useNames();
   const [page, setPage] = useState(1);
   const [retrying, setRetrying] = useState<Record<string, boolean>>({});
@@ -237,5 +238,15 @@ export default function StaffMessagesPage() {
       </PageState>
       {toast && <Toast message={toast} onDismiss={() => setToast(null)} />}
     </div>
+  );
+}
+
+/** Native data while META_NATIVE_ENABLED is on; the Many proxy page while it is off (D4b). */
+export default function StaffMessagesPage() {
+  return (
+    <NativeOrMany
+      native={() => <NativeStaffMessages />}
+      many={() => <ManyStaffMessagesPage />}
+    />
   );
 }

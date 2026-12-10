@@ -41,7 +41,9 @@ test("staff sees the Many overview from the proxy", async ({ page }) => {
   const tiles = page.getByTestId("many-overview");
   await expect(tiles).toContainText("Active campaigns");
   await expect(tiles).toContainText("12");
-  await expect(page.getByRole("link", { name: "Many overview" })).toBeVisible();
+  await expect(
+    page.getByRole("link", { name: "Channels overview" }),
+  ).toBeVisible();
   expect(calls).toBe(1);
 });
 

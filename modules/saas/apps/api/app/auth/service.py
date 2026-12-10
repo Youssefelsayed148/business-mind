@@ -13,6 +13,7 @@ from sqlalchemy import select, update
 from sqlalchemy.orm import Session as OrmSession
 
 from app.auth.security import (
+    burn_password_check,
     generate_session_token,
     hash_password,
     hash_token,
@@ -103,6 +104,8 @@ class AuthService:
     def login(self, email: str, password: str, *, rotate_token: str | None) -> tuple[User, str]:
         """Verify credentials, issue a fresh session and rotate the presented one."""
         user = self.db.scalar(select(User).where(User.email == email.strip()).with_for_update())
+        if user is None:
+            burn_password_check(password)  # same cost as a real check (A6)
         if user is None or not verify_password(password, user.password_hash):
             # Same error for unknown email and wrong password: no account enumeration.
             raise ApiError(401, "INVALID_CREDENTIALS", "Email or password is incorrect.")

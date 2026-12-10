@@ -43,6 +43,12 @@ def execute_claimed_job(db: OrmSession, job: Job, settings: Settings, storage: S
 
 
 def _run(job: Job, db: OrmSession, settings: Settings, storage: Storage) -> str | None:
+    if job.type.startswith("meta_"):
+        from app.meta.jobs import run_meta_job
+        from app.meta.registry import load_meta_engine
+
+        load_meta_engine()
+        return run_meta_job(db, job, settings)
     if job.type == "reembed_backfill":
         from app.embeddings.backfill import run_backfill
 

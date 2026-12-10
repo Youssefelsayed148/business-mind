@@ -10,6 +10,8 @@ export type WhatsappAccount = {
   display_phone_number?: string | null;
   whatsapp_business_account_id?: string | null;
   status?: string | null;
+  /** Native accounts (D2b) carry their opt-in keywords; Many sends them with the health. */
+  opt_in_keywords?: string[] | null;
 };
 
 export type WhatsappContact = {

@@ -14,6 +14,9 @@ import { ORG_ROLE_LABEL } from "./org-role";
 import { pageLabel } from "./page-title";
 import { useOrgRole } from "./use-org-role";
 import { VerifyBanner } from "./verify-banner";
+import { useEntitlements } from "./billing";
+import { useMetaNative } from "./meta/hooks";
+import { BillingBanner } from "./billing-ui";
 
 /** Icon for a Business Mind channel menu entry (menu.ts is data only). */
 function menuSymbol(entry: MenuEntry) {
@@ -24,7 +27,7 @@ function menuSymbol(entry: MenuEntry) {
       return <ChannelIcon channel="messenger" size={18} />;
     case "Instagram":
       return <ChannelIcon channel="instagram" size={18} />;
-    case "Many overview":
+    case "Channels overview":
       return <Icon name="operations" />;
     case "Leads":
       return <Icon name="contacts" />;
@@ -86,6 +89,10 @@ export function AppShell({
     membership?.tenant_name;
   const role = tenantId ? roleIn(tenantId) : null;
   const { role: orgRole } = useOrgRole(tenantId);
+  // D5c: native-only channel entries (Instagram) appear once the API says the engine is on.
+  const metaNative = useMetaNative().enabled;
+  // Phase B4: lock states only while the API reports enforcement on (off = 404 = null).
+  const { status: billing } = useEntitlements(platform ? undefined : tenantId);
   const base = `/app/${tenantId}`;
   // The Assistant entry appears only when the API says it is on for this person (off = 404).
   useEffect(() => {
@@ -224,6 +231,7 @@ export function AppShell({
             isStaff: false,
             role: orgRole,
             tenantId,
+            metaNative,
           }).map(({ entry, href }) => ({
             label: entry.label,
             href,
@@ -246,6 +254,15 @@ export function AppShell({
                   label: "Tenant data and audit",
                   href: `${base}/settings/data`,
                   symbol: <Icon name="data" />,
+                },
+              ]
+            : []),
+          ...(billing && orgRole === "owner"
+            ? [
+                {
+                  label: "Billing",
+                  href: `${base}/settings/billing`,
+                  symbol: <Icon name="file-text" />,
                 },
               ]
             : []),
@@ -399,7 +416,7 @@ export function AppShell({
               .filter((link) => sectionFor(link) === section)
               .map((link) => (
                 <Link
-                  key={link.href}
+                  key={`${link.label} ${link.href}`}
                   href={link.href}
                   title={link.label}
                   aria-current={active(link) ? "page" : undefined}
@@ -530,6 +547,9 @@ export function AppShell({
           </button>
         </header>
         <VerifyBanner />
+        {!platform && tenantId && (
+          <BillingBanner tenantId={tenantId} status={billing} />
+        )}
         {!platform && tenantId && me?.is_platform_staff && !membership && (
           <p className="support-banner" role="status" data-testid="support-banner">
             <strong>Support view.</strong> You are inside {organizationName ?? "a client organization"} as
@@ -612,7 +632,8 @@ export function AppShell({
         />
         <ul id="palette-results" role="listbox" aria-label="Pages">
           {filtered.map((link, index) => (
-            <li key={link.href} role="presentation">
+            // "Conversations" and the palette-only "Inbox" share an address: key by both.
+            <li key={`${link.label} ${link.href}`} role="presentation">
               <Link
                 id={`palette-option-${index}`}
                 role="option"
