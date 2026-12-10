@@ -67,12 +67,9 @@ removal sits next to frozen Instagram files. D8 must not merge before D6 and D7 
 - Helper commit `341f25a` (D5b) lacks the session trailers; left as is (fixing would rewrite history).
 - CI: GitHub Actions is paused for billing, so no PR has CI results.
 
-## Ready to merge into main?
+## Merged into main (2026-12-10)
 
-Not yet. Recommended order once the owner has reviewed:
-1. Run the full API test suite, the web unit tests and the Playwright specs once on the merged
-   d1a tip (never done; only per-file runs so far).
-2. Merge #74 -> #75 -> #76 in stack order (or retarget #76 to `main` after #74 and #75 merge);
-   #77 and #78 independently; check #65 separately.
-3. Keep every flag off in production; enable on staging first.
-4. #84 (D8) stays open until D6 and D7 are done for real.
+#74, #75, #76, #77, #78 and #65 are in `main` (owner-approved). Every flag stays off. Still to do
+before deployment: one full run of the API suite, web unit tests and Playwright specs on `main`;
+enable flags on staging first. #84 (D8) stays open until D6 and D7 are done for real; its nginx and
+`scripts/` gaps are listed above.
