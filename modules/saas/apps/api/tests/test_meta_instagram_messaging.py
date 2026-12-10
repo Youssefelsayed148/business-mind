@@ -9,6 +9,7 @@ not unsupported; dedupe; disconnected accounts forward nothing) and the Instagra
 Graph calls go to a MockGraphTransport; no network.
 """
 
+import logging
 import time
 from collections.abc import Iterator
 from dataclasses import dataclass, field
@@ -17,7 +18,7 @@ from typing import Any
 from uuid import UUID
 
 import pytest
-from sqlalchemy import func, select, update
+from sqlalchemy import delete, func, select, update
 from sqlalchemy.orm import Session
 
 import app.meta.instagram.client as ig_client
@@ -25,7 +26,9 @@ from app.channels.outbound import SendRetry
 from app.core.config import Settings, get_settings
 from app.db.models import (
     ChannelConnection,
+    ChannelCredential,
     ChannelEvent,
+    Contact,
     ContactIdentity,
     Conversation,
     Job,
@@ -35,8 +38,10 @@ from app.db.models import (
 from app.meta.credentials import store_credential
 from app.meta.delivery import get_sender
 from app.meta.events import MetaEvent, dispatch, registered_kinds
-from app.meta.graph import GraphConfig, GraphTimeoutError
+from app.meta.graph import GraphConfig, GraphNetworkError, GraphTimeoutError
 from app.meta.graph.testing import MockGraphTransport
+from app.meta.graph.transport import GraphResponse
+from app.meta.instagram.messaging import MAX_USERNAME_LENGTH, InstagramMessagingClient
 from app.meta.instagram.processors import message_event_id
 from app.meta.registry import load_meta_engine
 from app.meta.webhooks.instagram import parse_instagram
@@ -64,6 +69,17 @@ class IgGraph:
 @pytest.fixture(autouse=True)
 def _engine() -> None:
     load_meta_engine()
+
+
+@pytest.fixture(autouse=True)
+def _no_live_graph(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A first DM looks the sender's username up on Graph. Tests that do not script Graph (no
+    `graph` fixture) get a transport that answers with a network error: never a real call."""
+    monkeypatch.setattr(
+        ig_client,
+        "transport_factory",
+        lambda _config, _host: MockGraphTransport().fail(GraphNetworkError("no network")),
+    )
 
 
 @pytest.fixture
@@ -253,14 +269,30 @@ def test_instagram_dm_is_answered_by_the_bot_natively(
     users, connection, account = native_instagram(app, db, prefix="ig-e2e", settings=settings)
     _patch_success_pipeline(monkeypatch)
 
+    graph.mock.reply({"username": "mona.k", "id": IGSID})  # Many: the sender's username lookup
     body = ig_webhook(IG_ACCOUNT, {"mid": "m_IN1", "text": "Do you ship?"})
     assert deliver(db, settings, body) == ["processed"]
+    lookup = graph.mock.last
+    assert (lookup.method, lookup.path, lookup.params) == (
+        "GET",
+        f"/{IGSID}",
+        {"fields": "username"},
+    )
+    assert (lookup.token, lookup.token_location) == (IG_TOKEN, "query")
     [event] = events(db, connection)
     assert event.payload is not None and event.payload["channel"] == "instagram"
     assert event.payload["external_contact_id"] == IGSID
     assert event.payload["external_conversation_id"] == IGSID
     assert event.payload["type"] == "text"
+    assert event.payload["contact"] == {"handle": "mona.k"}
     _run_event(db, "instagram:m_IN1", settings=settings)
+    contact = db.scalar(
+        select(Contact)
+        .join(ContactIdentity, ContactIdentity.contact_id == Contact.id)
+        .where(ContactIdentity.connection_id == connection.id, ContactIdentity.external_id == IGSID)
+    )
+    assert contact is not None and contact.display_name == "mona.k"
+    assert contact.custom_fields["channel_handle"] == "mona.k"
 
     conversation = db.scalar(
         select(Conversation).where(Conversation.connection_id == connection.id)
@@ -292,11 +324,13 @@ def test_unified_login_accounts_send_through_graph_facebook(
     app: Any, db: Session, graph: IgGraph
 ) -> None:
     settings, _connection, account = quiet_account(app, db, "ig-unified", login="unified")
+    graph.mock.reply({"username": "mona.k"})
     conversation = inbound(db, settings, account, "m_U1")
     message = agent_reply(db, settings, conversation, "Hi")
     graph.mock.reply({"recipient_id": IGSID, "message_id": "m_U-OUT"})
     run_send(db, settings, message)
-    assert graph.hosts == ["facebook"] and message.channel_message_id == "m_U-OUT"
+    # The username lookup and the send both go to graph.facebook.com for Unified Login.
+    assert graph.hosts == ["facebook", "facebook"] and message.channel_message_id == "m_U-OUT"
 
 
 def test_unsupported_dm_is_stored_without_text_and_deduplicated(app: Any, db: Session) -> None:
@@ -317,10 +351,14 @@ def test_one_conversation_per_person_and_replies_to_their_own_id(
     app: Any, db: Session, graph: IgGraph
 ) -> None:
     settings, connection, account = quiet_account(app, db, "ig-igsid")
+    graph.mock.reply({"username": "first.person"}).reply({"username": "other.person"})
     first = inbound(db, settings, account, "m_A1")
     again = inbound(db, settings, account, "m_A2", text="Me again")
     other = inbound(db, settings, account, "m_B1", sender=IGSID_2)
     assert first.id == again.id and other.id != first.id
+    # One lookup per new person: the second DM of a known sender asks Graph nothing.
+    assert [c.path for c in graph.mock.calls] == [f"/{IGSID}", f"/{IGSID_2}"]
+    assert graph.mock.pending == 0
     identities = set(
         db.scalars(
             select(ContactIdentity.external_id).where(
@@ -355,7 +393,9 @@ def test_outside_24h_window_and_too_long_are_refused_without_calling_meta(
     app: Any, db: Session, graph: IgGraph
 ) -> None:
     settings, _connection, account = quiet_account(app, db, "ig-window")
+    graph.mock.reply({"username": "mona.k"})
     conversation = inbound(db, settings, account, "m_W1")
+    graph.mock.calls.clear()  # the username lookup; the sends below must not call Meta
     db.execute(
         update(Message)
         .where(Message.conversation_id == conversation.id, Message.sender_type == "visitor")
@@ -416,3 +456,84 @@ def test_tenant_isolation_dms_never_cross_accounts(app: Any, db: Session) -> Non
     deliver(db, settings, ig_webhook(IG_ACCOUNT, {"mid": "m_ISO", "text": "hi"}))
     assert len(events(db, conn_a)) == 1 and events(db, conn_b) == []
     assert db.scalar(select(func.count(Job.id)).where(Job.type == "channel_inbound")) == 1
+
+
+def _contact_for(db: Session, connection: ChannelConnection, igsid: str) -> Contact:
+    contact = db.scalar(
+        select(Contact)
+        .join(ContactIdentity, ContactIdentity.contact_id == Contact.id)
+        .where(ContactIdentity.connection_id == connection.id, ContactIdentity.external_id == igsid)
+    )
+    assert contact is not None
+    return contact
+
+
+@pytest.mark.parametrize(
+    "answer",
+    [
+        GraphResponse(status_code=400, body={"error": {"code": 230, "message": "No consent"}}),
+        GraphResponse(status_code=200, body={"id": IGSID}),  # no username field
+        GraphResponse(status_code=200, body={"username": "   "}),
+        GraphResponse(status_code=502, body=None, is_json=False),
+        GraphTimeoutError("timed out"),
+        RuntimeError("unexpected"),
+    ],
+)
+def test_failed_username_lookup_never_drops_the_message(
+    app: Any, db: Session, graph: IgGraph, answer: Any, caplog: pytest.LogCaptureFixture
+) -> None:
+    settings, connection, account = quiet_account(app, db, "ig-unfail")
+    if isinstance(answer, GraphResponse):
+        graph.mock._queue.append(answer)
+    else:
+        graph.mock.fail(answer)
+    with caplog.at_level(logging.DEBUG):
+        conversation = inbound(db, settings, account, "m_F1", text="Hello there")
+    [event] = events(db, connection)
+    assert event.payload is not None and event.payload["contact"] == {}
+    assert event.payload["text"] == "Hello there"
+    assert len(graph.mock.calls) == 1 and conversation.channel == "instagram"
+    assert _contact_for(db, connection, IGSID).display_name == "Channel visitor"
+    rendered = " ".join(f"{r.getMessage()} {sorted(vars(r).items())!r}" for r in caplog.records)
+    assert IG_TOKEN not in rendered
+
+
+def test_no_lookup_without_a_token_or_for_a_known_sender(
+    app: Any, db: Session, graph: IgGraph
+) -> None:
+    settings, connection, account = quiet_account(app, db, "ig-unknown")
+    db.execute(delete(ChannelCredential).where(ChannelCredential.connection_id == connection.id))
+    db.commit()
+    inbound(db, settings, account, "m_T1")  # no usable token: no Graph call, message stored
+    assert graph.mock.calls == [] and len(events(db, connection)) == 1
+    inbound(db, settings, account, "m_T2", text="again")  # known sender now: no lookup
+    assert graph.mock.calls == []
+
+
+def test_username_lookup_is_per_connection_and_tenant(
+    app: Any, db: Session, graph: IgGraph
+) -> None:
+    """The same person writing to tenant B's account is unknown there: B looks the name up
+    itself and A's contact is never touched."""
+    settings = meta_settings()
+    _ua, conn_a, acc_a = native_instagram(app, db, prefix="ig-un-a", settings=settings)
+    _ub, conn_b, acc_b = native_instagram(
+        app, db, prefix="ig-un-b", ig_id="17841400000000002", settings=settings
+    )
+    graph.mock.reply({"username": "seen.by.a"}).reply({"username": "seen.by.b"})
+    inbound(db, settings, acc_a, "m_X1")
+    inbound(db, settings, acc_b, "m_X2")
+    assert [c.path for c in graph.mock.calls] == [f"/{IGSID}", f"/{IGSID}"]
+    contact_a = _contact_for(db, conn_a, IGSID)
+    contact_b = _contact_for(db, conn_b, IGSID)
+    assert contact_a.tenant_id == acc_a.tenant_id and contact_a.display_name == "seen.by.a"
+    assert contact_b.tenant_id == acc_b.tenant_id and contact_b.display_name == "seen.by.b"
+
+
+def test_client_username_lookup_mock_mode_and_length() -> None:
+    mock = MockGraphTransport()
+    client = InstagramMessagingClient(mock, GraphConfig(api_version="v26.0", mock_sends=True))
+    assert client.get_username("tok", IGSID) is None and mock.calls == []
+    mock.reply({"username": "x" * 500})
+    live = InstagramMessagingClient(mock, GraphConfig(api_version="v26.0"))
+    assert live.get_username("tok", IGSID) == "x" * MAX_USERNAME_LENGTH
