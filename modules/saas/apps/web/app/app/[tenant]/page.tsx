@@ -15,6 +15,7 @@ import {
   rateDelta,
 } from "@/lib/charts";
 import { ConnectedChannelsCard } from "@/lib/channel-card";
+import { MetaActivityCard } from "@/lib/meta/components";
 import { ChannelIcon } from "@/lib/channel-icon";
 import { QuickConversationDialog } from "@/lib/quick-conversation-dialog";
 import { humanLabel } from "@/lib/labels";
@@ -296,6 +297,7 @@ export default function TenantOverview() {
               </>
             )}
           </div>
+          <MetaActivityCard tenantId={tenant} />
           {canReadKnowledge && !setupDone && (
             <section
               className="overview-setup"

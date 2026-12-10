@@ -1,5 +1,6 @@
 "use client";
 
+import { NativeOrMany, NativeChannelsOverview } from "@/lib/meta/components";
 import { useCallback, useEffect, useState } from "react";
 
 import {
@@ -53,11 +54,11 @@ const TILES: {
 ];
 
 /**
- * Many overview for platform staff (Phase 4B, the first page that reads Many through the
+ * Channels overview (Many proxy) for platform staff (Phase 4B, the first page that reads Many through the
  * SaaS proxy). The /platform layout already refuses non-staff on the server; the proxy
  * and Many check the caller again.
  */
-export default function ManyOverviewPage() {
+function ManyOverviewPage() {
   const [data, setData] = useState<ManyOverview | null>(null);
   const [failure, setFailure] = useState<ManyFailure | null>(null);
 
@@ -85,7 +86,7 @@ export default function ManyOverviewPage() {
   return (
     <>
       <PageHeader
-        title="Many overview"
+        title="Channels overview"
         purpose="Today's activity across the Many channel service. Platform staff only."
       />
       <PageState status={status} homeHref="/platform">
@@ -104,5 +105,15 @@ export default function ManyOverviewPage() {
         )}
       </PageState>
     </>
+  );
+}
+
+/** Native data while META_NATIVE_ENABLED is on; the Many proxy page while it is off (D4b). */
+export default function ChannelsOverviewPage() {
+  return (
+    <NativeOrMany
+      native={() => <NativeChannelsOverview />}
+      many={() => <ManyOverviewPage />}
+    />
   );
 }

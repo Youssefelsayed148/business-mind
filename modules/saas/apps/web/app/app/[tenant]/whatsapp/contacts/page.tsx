@@ -2,7 +2,6 @@
 
 import { useEffect, useMemo, useState } from "react";
 
-import { manyRequest } from "@/lib/many";
 import { PageState } from "@/lib/page-state";
 import { useManyData } from "@/lib/use-many";
 import {
@@ -39,33 +38,26 @@ type ImportResult = {
 };
 
 export default function WhatsappContactsPage() {
-  const { tenantId, account, notify } = useWhatsapp();
+  const { tenantId, account, notify, native, outreach } = useWhatsapp();
   const [searchInput, setSearchInput] = useState("");
   const [search, setSearch] = useState("");
   const [consent, setConsent] = useState("");
   const [selected, setSelected] = useState<string | null>(null);
   const [importing, setImporting] = useState(false);
 
-  // Wait for a pause in typing before asking Many again.
+  // Wait for a pause in typing before asking the server again.
   useEffect(() => {
     const timer = setTimeout(() => setSearch(searchInput.trim()), 300);
     return () => clearTimeout(timer);
   }, [searchInput]);
 
-  const query = useMemo(() => {
-    const params = new URLSearchParams({ account_id: account.id });
-    if (search) params.set("search", search);
-    if (consent) params.set("consent", consent);
-    return params.toString();
-  }, [account.id, search, consent]);
+  const query = useMemo(
+    () => JSON.stringify([native, account.id, search, consent]),
+    [native, account.id, search, consent],
+  );
 
   const { data, status, reload } = useManyData<{ items: WhatsappContact[] }>(
-    () =>
-      manyRequest(
-        { kind: "org", tenantId },
-        "GET",
-        `whatsapp/contacts?${query}`,
-      ),
+    () => outreach.listContacts({ accountId: account.id, search, consent }),
     query,
     {
       isEmpty: (result) => result.items.length === 0,
@@ -220,10 +212,9 @@ function ContactDetail({
   onChanged: () => void;
   notify: (message: string) => void;
 }) {
-  const { tenantId } = useWhatsapp();
+  const { tenantId, outreach } = useWhatsapp();
   const { data, status, reload } = useManyData<WhatsappContactDetail>(
-    () =>
-      manyRequest({ kind: "org", tenantId }, "GET", `whatsapp/contacts/${id}`),
+    () => outreach.getContact(id),
     id,
   );
   const [proof, setProof] = useState("");
@@ -234,12 +225,7 @@ function ContactDetail({
     setBusy(true);
     setError(null);
     try {
-      await manyRequest(
-        { kind: "org", tenantId },
-        "POST",
-        `whatsapp/contacts/${id}/${action}`,
-        { proof: proof.trim() },
-      );
+      await outreach.changeConsent(id, action, proof.trim());
       notify(
         action === "grant"
           ? "Manual permission recorded."
@@ -356,7 +342,7 @@ function ImportForm({
   onClose: () => void;
   onDone: (result: ImportResult) => void;
 }) {
-  const { tenantId, account } = useWhatsapp();
+  const { account, outreach } = useWhatsapp();
   const [file, setFile] = useState<File | null>(null);
   const [confirmed, setConfirmed] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -366,16 +352,11 @@ function ImportForm({
     if (!file || !confirmed) return;
     setBusy(true);
     setError(null);
-    const body = new FormData();
-    body.set("account_id", account.id);
-    body.set("attestation", ATTESTATION);
-    body.set("file", file);
     try {
-      const result = await manyRequest<ImportResult>(
-        { kind: "org", tenantId },
-        "POST",
-        "whatsapp/contacts/import",
-        body,
+      const result: ImportResult = await outreach.importContacts(
+        account.id,
+        ATTESTATION,
+        file,
       );
       onDone(result);
       onClose();

@@ -7,7 +7,7 @@ from contextlib import contextmanager
 from datetime import UTC, datetime
 from uuid import UUID
 
-from sqlalchemy import delete, func, or_, select, text
+from sqlalchemy import Text, cast, delete, func, or_, select, text
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
@@ -155,6 +155,145 @@ def _linked_identities(
     return contact_id, [(UUID(str(conn)), str(ext)) for conn, ext in rows]
 
 
+def _mentions(value: object, identities: set[str]) -> bool:
+    """True when any string or number inside a stored webhook change equals an identity."""
+    if isinstance(value, dict):
+        return any(_mentions(item, identities) for item in value.values())
+    if isinstance(value, list):
+        return any(_mentions(item, identities) for item in value)
+    if isinstance(value, bool) or value is None:
+        return False
+    if isinstance(value, (str, int)):
+        return str(value) in identities
+    return False
+
+
+def _scrub_meta_webhook_payloads(
+    db: Session, tenant_id: UUID, identities: Sequence[tuple[UUID, str]], now: datetime
+) -> int:
+    """Clear stored native Meta webhook changes that carry an erased identity (Phase D, D4b).
+
+    Ported from Many `contact_erasure._erase_webhooks`: a raw change keeps the customer's
+    WhatsApp number or PSID for up to 30 days (retention purge); erasure clears it at once.
+    Only this tenant's changes addressed to the erased connections' Meta accounts are read;
+    the hashed dedupe key stays, so a late Meta retry is still a duplicate. A change not yet
+    processed is closed as ignored (the fence would refuse it anyway).
+    """
+    from app.db.models import MetaChannelAccount
+    from app.meta.webhooks.models import MetaWebhookDelivery
+
+    by_connection: dict[UUID, set[str]] = {}
+    for conn_id, ext_id in identities:
+        by_connection.setdefault(conn_id, set()).add(ext_id)
+    accounts = db.execute(
+        select(MetaChannelAccount.id, MetaChannelAccount.connection_id).where(
+            MetaChannelAccount.tenant_id == tenant_id,
+            MetaChannelAccount.connection_id.in_(list(by_connection)),
+        )
+    ).all()
+    scrubbed = 0
+    for account_id, conn_id in accounts:
+        wanted = by_connection.get(conn_id, set())
+        if not wanted:
+            continue
+        candidates = db.scalars(
+            select(MetaWebhookDelivery)
+            .where(
+                MetaWebhookDelivery.tenant_id == tenant_id,
+                MetaWebhookDelivery.account_id == account_id,
+                MetaWebhookDelivery.payload.is_not(None),
+                or_(
+                    *(cast(MetaWebhookDelivery.payload, Text).contains(ext_id) for ext_id in wanted)
+                ),
+            )
+            .with_for_update()
+        )
+        for delivery in candidates:
+            if not _mentions(delivery.payload, wanted):
+                continue
+            delivery.payload = None
+            if delivery.status == "received":
+                delivery.status = "ignored"
+                delivery.error = "contact_erased"
+                delivery.processed_at = now
+            scrubbed += 1
+    return scrubbed
+
+
+def _scrub_channel_comments(
+    db: Session,
+    tenant_id: UUID,
+    contact_id: UUID | None,
+    identities: Sequence[tuple[UUID, str]],
+    now: datetime,
+) -> int:
+    """Clear stored comments of the erased customer (Phase D, D5b; D4a gap).
+
+    A comment row is the customer's when it is linked to the erased contact, or when its author
+    id is one of the erased identities on the same tenant and Meta account (Instagram comments
+    carry the same id as the DMs). Text, name, author id and the rendered DM are cleared; the row
+    and its comment id stay so a late Meta retry is still a duplicate. A send still waiting is
+    closed as skipped, and the person's cooldowns on those accounts' automations are removed.
+    """
+    from app.db.models import MetaChannelAccount
+    from app.meta.automations.models import CampaignCooldown, ChannelComment, CommentCampaign
+
+    conditions = []
+    if contact_id is not None:
+        conditions.append(ChannelComment.contact_id == contact_id)
+    by_connection: dict[UUID, set[str]] = {}
+    for conn_id, ext_id in identities:
+        by_connection.setdefault(conn_id, set()).add(ext_id)
+    accounts = db.execute(
+        select(MetaChannelAccount.id, MetaChannelAccount.connection_id).where(
+            MetaChannelAccount.tenant_id == tenant_id,
+            MetaChannelAccount.connection_id.in_(list(by_connection)),
+        )
+    ).all()
+    for account_id, conn_id in accounts:
+        conditions.append(
+            (ChannelComment.account_id == account_id)
+            & ChannelComment.author_id.in_(sorted(by_connection[conn_id]))
+        )
+    if not conditions:
+        return 0
+    rows = list(
+        db.scalars(
+            select(ChannelComment)
+            .where(ChannelComment.tenant_id == tenant_id, or_(*conditions))
+            .with_for_update()
+        )
+    )
+    authors: dict[UUID, set[str]] = {}
+    for row in rows:
+        if row.author_id:
+            authors.setdefault(row.account_id, set()).add(row.author_id)
+        row.text = None
+        row.normalized_text = None
+        row.author_name = None
+        row.author_id = None
+        row.reply_text = None
+        row.contact_id = None
+        if row.status in {"received", "queued", "sending", "prompt_sent"}:
+            row.status = "skipped"
+            row.error_code = "contact_erased"
+        row.updated_at = now
+    for account_id, author_ids in authors.items():
+        db.execute(
+            delete(CampaignCooldown).where(
+                CampaignCooldown.tenant_id == tenant_id,
+                CampaignCooldown.author_id.in_(sorted(author_ids)),
+                CampaignCooldown.campaign_id.in_(
+                    select(CommentCampaign.id).where(
+                        CommentCampaign.tenant_id == tenant_id,
+                        CommentCampaign.account_id == account_id,
+                    )
+                ),
+            )
+        )
+    return len(rows)
+
+
 def erase_channel_contact(db: Session, event: ChannelEvent, job_id: UUID) -> None:
     """Erase atomically, retain opaque dedupe, and fence delayed pre-erasure input.
 
@@ -237,7 +376,18 @@ def erase_channel_contact(db: Session, event: ChannelEvent, job_id: UUID) -> Non
             else []
         )
         matches = [ChannelEvent.id == event.id]
+        # Native WhatsApp per-recipient state (24-hour window, consent, welcome) is personal
+        # data keyed by the WA id: it goes with the contact (Phase D, D2a table).
+        from app.meta.whatsapp.models import WhatsappConsent
+
         for conn_id, ext_id in identities:
+            db.execute(
+                delete(WhatsappConsent).where(
+                    WhatsappConsent.tenant_id == tenant_id,
+                    WhatsappConsent.connection_id == conn_id,
+                    WhatsappConsent.wa_id == ext_id,
+                )
+            )
             matches.append(
                 (ChannelEvent.connection_id == conn_id)
                 & (ChannelEvent.payload["external_contact_id"].as_string() == ext_id)
@@ -361,10 +511,13 @@ def erase_channel_contact(db: Session, event: ChannelEvent, job_id: UUID) -> Non
                     Conversation.tenant_id == tenant_id, Conversation.id.in_(conversation_ids)
                 )
             )
+        # Before the contact row goes: its comments are found through contact_id.
+        comments_scrubbed = _scrub_channel_comments(db, tenant_id, contact_id, identities, now)
         if contact_id is not None:
             db.execute(
                 delete(Contact).where(Contact.tenant_id == tenant_id, Contact.id == contact_id)
             )
+        webhook_payloads = _scrub_meta_webhook_payloads(db, tenant_id, identities, now)
         event.status = "processed"
         event.processed_at = now
         event.error_code = None
@@ -380,6 +533,8 @@ def erase_channel_contact(db: Session, event: ChannelEvent, job_id: UUID) -> Non
                 "messages_erased": len(message_ids),
                 "payloads_purged": len(events),
                 "jobs_cancelled": len(jobs),
+                "webhook_payloads_scrubbed": webhook_payloads,
+                "channel_comments_scrubbed": comments_scrubbed,
             },
         )
         # Commit before releasing the session locks; no stale worker may recreate content.

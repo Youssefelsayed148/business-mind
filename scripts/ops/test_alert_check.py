@@ -111,6 +111,21 @@ class ChecksTest(unittest.TestCase):
         self.assertEqual(seen[0], ["echo", "a b", ";", "rm", "-rf", "x"])
 
 
+    def test_signals_command(self):
+        ok = ac.check_signals("python -m scripts.ops_signals", lambda argv, t: (0, "[OK  ] a: 0"))
+        self.assertTrue(ok.ok)
+        out = "[OK  ] a: 0 (limit 1)\n[FAIL] scheduler_lag_seconds: 900 (limit 600)\n"
+        bad = ac.check_signals("x", lambda argv, t: (1, out))
+        self.assertFalse(bad.ok)
+        self.assertIn("scheduler_lag_seconds: 900", bad.detail)
+        self.assertNotIn("[OK", bad.detail)
+        broken = ac.check_signals("x", lambda argv, t: (2, "Signals unavailable"))
+        self.assertEqual((broken.ok, broken.detail), (False, "exit code 2"))
+        results = ac.run_checks({"ALERT_SIGNALS_CMD": "x", "ALERT_DISK_PATHS": ""}, 0.0,
+                                run=lambda argv, t: (1, out))
+        self.assertEqual([r.name for r in results], ["signals"])
+
+
 class DecideTest(unittest.TestCase):
     F = [ac.Result("a", False, "x")]
 

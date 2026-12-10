@@ -1,6 +1,7 @@
 """Staff lifecycle and client-safe read routes for delegated channels."""
 
 import ipaddress
+import json
 import re
 import secrets
 from datetime import UTC, datetime, timedelta
@@ -8,12 +9,14 @@ from typing import Annotated, Literal, cast
 from urllib.parse import urlsplit
 from uuid import UUID, uuid4
 
-from fastapi import APIRouter, Depends, Query, status
+from fastapi import APIRouter, Depends, Query, Request, status
 from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session as OrmSession
+from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app.auth import cookies
+from app.auth.security import hash_token
 from app.channels import internal_channel_policy
 from app.channels.health import check_health, effective_health
 from app.channels.secrets import encrypt_secret
@@ -21,7 +24,7 @@ from app.core.audit import record_audit
 from app.core.config import Settings, get_settings
 from app.core.errors import ApiError
 from app.core.tenancy import TenantContextDep
-from app.db.models import Bot, ChannelConnection, User
+from app.db.models import Bot, ChannelConnection, Tenant, User
 from app.db.session import get_session
 from app.identity.locations import location_filter, validate_locations_in_tenant
 from app.platform.staff import PlatformStaffDep
@@ -522,6 +525,161 @@ def rotate_channel_secret(
     db.commit()
     db.refresh(connection)
     return CreatedConnectionOut(**_staff_out(connection).model_dump(), secret=secret)
+
+
+class DelegationConnectedOut(StaffConnectionOut):
+    delegation: Literal["enabled"] = "enabled"
+
+
+_DELEGATION_PLATFORMS = {"messenger": "facebook", "whatsapp": "whatsapp"}
+
+
+def _push_delegation_to_many(
+    *,
+    db: OrmSession,
+    settings: Settings,
+    request: Request,
+    staff: User,
+    tenant: Tenant,
+    path: str,
+    body: bytes,
+) -> None:
+    """One PATCH to Many's delegation route as the signed-in staff user. Raises ApiError."""
+    # Imported here, not at the top: many_proxy imports app.channels.outbound, which imports this
+    # module, so a top-level import is a cycle that stops the API from starting.
+    from app.identity import many_proxy
+
+    token_hash = cookies.read_session_token(request, settings)
+    session_hash = hash_token(token_hash) if token_hash else None
+    key = many_proxy.token_key(staff, org_id=tenant.id, staff=True, fingerprint="staff")
+    headers = {"content-type": "application/json", "accept": "application/json"}
+    for attempt in (1, 2):
+        try:
+            token = many_proxy.many_token(
+                db,
+                settings,
+                staff,
+                org_id=tenant.id,
+                staff=True,
+                fingerprint="staff",
+                session_token_hash=session_hash,
+            )
+            result = many_proxy.forward(
+                settings,
+                token=token,
+                workspace_id=tenant.many_workspace_id,
+                method="PATCH",
+                path=path,
+                query="",
+                request_headers=headers,
+                body=body,
+            )
+        except many_proxy.ManyUnavailable as exc:
+            raise many_proxy.unavailable() from exc
+        if result.status == 401 and attempt == 1:
+            many_proxy.drop_token(key)
+            continue
+        if result.status == 200:
+            return
+        if result.status in (401, 403) or result.status >= 500:
+            raise many_proxy.unavailable()
+        # Many's answer is not echoed: it is not meant for this caller to relay.
+        raise ApiError(
+            422,
+            "DELEGATION_REFUSED",
+            f"Many did not accept the delegation settings (status {result.status}).",
+        )
+    raise many_proxy.unavailable()  # pragma: no cover
+
+
+@router.post(
+    "/api/v1/platform/channel-connections/{connection_id}/connect-delegation",
+    response_model=DelegationConnectedOut,
+)
+def connect_channel_delegation(
+    connection_id: UUID,
+    request: Request,
+    _csrf: CsrfOk,
+    staff: PlatformStaffDep,
+    db: DbSession,
+    settings: CurrentSettings,
+) -> DelegationConnectedOut:
+    """Turn on SaaS delegation for a Facebook or WhatsApp connection in one step.
+
+    A fresh secret is made in memory, sent to Many over the server-side proxy together with the
+    connection id and this API's public URL, and only after Many accepts is it stored (encrypted)
+    here. The secret is never returned or logged. If Many refuses, nothing is stored here.
+    Off (404) unless CHANNEL_AUTO_DELEGATE_ENABLED and the Many proxy are on.
+    """
+    if not (
+        settings.channel_auto_delegate_enabled
+        and settings.many_proxy_enabled
+        and settings.identity_v2_enabled
+        and settings.sso_issuer_enabled
+    ):
+        raise StarletteHTTPException(status_code=404, detail="Not Found")
+    connection = _require_connection(db, connection_id, lock=False)
+    platform = _DELEGATION_PLATFORMS.get(connection.channel)
+    if platform is None:
+        raise ApiError(
+            422,
+            "CHANNEL_NOT_SUPPORTED",
+            "Automatic delegation supports Facebook and WhatsApp only.",
+        )
+    if connection.status == "revoked":
+        raise ApiError(409, "CONNECTION_REVOKED", "A revoked connection cannot be delegated.")
+    if not connection.many_channel_ref:
+        raise ApiError(
+            422, "CHANNEL_REF_REQUIRED", "Set the Many channel reference before connecting."
+        )
+    tenant = db.get(Tenant, connection.tenant_id)
+    if tenant is None or tenant.many_workspace_id is None:
+        raise ApiError(409, "TENANT_NOT_MAPPED", "This organization has no Many workspace.")
+    secret = secrets.token_urlsafe(32)
+    try:
+        ciphertext = encrypt_secret(secret, settings.channel_secret_encryption_keys)
+    except ValueError as exc:
+        raise ApiError(
+            503, "CHANNEL_ENCRYPTION_UNAVAILABLE", "Channel secret encryption is unavailable."
+        ) from exc
+    body = json.dumps(
+        {
+            "saas_connection_id": str(connection.id),
+            "saas_base_url": settings.channel_saas_public_url,
+            "secret": secret,
+            "saas_delegation_enabled": True,
+        }
+    ).encode("utf-8")
+    # Many first: the token exchange commits its own rate-limit row, so nothing about this
+    # connection may be staged before this call returns.
+    _push_delegation_to_many(
+        db=db,
+        settings=settings,
+        request=request,
+        staff=staff,
+        tenant=tenant,
+        path=f"{platform}/accounts/{connection.many_channel_ref}/saas-delegation",
+        body=body,
+    )
+    del body
+    connection = _require_connection(db, connection_id, lock=True)
+    now = datetime.now(UTC)
+    connection.prev_secret_ciphertext = connection.secret_ciphertext
+    connection.prev_secret_expires_at = now + timedelta(hours=24)
+    connection.secret_ciphertext = ciphertext
+    connection.secret_key_version += 1
+    connection.secret_rotated_at = now
+    connection.updated_at = now
+    _audit(
+        db,
+        connection=connection,
+        actor=staff,
+        action="delegation_connected",
+        metadata={"secret_key_version": connection.secret_key_version, "platform": platform},
+    )
+    db.commit()
+    db.refresh(connection)
+    return DelegationConnectedOut(**_staff_out(connection).model_dump())
 
 
 @router.get(

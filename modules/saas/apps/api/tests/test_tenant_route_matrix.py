@@ -10,6 +10,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import select
 
 from app.core.config import get_settings
+from app.core.permissions import _WA_OUTREACH, _WA_OUTREACH_ROUTES
 from app.core.tenancy import ROLE_LEVELS
 from app.db.models import (
     Bot,
@@ -79,6 +80,68 @@ FLAG_ON_ONLY_ROUTES = {
     ("POST", "/api/v1/tenants/{tenant_id}/team/members/{user_id}/mfa-reset"),
     ("POST", "/api/v1/tenants/{tenant_id}/agency/grants"),
     ("DELETE", "/api/v1/tenants/{tenant_id}/agency/grants/{grant_id}"),
+    # Phase D2a native WhatsApp: 404 while META_NATIVE_ENABLED is off (the test default).
+    ("GET", "/api/v1/tenants/{tenant_id}/meta/whatsapp/connect/start"),
+    ("POST", "/api/v1/tenants/{tenant_id}/meta/whatsapp/connect/callback"),
+    ("GET", "/api/v1/tenants/{tenant_id}/meta/whatsapp/accounts"),
+    ("GET", "/api/v1/tenants/{tenant_id}/meta/whatsapp/accounts/{account_id}"),
+    ("PATCH", "/api/v1/tenants/{tenant_id}/meta/whatsapp/accounts/{account_id}/ai-settings"),
+    ("DELETE", "/api/v1/tenants/{tenant_id}/meta/whatsapp/accounts/{account_id}"),
+    ("DELETE", "/api/v1/tenants/{tenant_id}/meta/whatsapp/accounts/{account_id}/hard"),
+    ("GET", "/api/v1/tenants/{tenant_id}/meta/accounts"),
+    # Phase D2b native WhatsApp outreach (same flag).
+    *((method, _WA_OUTREACH + suffix) for method, suffix, _ in _WA_OUTREACH_ROUTES),
+    # Phase D2c WhatsApp campaigns and outreach health: same flag.
+    ("GET", "/api/v1/tenants/{tenant_id}/meta/whatsapp/campaigns"),
+    ("POST", "/api/v1/tenants/{tenant_id}/meta/whatsapp/campaigns"),
+    ("GET", "/api/v1/tenants/{tenant_id}/meta/whatsapp/campaigns/{campaign_id}"),
+    ("PATCH", "/api/v1/tenants/{tenant_id}/meta/whatsapp/campaigns/{campaign_id}"),
+    ("POST", "/api/v1/tenants/{tenant_id}/meta/whatsapp/campaigns/{campaign_id}/dry-run"),
+    ("POST", "/api/v1/tenants/{tenant_id}/meta/whatsapp/campaigns/{campaign_id}/start"),
+    ("POST", "/api/v1/tenants/{tenant_id}/meta/whatsapp/campaigns/{campaign_id}/pause"),
+    ("POST", "/api/v1/tenants/{tenant_id}/meta/whatsapp/campaigns/{campaign_id}/resume"),
+    ("POST", "/api/v1/tenants/{tenant_id}/meta/whatsapp/campaigns/{campaign_id}/cancel"),
+    ("GET", "/api/v1/tenants/{tenant_id}/meta/whatsapp/campaigns/{campaign_id}/stats"),
+    ("GET", "/api/v1/tenants/{tenant_id}/meta/whatsapp/health"),
+    ("POST", "/api/v1/tenants/{tenant_id}/meta/whatsapp/health/{account_id}/refresh"),
+    ("PATCH", "/api/v1/tenants/{tenant_id}/meta/whatsapp/outreach-settings/{account_id}"),
+    # Phase D3a native Facebook Pages: 404 while META_NATIVE_ENABLED is off.
+    ("GET", "/api/v1/tenants/{tenant_id}/meta/facebook/connect/start"),
+    ("POST", "/api/v1/tenants/{tenant_id}/meta/facebook/connect/callback"),
+    ("GET", "/api/v1/tenants/{tenant_id}/meta/facebook/pages"),
+    ("GET", "/api/v1/tenants/{tenant_id}/meta/facebook/pages/{account_id}"),
+    ("PATCH", "/api/v1/tenants/{tenant_id}/meta/facebook/pages/{account_id}/ai-settings"),
+    ("DELETE", "/api/v1/tenants/{tenant_id}/meta/facebook/pages/{account_id}"),
+    ("DELETE", "/api/v1/tenants/{tenant_id}/meta/facebook/pages/{account_id}/hard"),
+    ("GET", "/api/v1/tenants/{tenant_id}/meta/automations"),
+    ("POST", "/api/v1/tenants/{tenant_id}/meta/automations"),
+    ("GET", "/api/v1/tenants/{tenant_id}/meta/automations/conflicts"),
+    ("GET", "/api/v1/tenants/{tenant_id}/meta/automations/{automation_id}"),
+    ("PATCH", "/api/v1/tenants/{tenant_id}/meta/automations/{automation_id}"),
+    ("DELETE", "/api/v1/tenants/{tenant_id}/meta/automations/{automation_id}"),
+    ("POST", "/api/v1/tenants/{tenant_id}/meta/automations/{automation_id}/activate"),
+    ("POST", "/api/v1/tenants/{tenant_id}/meta/automations/{automation_id}/pause"),
+    ("GET", "/api/v1/tenants/{tenant_id}/meta/automations/{automation_id}/log"),
+    ("POST", "/api/v1/tenants/{tenant_id}/meta/automations/{automation_id}/clone"),
+    ("POST", "/api/v1/tenants/{tenant_id}/meta/automations/{automation_id}/simulate"),
+    ("POST", "/api/v1/tenants/{tenant_id}/meta/automations/{automation_id}/keywords"),
+    (
+        "DELETE",
+        "/api/v1/tenants/{tenant_id}/meta/automations/{automation_id}/keywords/{keyword_id}",
+    ),
+    # Phase D4b client activity card: 404 while META_NATIVE_ENABLED is off.
+    ("GET", "/api/v1/tenants/{tenant_id}/meta/overview"),
+    # Phase D5a native Instagram accounts: 404 while META_NATIVE_ENABLED is off.
+    ("GET", "/api/v1/tenants/{tenant_id}/meta/instagram/connect/start"),
+    ("POST", "/api/v1/tenants/{tenant_id}/meta/instagram/connect/callback"),
+    ("GET", "/api/v1/tenants/{tenant_id}/meta/instagram/accounts"),
+    ("GET", "/api/v1/tenants/{tenant_id}/meta/instagram/accounts/{account_id}"),
+    ("PATCH", "/api/v1/tenants/{tenant_id}/meta/instagram/accounts/{account_id}/ai-settings"),
+    ("DELETE", "/api/v1/tenants/{tenant_id}/meta/instagram/accounts/{account_id}"),
+    ("DELETE", "/api/v1/tenants/{tenant_id}/meta/instagram/accounts/{account_id}/hard"),
+    ("GET", "/api/v1/tenants/{tenant_id}/meta/instagram/accounts/{account_id}/media"),
+    # Phase B entitlement read: 404 while ENTITLEMENTS_ENFORCED is off (the default).
+    ("GET", "/api/v1/tenants/{tenant_id}/entitlements"),
 }
 
 
@@ -189,6 +252,12 @@ def test_every_openapi_route_role_and_cross_tenant(
         grant_id=uuid4(),
         link_id=uuid4(),
         case_id=uuid4(),
+        account_id=uuid4(),
+        template_id=uuid4(),
+        qr_id=uuid4(),
+        campaign_id=uuid4(),
+        automation_id=uuid4(),
+        keyword_id=uuid4(),
     )
     extra, extra_payload = logged_in(app, "matrix-target@example.com")
     db.add(Membership(tenant_id=tid, user_id=UUID(extra_payload["id"]), role="viewer"))
@@ -450,7 +519,7 @@ def test_exact_route_contract_and_operator_knowledge(app: Any) -> None:
         for method, operation in methods.items()
         if method.upper() in {"GET", "POST", "PUT", "PATCH", "DELETE"}
     }
-    assert len(actual) == len(TENANT_ROUTE_ROLES) == 108
+    assert len(actual) == len(TENANT_ROUTE_ROLES) == 178
     assert actual == TENANT_ROUTE_ROLES
     base = "/api/v1/tenants/{tenant_id}/bots/{bot_id}"
     for suffix in (

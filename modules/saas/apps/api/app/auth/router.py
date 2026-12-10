@@ -37,6 +37,8 @@ CsrfOk = Annotated[None, Depends(cookies.require_csrf)]
 @router.get("/config")
 def auth_config(settings: CurrentSettings) -> dict[str, bool]:
     config = {"self_serve_signup": settings.self_serve_signup}
+    # Phase D: the web shows native Meta screens only when the engine is on.
+    config["meta_native"] = settings.meta_native_enabled
     if settings.identity_v2_enabled:
         # Only when on, so the answer is byte-for-byte what it was with the flag off: the web
         # app uses it to offer password reset and two-step verification (Phase 4E).
@@ -88,6 +90,8 @@ def register(
     if settings.self_serve_signup and not body.invite_token:
         signup_guards.refuse_disposable(settings, body.email)
         signup_guards.enforce_register_limits(db, settings, email=body.email, ip=client_ip(request))
+        signup_guards.refuse_honeypot(settings, body.website)
+        signup_guards.refuse_weak_password(settings, email=body.email, password=body.password)
     user, token = service.register(body.email, body.password, invite_token=body.invite_token)
     if settings.email_verification_enabled and not email_verification.is_verified(user):
         email_verification.send_verification(db, settings, user, ip=client_ip(request))

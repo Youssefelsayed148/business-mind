@@ -7,6 +7,8 @@ import { useMemo, useState } from "react";
 import { FacebookCampaignForm } from "@/lib/many-facebook/campaign-form";
 import type { CampaignPage, FacebookCampaign } from "@/lib/many-facebook/types";
 import { manyRequest, type ManyScope } from "@/lib/many";
+import { useMetaNative } from "@/lib/meta";
+import { MetaLoading } from "@/lib/meta/components";
 import { orgRoleSatisfies } from "@/lib/org-role";
 import { PageState } from "@/lib/page-state";
 import {
@@ -33,7 +35,33 @@ interface CampaignData {
  * Everyone reads. Manager and above create, edit, pause and manage keywords
  * (campaigns.manage); Admin and above delete (campaigns.run).
  */
+/**
+ * D4a: with `meta_native` on, Facebook comment campaigns are the native automations, kept
+ * in one place (`/app/{tenant}/automations`); this tab only points there. Off: Many's
+ * campaigns below, unchanged.
+ */
 export default function FacebookCampaignsPage() {
+  const params = useParams<{ tenant: string }>();
+  const flag = useMetaNative();
+  if (flag.loading) return <MetaLoading />;
+  if (flag.enabled)
+    return (
+      <div data-testid="fb-campaigns-moved">
+        <PageHeader
+          title="Facebook campaigns"
+          purpose="Comment campaigns now live with every other automation."
+        />
+        <p>
+          <Link href={`/app/${params.tenant}/automations`}>
+            Open Automations
+          </Link>
+        </p>
+      </div>
+    );
+  return <ManyFacebookCampaigns />;
+}
+
+function ManyFacebookCampaigns() {
   const params = useParams<{ tenant: string }>();
   const tenantId = params.tenant;
   const scope = useMemo<ManyScope>(

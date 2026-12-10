@@ -16,6 +16,13 @@ import type {
   WhatsappAccount,
 } from "@/lib/many-channels/types";
 import { manyFailureKind, manyRequest, type ManyScope } from "@/lib/many";
+import { useMetaNative } from "@/lib/meta";
+import {
+  FacebookPagesPanel,
+  InstagramAccountsPanel,
+  MetaLoading,
+  WhatsappNumbersPanel,
+} from "@/lib/meta/components";
 import { orgRoleSatisfies } from "@/lib/org-role";
 import { PageState } from "@/lib/page-state";
 import { Notice, PageHeader } from "@/lib/ui";
@@ -32,13 +39,48 @@ interface Accounts {
 }
 
 /**
- * Facebook Pages and WhatsApp numbers of one organization, through the SaaS proxy.
- * Everyone with channel access reads. Admin connects and disconnects and edits AI and
- * delegation; Owner may delete for good. Instagram shows once Many's organization-wide Meta view is on; it is read from the same account list.
+ * One Channels page for every platform. With the native engine on (META_NATIVE_ENABLED),
+ * Business Mind serves Instagram, Facebook Pages and WhatsApp numbers itself and the page
+ * makes no Many call. With it off, the Many proxy sections are shown as before.
  */
 export default function ChannelsPage() {
   const params = useParams<{ tenant: string }>();
   const tenantId = params.tenant;
+  const home = `/app/${tenantId}`;
+  const flag = useMetaNative();
+
+  return (
+    <>
+      <PageHeader
+        title="Channels"
+        purpose="Instagram accounts, Facebook Pages and WhatsApp numbers connected to this organization."
+      />
+      {flag.loading ? (
+        <MetaLoading />
+      ) : flag.enabled ? (
+        <div data-testid="channels-native">
+          <InstagramAccountsPanel
+            tenantId={tenantId}
+            homeHref={home}
+            returnTo={`${home}/channels`}
+          />
+          <FacebookPagesPanel tenantId={tenantId} homeHref={home} />
+          <WhatsappNumbersPanel tenantId={tenantId} homeHref={home} />
+        </div>
+      ) : (
+        <ManyChannelSections tenantId={tenantId} />
+      )}
+    </>
+  );
+}
+
+/**
+ * Facebook Pages and WhatsApp numbers of one organization, through the SaaS proxy to Many
+ * (native engine off). Everyone with channel access reads. Admin connects and disconnects
+ * and edits AI and delegation; Owner may delete for good. Instagram shows once Many's
+ * organization-wide Meta view is on; it is read from the same account list.
+ */
+function ManyChannelSections({ tenantId }: { tenantId: string }) {
   const scope = useMemo<ManyScope>(
     () => ({ kind: "org", tenantId }),
     [tenantId],
@@ -68,10 +110,6 @@ export default function ChannelsPage() {
 
   return (
     <>
-      <PageHeader
-        title="Channels"
-        purpose="Instagram accounts, Facebook Pages and WhatsApp numbers connected to this organization."
-      />
       {note && (
         <div data-testid="channels-note">
           <Notice message={note.text} tone={note.tone} scope="item" />

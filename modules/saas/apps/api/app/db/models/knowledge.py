@@ -60,7 +60,9 @@ class Job(Base):
 
     id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
     tenant_id: Mapped[UUID] = mapped_column(nullable=False)
-    bot_id: Mapped[UUID] = mapped_column(nullable=False)
+    # NULL only for Meta channel jobs (type 'meta_*', ADR-028, ck_jobs_bot_required). Typed as
+    # UUID because every bot handler only ever receives its own non-meta job types.
+    bot_id: Mapped[UUID] = mapped_column(nullable=True)
     type: Mapped[str] = mapped_column(Text, nullable=False)
     status: Mapped[str] = mapped_column(Text, nullable=False, default="pending")
     payload: Mapped[dict[str, object]] = mapped_column(JSONB, nullable=False, default=dict)
@@ -91,8 +93,11 @@ class Job(Base):
         CheckConstraint(
             "type IN ('ingest_batch', 'retention_purge', 'follow_up_delivery', "
             "'sentiment_classify', 'reembed_backfill', 'channel_inbound', "
-            "'channel_send', 'channel_health_poll')",
+            "'channel_send', 'channel_health_poll') OR left(type, 5) = 'meta_'",
             name="ck_jobs_type",
+        ),
+        CheckConstraint(
+            "bot_id IS NOT NULL OR left(type, 5) = 'meta_'", name="ck_jobs_bot_required"
         ),
         CheckConstraint(
             "status IN ('pending', 'running', 'succeeded', 'failed', 'cancelled')",

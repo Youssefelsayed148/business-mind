@@ -133,12 +133,35 @@ export interface ChannelBreakdownRow {
 
 const CONTACTS = (tenantId: string) => `tenants/${tenantId}/contacts`;
 
-export async function listContacts(
-  tenantId: string,
-  filters: { channel?: string } = {},
-): Promise<Contact[]> {
+/** Contact list filters: a channel, and where the contact came from. */
+export interface ContactFilters {
+  channel?: string;
+  /** `channel_lead` (WhatsApp, Messenger, Instagram), `website` or `manual`. */
+  source?: string;
+}
+
+function contactFilterQuery(filters: ContactFilters): URLSearchParams {
   const query = new URLSearchParams();
   if (filters.channel) query.set("channel", filters.channel);
+  if (filters.source) query.set("source", filters.source);
+  return query;
+}
+
+/** Same-origin link to the contacts CSV export with the list's filters. */
+export function contactsExportUrl(
+  tenantId: string,
+  filters: ContactFilters = {},
+): string {
+  const query = contactFilterQuery(filters);
+  const suffix = query.size ? `?${query.toString()}` : "";
+  return `/api/v1/tenants/${tenantId}/contacts/export.csv${suffix}`;
+}
+
+export async function listContacts(
+  tenantId: string,
+  filters: ContactFilters = {},
+): Promise<Contact[]> {
+  const query = contactFilterQuery(filters);
   const suffix = query.size ? `?${query.toString()}` : "";
   const result = await api<{ contacts: Contact[] }>(
     `${CONTACTS(tenantId)}${suffix}`,
@@ -292,6 +315,8 @@ export function authConfig(): Promise<{
   data_unification?: boolean;
   /** Present (true) only while client-owned bots are on (W2). */
   client_owned_bots?: boolean;
+  /** True while META_NATIVE_ENABLED is on (Phase D): Meta channels run in Business Mind. */
+  meta_native?: boolean;
 }> {
   return api<{
     self_serve_signup: boolean;
@@ -300,6 +325,7 @@ export function authConfig(): Promise<{
     identity_v2?: boolean;
     data_unification?: boolean;
     client_owned_bots?: boolean;
+    meta_native?: boolean;
   }>("auth/config");
 }
 
@@ -765,6 +791,20 @@ export async function rotateChannelSecret(
   });
 }
 
+/**
+ * Staff "Connect to SaaS" (Facebook and WhatsApp): the server makes a new secret, hands it to
+ * Many itself and turns delegation on. No secret ever reaches the browser. Answers 404 while
+ * CHANNEL_AUTO_DELEGATE_ENABLED is off.
+ */
+export async function connectChannelDelegation(
+  connectionId: string,
+): Promise<PlatformChannelConnection & { delegation: "enabled" }> {
+  return api(`platform/channel-connections/${connectionId}/connect-delegation`, {
+    method: "POST",
+    body: {},
+  });
+}
+
 /** Staff "Check now": one signed pull to Many; returns the updated state. */
 export async function checkChannelHealth(
   connectionId: string,
@@ -1181,10 +1221,17 @@ export async function register(
   email: string,
   password: string,
   inviteToken?: string,
+  website?: string,
 ): Promise<Me> {
   return api<Me>("auth/register", {
     method: "POST",
-    body: { email, password, invite_token: inviteToken },
+    // `website` is the A6 honeypot: sent only when something filled the hidden field.
+    body: {
+      email,
+      password,
+      invite_token: inviteToken,
+      ...(website ? { website } : {}),
+    },
   });
 }
 

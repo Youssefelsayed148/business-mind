@@ -3,7 +3,7 @@
 import { usePathname } from "next/navigation";
 
 const ROUTES: [RegExp, string][] = [
-  [/^\/platform\/many$/, "Many overview"],
+  [/^\/platform\/many$/, "Channels overview"],
   [/^\/platform\/leads$/, "Leads"],
   [/^\/platform\/messages$/, "Messages"],
   [/^\/platform\/logs$/, "Logs"],
@@ -25,6 +25,10 @@ const ROUTES: [RegExp, string][] = [
   [/\/whatsapp\/qr-codes$/, "WhatsApp QR codes"],
   [/\/facebook\/campaigns$/, "Facebook campaigns"],
   [/\/facebook\/pages$/, "Facebook Pages"],
+  [/\/app\/[^/]+\/instagram\/accounts\/[^/]+$/, "Instagram account"],
+  [/\/app\/[^/]+\/instagram\/accounts$/, "Instagram accounts"],
+  [/\/app\/[^/]+\/instagram\/automations$/, "Instagram automations"],
+  [/^\/connect\/instagram$/, "Connecting Instagram"],
   [/\/automations$/, "Automations"],
   [/\/assistant$/, "Assistant"],
   [/^\/opt-in\/[^/]+$/, "Confirm WhatsApp messages"],
@@ -47,9 +51,13 @@ const ROUTES: [RegExp, string][] = [
   [/^\/platform$/, "Organizations"],
   [/^\/app$/, "Workspaces"],
   [/^\/app\/[^/]+$/, "Overview"],
+  [/^\/app\/[^/]+\/setup$/, "Setup"],
   [/\/settings\/members$/, "Team"],
   [/\/settings\/data$/, "Data and audit"],
   [/\/settings\/requests$/, "Request a change"],
+  [/\/settings\/billing$/, "Billing"],
+  [/\/settings\/upgrade$/, "Plans"],
+  [/\/settings\/payment-needed$/, "Payment needed"],
   [/\/inbox\/[^/]+$/, "Conversation · Inbox"],
   [/\/inbox$/, "Inbox"],
   [/\/contacts\/links$/, "People across channels"],

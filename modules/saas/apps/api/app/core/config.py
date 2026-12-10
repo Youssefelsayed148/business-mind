@@ -53,6 +53,36 @@ class Settings(BaseSettings):
     # Phase 5: link Many leads to SaaS contacts (docs/DATA-UNIFICATION.md). Off: every route 404.
     data_unification_enabled: bool = False
     many_api_base_url: str = ""
+    # One-step "connect to SaaS" for Facebook and WhatsApp channels (default off: the route
+    # answers 404). Needs the Many proxy and the public https URL Many uses to reach this API.
+    channel_auto_delegate_enabled: bool = False
+    channel_saas_public_url: str = ""
+    # --- Phase D: native Meta channel engine (docs/PHASE-D-PLAN.md) ---
+    # Off = behaviour identical to today: no native Meta route answers, no Meta schedule runs.
+    meta_native_enabled: bool = False
+    # Comma-separated Fernet keys for Meta access tokens, newest first (D0 decision 2).
+    meta_token_encryption_keys: SecretStr | None = Field(default=None, repr=False)
+    meta_app_id: str = ""
+    # Comma-separated app secrets; webhook signatures are accepted from any of them.
+    meta_app_secrets: SecretStr | None = Field(default=None, repr=False)
+    meta_webhook_verify_token: SecretStr | None = Field(default=None, repr=False)
+    meta_graph_api_version: str = "v26.0"
+    meta_graph_timeout_seconds: float = Field(default=15.0, gt=0, le=60)
+    meta_oauth_state_ttl_seconds: int = Field(default=600, ge=60, le=3600)
+    meta_public_base_url: str = ""
+    whatsapp_embedded_signup_config_id: str = ""
+    facebook_login_config_id: str = ""
+    # Instagram (D5a). Unified Login = Facebook Login for Business with this config id on the
+    # Meta app above; Instagram Login (legacy) uses the Instagram app id/secret below (blank
+    # falls back to META_APP_ID / the first META_APP_SECRETS entry). The redirect URI is the
+    # web page Meta sends the browser back to; it must be registered in the Meta app.
+    instagram_unified_config_id: str = ""
+    instagram_app_id: str = ""
+    instagram_app_secret: SecretStr | None = Field(default=None, repr=False)
+    instagram_oauth_redirect_uri: str = ""
+    # Seconds between scheduler checks in the worker loop.
+    scheduler_poll_seconds: float = Field(default=5.0, ge=0.5, le=300)
+    scheduler_lease_seconds: int = Field(default=600, ge=30, le=7200)
     # How long a Many session token is reused; Many's own token lives 10 minutes by default.
     many_proxy_token_cache_seconds: int = Field(default=420, ge=30, le=540)
     # Per user, per minute, across every proxied Many call (G-06). 0 turns the limit off.
@@ -84,8 +114,11 @@ class Settings(BaseSettings):
     signup_email_hourly_limit: int = Field(default=3, ge=1, le=1000)
     signup_global_hourly_limit: int = Field(default=200, ge=1, le=100000)
     provision_ip_hourly_limit: int = Field(default=5, ge=1, le=1000)
-    # Decision D7: the self-serve creator becomes the organization's Owner (not just Admin).
-    signup_creator_owner: bool = False
+    # Decision D3 (docs/BUSINESS-MIND-STANDALONE-PLAN.md, earlier D7): the self-serve creator
+    # becomes the organization's Owner (org_role "owner", legacy role "admin"). On by default;
+    # SIGNUP_CREATOR_OWNER=false restores the old Admin-only creator. Staff-created
+    # organizations are not affected (their first person is invited as Admin).
+    signup_creator_owner: bool = True
     # Decision D2: refuse a reviewed list of disposable mail domains at signup and resend.
     signup_block_disposable: bool = False
     # W1.4: the setup wizard API (GET/POST /api/v1/onboarding/...). Off: those routes answer 404.
@@ -99,6 +132,18 @@ class Settings(BaseSettings):
     # HMAC key for confirmation tokens of assistant proposals. Required while the flag is on.
     assistant_signing_key: SecretStr | None = Field(default=None, repr=False)
     assistant_asks_per_hour: int = 30
+    # --- Phase B: plans, entitlements, payment structure (docs/POST-D-PLAN.md) ---
+    # Off = behaviour identical to today: no gated route checks a plan or a lifecycle state and
+    # GET /tenants/{id}/entitlements answers 404 (the web keeps every lock screen hidden).
+    entitlements_enforced: bool = False
+    # Provider-neutral billing webhook receiver skeleton (B5). Off: POST /api/billing/webhook/*
+    # answers 404. No provider is chosen (owner decision D1 open). While on, every event must carry
+    # `X-Billing-Signature: sha256=<hex HMAC-SHA256 of the raw body>` under BILLING_WEBHOOK_SECRET;
+    # without a secret every event is refused (403). A provider adapter may replace this check.
+    billing_webhook_enabled: bool = False
+    billing_webhook_secret: SecretStr | None = Field(default=None, repr=False)
+    # Comma-separated provider names the receiver accepts while on; empty accepts none.
+    billing_webhook_providers: str = ""
     client_playground_daily_limit: int = Field(default=50, ge=1, le=100000)
     public_base_url: str = "http://localhost:3000"
     # Identity-v2 credentials and sessions (design 6.3 to 6.6, D9). Only read with the flag on.
@@ -135,6 +180,14 @@ class Settings(BaseSettings):
     # count, per user, in the same Postgres-backed fixed-window service.
     change_password_rate_limit_attempts: int = Field(default=5, ge=1, le=1000)
     change_password_rate_limit_window_seconds: int = Field(default=300, ge=1, le=86400)
+
+    # A6 sign-up hardening (docs/A6-SIGNUP-HARDENING.md). The daily breaker and the honeypot
+    # ride on SIGNUP_GUARDS_ENABLED (off by default); the weak-password refusal has its own flag
+    # (off by default) so turning it on is a separate, reversible decision.
+    signup_global_daily_limit: int = Field(default=1000, ge=1, le=1000000)
+    signup_block_weak_passwords: bool = False
+    # OpenAPI schema and /docs, /redoc. None: on in development and test, off in production.
+    api_docs_enabled: bool | None = None
 
     # --- P2 knowledge ingestion (docs/14 §3–§5 defaults; composable via env) ---
     # Local-disk storage root for uploaded files (shared volume in Compose).
@@ -307,7 +360,9 @@ def validate_startup_settings(settings: Settings) -> None:
         settings.assistant_signing_key is None
         or len(settings.assistant_signing_key.get_secret_value()) < 32
     ):
-        raise RuntimeError("ASSISTANT_ENABLED needs ASSISTANT_SIGNING_KEY (at least 32 characters).")
+        raise RuntimeError(
+            "ASSISTANT_ENABLED needs ASSISTANT_SIGNING_KEY (at least 32 characters)."
+        )
     if settings.email_verification_required and not settings.email_verification_enabled:
         raise RuntimeError("EMAIL_VERIFICATION_REQUIRED needs EMAIL_VERIFICATION_ENABLED.")
     if (
@@ -326,6 +381,15 @@ def validate_startup_settings(settings: Settings) -> None:
             raise RuntimeError("The Many proxy needs IDENTITY_V2_ENABLED and SSO_ISSUER_ENABLED.")
         if not settings.many_api_base_url.strip():
             raise RuntimeError("The Many proxy needs MANY_API_BASE_URL.")
+    if settings.channel_auto_delegate_enabled:
+        if not settings.many_proxy_enabled:
+            raise RuntimeError("CHANNEL_AUTO_DELEGATE_ENABLED needs MANY_PROXY_ENABLED.")
+        if not settings.channel_saas_public_url.strip():
+            raise RuntimeError("CHANNEL_AUTO_DELEGATE_ENABLED needs CHANNEL_SAAS_PUBLIC_URL.")
+        if settings.environment == "production" and not settings.channel_saas_public_url.startswith(
+            "https://"
+        ):
+            raise RuntimeError("CHANNEL_SAAS_PUBLIC_URL must be https in production.")
     if settings.sso_issuer_enabled:
         from app.identity.sso import load_signing_key
 
@@ -346,3 +410,25 @@ def validate_startup_settings(settings: Settings) -> None:
             encryption_keys(settings.channel_secret_encryption_keys)
         except ValueError as exc:
             raise RuntimeError("CHANNEL_SECRET_ENCRYPTION_KEYS is invalid.") from exc
+    if settings.meta_native_enabled:
+        from app.meta.credentials import token_keys
+
+        try:
+            token_keys(settings.meta_token_encryption_keys)
+        except ValueError as exc:
+            raise RuntimeError(
+                f"META_NATIVE_ENABLED needs valid META_TOKEN_ENCRYPTION_KEYS: {exc}"
+            ) from exc
+        if settings.environment == "production":
+            missing = [
+                name
+                for name, present in (
+                    ("META_APP_ID", bool(settings.meta_app_id.strip())),
+                    ("META_APP_SECRETS", settings.meta_app_secrets is not None),
+                    ("META_WEBHOOK_VERIFY_TOKEN", settings.meta_webhook_verify_token is not None),
+                    ("META_PUBLIC_BASE_URL", settings.meta_public_base_url.startswith("https://")),
+                )
+                if not present
+            ]
+            if missing:
+                raise RuntimeError("META_NATIVE_ENABLED in production needs: " + ", ".join(missing))

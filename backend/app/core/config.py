@@ -45,6 +45,12 @@ class Settings(BaseSettings):
     # caller's own workspace (X-Workspace-Id) for campaign list/create and the mock connect.
     # Off = every route answers exactly as before and /org-channels returns 404.
     INSTAGRAM_WORKSPACE_SCOPING: bool = False
+    # Instagram API with Unified Login (Facebook Login for Business config_id,
+    # Meta app ID/secret, graph.facebook.com, business-integration system-user
+    # token). Off by default: the Instagram-Login flow is unchanged. When on, it
+    # applies to every Instagram account of the deployment (one mode at a time).
+    INSTAGRAM_UNIFIED_LOGIN: bool = False
+    INSTAGRAM_UNIFIED_CONFIG_ID: str = ""
 
     # WhatsApp Cloud API Embedded Signup: the frontend's FB.login() call
     # needs a config_id identifying the Embedded Signup flow configured in
@@ -129,6 +135,9 @@ class Settings(BaseSettings):
     # --- AI conversation-continuation layer ---
     AI_ENABLED_GLOBAL: bool = True  # kill switch, independent of per-account toggles
     OPENAI_API_KEY: str = ""
+    # Any OpenAI-compatible endpoint (e.g. https://openrouter.ai/api/v1 with an
+    # OpenRouter key in OPENAI_API_KEY). Empty = the OpenAI default.
+    OPENAI_BASE_URL: str = ""
     AI_MODEL_NAME: str = "gpt-4o-mini"
     AI_REQUEST_TIMEOUT_SECONDS: float = 15.0
     AI_MAX_CONTEXT_TURNS: int = 10

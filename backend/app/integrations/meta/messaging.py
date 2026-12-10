@@ -37,7 +37,8 @@ class MetaMessagingClient:
         # Instagram API with Instagram Login: messaging endpoints live on
         # graph.instagram.com, not graph.facebook.com. Tokens issued by the
         # Instagram Login flow are rejected by graph.facebook.com.
-        self.base_url = base_url or f"https://graph.instagram.com/{settings.META_GRAPH_API_VERSION}"
+        host = "graph.facebook.com" if settings.INSTAGRAM_UNIFIED_LOGIN else "graph.instagram.com"
+        self.base_url = base_url or f"https://{host}/{settings.META_GRAPH_API_VERSION}"
         self._client = httpx.Client(timeout=30.0)
 
     def send_private_reply(

@@ -25,6 +25,14 @@ import {
 
 import "@/app/contacts-screen.css";
 
+/** Where a contact came from: a channel conversation, the website, or typed in. */
+const CONTACT_SOURCES = [
+  ["", "All sources"],
+  ["channel_lead", "Channel leads"],
+  ["website", "Website"],
+  ["manual", "Added by hand"],
+] as const;
+
 export default function ContactsPage() {
   const { tenant: tenantId } = useParams<{ tenant: string }>();
   const { roleIn } = useSession();
@@ -36,12 +44,16 @@ export default function ContactsPage() {
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
   const [channel, setChannel] = useState("");
+  const [source, setSource] = useState("");
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     try {
       setContacts(
-        await api.listContacts(tenantId, { channel: channel || undefined }),
+        await api.listContacts(tenantId, {
+          channel: channel || undefined,
+          source: source || undefined,
+        }),
       );
       setError(null);
     } catch (caught) {
@@ -49,7 +61,7 @@ export default function ContactsPage() {
         caught instanceof Error ? caught.message : "Could not load contacts.",
       );
     }
-  }, [tenantId, channel]);
+  }, [tenantId, channel, source]);
   useEffect(() => {
     const timer = setTimeout(() => void load(), 0);
     return () => clearTimeout(timer);
@@ -93,7 +105,7 @@ export default function ContactsPage() {
               <LinkButton
                 variant="secondary"
                 className="contacts-export"
-                href={`/api/v1/tenants/${tenantId}/contacts/export.csv`}
+                href={api.contactsExportUrl(tenantId, { channel, source })}
               >
                 Export CSV
               </LinkButton>
@@ -154,7 +166,7 @@ export default function ContactsPage() {
       )}
       {contacts === null ? (
         <Loading />
-      ) : contacts.length === 0 && !channel ? (
+      ) : contacts.length === 0 && !channel && !source ? (
         <Empty>
           Contacts captured through the widget lead form will appear here.
         </Empty>
@@ -180,6 +192,22 @@ export default function ContactsPage() {
                   </select>
                 )}
               </Field>
+              <Field label="Source">
+                {(control) => (
+                  <select
+                    {...control}
+                    data-testid="contacts-source-filter"
+                    value={source}
+                    onChange={(event) => setSource(event.target.value)}
+                  >
+                    {CONTACT_SOURCES.map(([value, label]) => (
+                      <option key={value} value={value}>
+                        {label}
+                      </option>
+                    ))}
+                  </select>
+                )}
+              </Field>
             </div>
           }
         >
@@ -187,7 +215,7 @@ export default function ContactsPage() {
             caption="Contact list"
             rows={contacts}
             rowKey={(contact) => contact.id}
-            empty={<p className="muted">No contacts on this channel.</p>}
+            empty={<p className="muted">No contacts match these filters.</p>}
             columns={[
               {
                 key: "name",

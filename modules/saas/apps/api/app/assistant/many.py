@@ -5,6 +5,10 @@ assistant reads (GET) from inside a POST request. The Many token is the signed-i
 (never a service identity), the workspace id comes from the tenant row, and the path is built
 here from a fixed set of shapes, with ids validated as UUIDs. It is the only way the assistant
 reaches Many, and it can only list automations and turn one on or off.
+
+With META_NATIVE_ENABLED on (D4a), Facebook and Instagram comment automations are read and
+turned on or off natively (`app.meta.automations`), with the same rules as the automations
+API; only WhatsApp campaigns still go to Many.
 """
 
 from __future__ import annotations
@@ -20,6 +24,10 @@ from app.core.config import Settings
 from app.core.errors import ApiError
 from app.db.models import Tenant, User
 from app.identity import many_proxy
+from app.meta.automations import service as automation_service
+
+# Platforms whose automations are native comment automations once META_NATIVE_ENABLED is on.
+NATIVE_PLATFORMS = frozenset({"facebook", "instagram"})
 
 # (platform, action) -> (method, path template, body). The only writes the assistant can make.
 _TOGGLES: dict[tuple[str, str], tuple[str, str, dict[str, str] | None]] = {
@@ -89,7 +97,65 @@ def _call(
     raise many_proxy.unavailable()  # pragma: no cover
 
 
+def automations_available(settings: Settings, tenant: Tenant) -> bool:
+    """Whether the assistant can reach automations: natively (D4a, META_NATIVE_ENABLED on) or
+    through the tenant's Many workspace."""
+    return settings.meta_native_enabled or tenant.many_workspace_id is not None
+
+
+def _native_rows(db: OrmSession, tenant: Tenant) -> list[dict[str, Any]]:
+    """Comment automations (Facebook and Instagram) from the native tables, in the shape the
+    Many listing has (id, platform, name, enabled, sent, failed)."""
+    return [
+        {
+            "id": str(row.id),
+            "platform": row.platform,
+            "name": row.name,
+            "enabled": row.status == "active",
+            "sent": row.successful_sends,
+            "failed": row.failed_sends,
+        }
+        for row in automation_service.tenant_automations(db, tenant.id)
+    ]
+
+
 def list_automations(
+    db: OrmSession,
+    settings: Settings,
+    *,
+    user: User,
+    tenant: Tenant,
+    fingerprint: str,
+    session_token: str | None,
+) -> list[dict[str, Any]]:
+    if settings.meta_native_enabled:
+        # Comment automations are native; WhatsApp campaigns still come from Many when the
+        # workspace has one.
+        rows = _native_rows(db, tenant)
+        if tenant.many_workspace_id is not None:
+            many_rows = _many_automations(
+                db,
+                settings,
+                user=user,
+                tenant=tenant,
+                fingerprint=fingerprint,
+                session_token=session_token,
+            )
+            rows += [
+                r for r in many_rows if isinstance(r, dict) and r.get("platform") == "whatsapp"
+            ]
+        return rows
+    return _many_automations(
+        db,
+        settings,
+        user=user,
+        tenant=tenant,
+        fingerprint=fingerprint,
+        session_token=session_token,
+    )
+
+
+def _many_automations(
     db: OrmSession,
     settings: Settings,
     *,
@@ -130,6 +196,9 @@ def toggle(
     action: str,
     automation_id: UUID,
 ) -> None:
+    if settings.meta_native_enabled and platform in NATIVE_PLATFORMS:
+        _toggle_native(db, user=user, tenant=tenant, action=action, automation_id=automation_id)
+        return
     method, template, body = _TOGGLES[(platform, action)]
     result = _call(
         db,
@@ -146,3 +215,22 @@ def toggle(
         raise ApiError(404, "NOT_FOUND", "That automation no longer exists.")
     if result.status >= 400:
         raise ApiError(409, "ASSISTANT_APPLY_FAILED", "The change could not be applied.")
+
+
+def _toggle_native(
+    db: OrmSession, *, user: User, tenant: Tenant, action: str, automation_id: UUID
+) -> None:
+    """Turn a native comment automation on or off (same rules as the automations API; the
+    confirm route commits)."""
+    found = automation_service.campaign_with_account(db, tenant.id, automation_id, lock=True)
+    if found is None:
+        raise ApiError(404, "NOT_FOUND", "That automation no longer exists.")
+    campaign, account = found
+    automation_service.change_status(
+        db,
+        campaign,
+        account,
+        "active" if action == "turn_on" else "paused",
+        actor_user_id=user.id,
+        via="assistant",
+    )

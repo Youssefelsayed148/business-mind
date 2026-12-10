@@ -761,3 +761,30 @@ def test_erasure_schema_recipient_column_and_fence_round_trip(db: Session, engin
             )
             == "YES"
         )
+
+
+def test_erasure_deletes_native_whatsapp_consent_state_of_that_identity_only(
+    client: Any,
+    app: Any,
+    db: Session,
+) -> None:
+    from app.meta.whatsapp.models import WhatsappConsent
+
+    conn, secret = _connection(app, db, status="paused")
+    source = db.get(ChannelConnection, conn)
+    assert source is not None
+    for wa_id in ("contact-1", "contact-2"):
+        db.add(
+            WhatsappConsent(
+                tenant_id=source.tenant_id,
+                connection_id=conn,
+                wa_id=wa_id,
+                marketing_consent="opted_in",
+            )
+        )
+    db.commit()
+    assert _send(client, conn, secret, _erase_payload(conn, event_id="erase-wa")).status_code == 202
+    _run_event(db, "erase-wa")
+    db.expire_all()
+    remaining = list(db.scalars(select(WhatsappConsent.wa_id)))
+    assert remaining == ["contact-2"]

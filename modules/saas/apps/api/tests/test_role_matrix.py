@@ -188,7 +188,7 @@ def _with_data_flag(app: FastAPI) -> None:
     from tests.conftest import build_test_settings
 
     app.dependency_overrides[get_settings] = lambda: build_test_settings(
-        identity_v2_enabled=True, data_unification_enabled=True
+        identity_v2_enabled=True, data_unification_enabled=True, meta_native_enabled=True
     )
 
 

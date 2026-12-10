@@ -3,8 +3,13 @@
 import { useParams } from "next/navigation";
 import { useState, type FormEvent } from "react";
 
+import { ApiError } from "@/lib/api";
 import { Icon } from "@/lib/icons";
 import { manyMessage } from "@/lib/many";
+import {
+  isNativeOptInToken,
+  submitPublicWhatsappOptIn,
+} from "@/lib/meta/whatsapp-outreach";
 import { cleanOptInPhone, safeChatUrl } from "@/lib/opt-in";
 import { Button, Field, Notice } from "@/lib/ui";
 
@@ -12,9 +17,21 @@ import "@/app/opt-in-screen.css";
 
 /**
  * Public WhatsApp opt-in (Phase 4C, same address as the old dashboard). No login: the page
- * posts the customer's number to the SaaS API, which checks and limits it and forwards it to
- * Many. Permission is not active until the customer sends the prepared WhatsApp message.
+ * posts the customer's number to the SaaS API, which checks and limits it. Links issued by
+ * Business Mind (D2b, `wa1.` tokens) are recorded natively; older Many links are still
+ * forwarded to Many. Permission is not active until the customer sends the prepared
+ * WhatsApp message.
  */
+function optInFailure(caught: unknown): string {
+  if (!(caught instanceof ApiError))
+    return "We could not reach the service. Check your connection and try again.";
+  if (caught.status === 404)
+    return "This link is not valid any more. Ask the business for a new one.";
+  if (caught.status === 429)
+    return "Too many requests. Please try again later.";
+  return caught.message || "The request could not be completed.";
+}
+
 export default function PublicOptInPage() {
   const { token } = useParams<{ token: string }>();
   const [phone, setPhone] = useState("");
@@ -31,6 +48,17 @@ export default function PublicOptInPage() {
     }
     setSubmitting(true);
     setError(null);
+    if (isNativeOptInToken(token)) {
+      try {
+        const result = await submitPublicWhatsappOptIn(token, cleaned);
+        setChatUrl(safeChatUrl(result.click_to_chat_url));
+      } catch (caught) {
+        setError(optInFailure(caught));
+      } finally {
+        setSubmitting(false);
+      }
+      return;
+    }
     try {
       const response = await fetch(
         `/api/v1/many/public/whatsapp/opt-in/${encodeURIComponent(token)}`,

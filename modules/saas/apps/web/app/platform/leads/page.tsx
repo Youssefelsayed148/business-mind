@@ -1,5 +1,6 @@
 "use client";
 
+import { NativeOrMany, NativeStaffLeads } from "@/lib/meta/components";
 import { useState } from "react";
 
 import {
@@ -47,7 +48,7 @@ const PLATFORMS = [
 ] as const;
 
 /** Leads captured by campaign activity, across all workspaces (platform staff only). */
-export default function StaffLeadsPage() {
+function ManyStaffLeadsPage() {
   const campaigns = useStaffCampaigns();
   const accounts = useStaffInstagramAccounts();
   const { staffOrganizations, staffOrganizationsError } = useSession();
@@ -295,5 +296,15 @@ export default function StaffLeadsPage() {
         </Card>
       </PageState>
     </div>
+  );
+}
+
+/** Native data while META_NATIVE_ENABLED is on; the Many proxy page while it is off (D4b). */
+export default function StaffLeadsPage() {
+  return (
+    <NativeOrMany
+      native={() => <NativeStaffLeads />}
+      many={() => <ManyStaffLeadsPage />}
+    />
   );
 }

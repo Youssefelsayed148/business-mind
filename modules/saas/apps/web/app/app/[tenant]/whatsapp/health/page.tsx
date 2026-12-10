@@ -1,8 +1,11 @@
 "use client";
 
+import { useParams } from "next/navigation";
 import { useState } from "react";
 
 import { manyRequest } from "@/lib/many";
+import { useMetaNative } from "@/lib/meta";
+import { MetaLoading, WhatsappHealthPanel } from "@/lib/meta/components";
 import { PageState } from "@/lib/page-state";
 import {
   Button,
@@ -32,7 +35,7 @@ type OptInLink = {
   older_links_revoked: boolean;
 };
 
-export default function WhatsappHealthPage() {
+function ManyWhatsappHealth() {
   const { tenantId, account, health, healthStatus, refreshHealth, notify } =
     useWhatsapp();
   const [busy, setBusy] = useState(false);
@@ -395,4 +398,16 @@ function OptInLinkCard({
       </div>
     </Card>
   );
+}
+
+/**
+ * With `meta_native` on the page is served by Business Mind (D2c, lib/meta); otherwise the
+ * Many-backed page above (inside the WhatsApp frame's number picker) is kept.
+ */
+export default function WhatsappHealthPage() {
+  const { tenant } = useParams<{ tenant: string }>();
+  const flag = useMetaNative();
+  if (flag.loading) return <MetaLoading />;
+  if (flag.enabled) return <WhatsappHealthPanel tenantId={tenant} />;
+  return <ManyWhatsappHealth />;
 }
