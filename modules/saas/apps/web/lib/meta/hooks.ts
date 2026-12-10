@@ -3,8 +3,8 @@
 import { useCallback, useEffect, useState } from "react";
 
 import { authConfig } from "../api";
-import { listMetaAccounts, metaFailureKind } from "./client";
-import type { MetaAccount, MetaFailure } from "./types";
+import { metaFailureKind } from "./client";
+import type { MetaFailure } from "./types";
 
 /** The four states every native Meta view shows (plan section 5b). */
 export type MetaResourceState<T> =
@@ -79,18 +79,4 @@ export function useMetaResource<T>(
   }, [key, tick]);
 
   return { state, reload };
-}
-
-/** Every Meta account of a tenant. Skips the call (stays loading) while `enabled` is false. */
-export function useMetaAccounts(
-  tenantId: string | undefined,
-  enabled = true,
-): { state: MetaResourceState<MetaAccount[]>; reload: () => void } {
-  return useMetaResource(
-    () =>
-      tenantId && enabled
-        ? listMetaAccounts(tenantId)
-        : new Promise<MetaAccount[]>(() => undefined),
-    `${tenantId ?? ""}:${enabled ? "on" : "off"}`,
-  );
 }

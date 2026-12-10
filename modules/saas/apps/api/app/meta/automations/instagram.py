@@ -171,14 +171,7 @@ def process_comment(
     matches = service.find_matching_campaigns(db, account, media_id, text)
     if not matches:
         comment.status = "no_match"
-        service.log_action(
-            db,
-            tenant_id=tenant_id,
-            platform=platform,
-            action="campaign_no_match",
-            account_id=account.id,
-            details=base,
-        )
+        service.log_no_match(db, account, post_id=media_id, comment_text=text, base=base)
         return
 
     match = matches[0]

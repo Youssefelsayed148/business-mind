@@ -130,6 +130,88 @@ def find_matching_campaigns(
     return out
 
 
+def find_inactive_match(
+    db: OrmSession, account: MetaChannelAccount, post_id: str | None, comment_text: str
+) -> Match | None:
+    """Many's diagnostic for a comment no active automation took: the oldest automation of
+    this account that is NOT active (draft, paused, ...) but whose post scope and keywords
+    would have matched. Only used to log `campaign_skipped_inactive`; never sends anything."""
+    campaigns = list(
+        db.scalars(
+            select(CommentCampaign)
+            .where(
+                CommentCampaign.tenant_id == account.tenant_id,
+                CommentCampaign.account_id == account.id,
+                CommentCampaign.platform == account.platform,
+                CommentCampaign.status != "active",
+            )
+            .order_by(CommentCampaign.created_at, CommentCampaign.id)
+        )
+    )
+    keywords = keywords_by_campaign(db, account.tenant_id, [c.id for c in campaigns])
+    for campaign in campaigns:
+        if campaign.target_scope == "specific_post" and not campaign.target_post_id:
+            continue
+        if not post_matches(campaign.target_scope, campaign.target_post_id, post_id):
+            continue
+        matched = find_matching_keyword(
+            comment_text, [k.normalized_keyword for k in keywords[campaign.id]], campaign.match_type
+        )
+        if matched:
+            return Match(campaign=campaign, matched_keyword=matched)
+    return None
+
+
+def log_no_match(
+    db: OrmSession,
+    account: MetaChannelAccount,
+    *,
+    post_id: str | None,
+    comment_text: str,
+    base: dict[str, Any],
+) -> None:
+    """No active automation matched: Many logs `campaign_skipped_inactive` when an inactive
+    one would have (automation log row plus a structured log line), else `campaign_no_match`."""
+    inactive = find_inactive_match(db, account, post_id, comment_text)
+    if inactive is None:
+        log_action(
+            db,
+            tenant_id=account.tenant_id,
+            platform=account.platform,
+            action="campaign_no_match",
+            account_id=account.id,
+            details=base,
+        )
+        return
+    details = {
+        **base,
+        "status": inactive.campaign.status,
+        "matched_keyword": inactive.matched_keyword,
+    }
+    log_action(
+        db,
+        tenant_id=account.tenant_id,
+        platform=account.platform,
+        action="campaign_skipped_inactive",
+        campaign_id=inactive.campaign.id,
+        account_id=account.id,
+        details=details,
+    )
+    logger.info(
+        "campaign_skipped_inactive",
+        extra={
+            "event": "campaign_skipped_inactive",
+            "tenant_id": str(account.tenant_id),
+            "platform": account.platform,
+            "account_id": str(account.id),
+            "campaign_id": str(inactive.campaign.id),
+            "comment_id": base.get("comment_id"),
+            "campaign_status": inactive.campaign.status,
+            "matched_keyword": inactive.matched_keyword,
+        },
+    )
+
+
 def store_comment(
     db: OrmSession,
     account: MetaChannelAccount,

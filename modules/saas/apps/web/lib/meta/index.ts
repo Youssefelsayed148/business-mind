@@ -10,7 +10,6 @@ export {
 } from "./client";
 export { META_COPY } from "./copy";
 export {
-  useMetaAccounts,
   useMetaNative,
   useMetaResource,
   type MetaResourceState,

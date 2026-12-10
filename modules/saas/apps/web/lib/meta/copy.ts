@@ -454,10 +454,4 @@ export const META_COPY = {
       "WhatsApp signup did not send the number details. Nothing was connected. Try again.",
     sdkFailed: "Could not open WhatsApp signup. Check your connection and try again.",
   },
-  shell: {
-    title: "Channels (native)",
-    description:
-      "Meta channels served by Business Mind. Connect and manage them on the Channels page.",
-    openChannels: "Open Channels",
-  },
 } as const;
