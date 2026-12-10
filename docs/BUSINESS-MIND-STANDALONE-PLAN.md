@@ -1,6 +1,7 @@
 # Business Mind standalone: sign-up to use, then retire Many
 
 Status: APPROVED by the owner on 2026-12-09 (plan and decisions below). Docs only; no code or server changed by this document.
+**Revised 2026-12-09 by the owner (decisions D7 to D9, section 6 order): no new code on Many; step A1 is dropped; Phase D (port Many into Business Mind) comes first and the other phases build on it.**
 Facts come from reading the code on `main` at `929263d` and from the staging walk on 2026-12-09. Items marked UNVERIFIED were not tested. Anyone starting work reads this file, `docs/STANDALONE-HANDOFF-PROMPT.md`, `CLAUDE.md`, `docs/MERGE-PLAN.md` and `docs/MERGE-PROGRESS.md` first.
 
 ## 1. Goal (owner)
@@ -26,8 +27,8 @@ Business Mind is the only product. A person signs up, gets their own organizatio
 ## 3. Facts today
 | Area | Today | Evidence |
 |---|---|---|
-| Self sign-up | Works behind `SELF_SERVE_SIGNUP` (ON at staging since 2026-12-09). Creates user, organization (plan `free`), one bot "Assistant", admin membership. Creator is Admin, not Owner. | `docs/W1-ONBOARDING-DESIGN.md` rows 30-34 |
-| Many link | `tenants.many_workspace_id` is never set by sign-up; set by hand with `scripts/identity_migrate.py map-apply`. Without it the checklist locks "channels" as `workspace_pending` and connect returns 409 `TENANT_NOT_MAPPED`. | `onboarding/service.py:83`, `channels/router.py:636` |
+| Self sign-up | Works behind `SELF_SERVE_SIGNUP` (ON at staging since 2026-12-09). Creates user, organization (plan `free`), one bot "Assistant", admin membership. Creator is Admin, not Owner, only because setting `signup_creator_owner` (default false) is off; the `/register` page and sign-up rate limits already exist (checked 2026-12-09). | `docs/W1-ONBOARDING-DESIGN.md` rows 30-34; `core/config.py:92`, `provisioning/service.py:317`, `tenants/router.py:84`, `web/app/register/page.tsx:61`, `tests/test_signup_guards.py` |
+| Many link | `tenants.many_workspace_id` is never set by sign-up; set by hand with `scripts/identity_migrate.py map-apply`. Without it the checklist locks "channels" as `workspace_pending`, and the staff-only `connect-delegation` route returns 409 `TENANT_NOT_MAPPED` (the client connect path is not yet traced). | `onboarding/service.py:83`, `channels/router.py:636` |
 | Many cannot create workspaces | Many has no API to create a workspace; only the admin script creates the default one. Many trusts a SaaS-signed Ed25519 token (`/auth/sso/exchange`) that opens a session in an existing workspace only. | `backend/app/scripts/create_admin.py`, `backend/app/api/routes_sso.py`, `backend/app/services/sso_assertion.py`, `modules/saas/apps/api/app/identity/sso.py` |
 | Client channel screens | Pages exist under `/app/[tenant]` (channels, whatsapp, facebook, automations, contacts, inbox, settings). Checklist flags `CLIENT_CHANNELS_AVAILABLE` and `CLIENT_KNOWLEDGE_AVAILABLE` are `False` (UNVERIFIED whether the screens work). | `onboarding/service.py:30-31` |
 | Channel engine | All Meta work lives in Many's backend: 121 route handlers in 20 files, 37 model files, token storage, webhooks, sending, templates, campaigns, leads, Celery workers. The SaaS API has staff-only channel connections and a read-only client list. | `backend/app/api/routes_*.py`, `backend/app/models`, `channels/router.py` |
@@ -44,6 +45,9 @@ Business Mind is the only product. A person signs up, gets their own organizatio
 | D4 | Mail through Gmail | DEFERRED by the owner on 2026-12-09: skip sending emails for now (owner unsure about the mailbox). Staging stays on `MAILER_BACKEND=console` with email verification off; invitations and password resets work only through staff-shown links. Revisit before inviting real customers (public launch needs a real mailer). Earlier note: DECIDED to use Gmail. Use a Google Workspace address on the owner's domain (for example `no-reply@theosirislabs.com`) with an app password the owner types; SMTP limits apply (about 2,000 a day on Workspace, about 500 on free Gmail) and deliverability from a Gmail address is weaker. Move to a transactional sender before volume grows. Sender address: `no-reply@theosirislabs.com` (owner, 2026-12-09). That mailbox is NOT configured yet (Workspace mailbox or alias, app password, SPF/DKIM/DMARC DNS records are owner tasks). Until it exists the SMTP backend is built and tested against a local fake SMTP server, and staging keeps `MAILER_BACKEND=console` with email verification off. |
 | D5 | Instagram handling | Frozen; last channel; owner OK for every change. |
 | D6 | One Meta app in production, webhook and redirect URLs on the Business Mind API host | Yes (applies in Phase D). |
+| D7 | Where new work is built | DECIDED 2026-12-09: in Business Mind only. Many gets no new code (no bridge endpoints, no workspace creation API). Many keeps running unchanged until Business Mind replaces each part, then it is switched off. Step A1 (auto-create a Many workspace) is dropped. |
+| D8 | Phase order | DECIDED 2026-12-09: Phase D first. Everything Many does (channel connections and Meta login, token storage, webhooks and signature checks, sending, templates, 24-hour window, consent, automations including comment-to-DM, campaigns, leads, staff dashboards, background workers) is ported into Business Mind and adapted: workspace becomes tenant, incoming messages go straight into Business Mind's inbox, bots and AI, users and roles come only from Business Mind. A port of working code and its tests, not a rewrite. Phases A (exit), C and the channel parts of E build on it. |
+| D9 | One app, professional UI | DECIDED 2026-12-09: at the end every user (sign-up users, organization Owners and Admins, platform staff) uses Business Mind only. Every ported feature gets a reviewed place in the Business Mind UI (see section 5b). |
 
 ## 5. Rules for every phase (binding)
 - Read `CLAUDE.md` first. Never open, print or commit .env files, tokens, keys or "popeye access token.txt"; check variables by NAME or set/unset only. The owner types secrets and passwords.
@@ -57,12 +61,27 @@ Business Mind is the only product. A person signs up, gets their own organizatio
 - Each phase starts with a written scope plus a "what you will see" list, and ends with a browser demonstration to the owner and a report (changes, files, commands and results, risks, what was not run). Update `docs/MERGE-PROGRESS.md` at the end of every session.
 - A "go test it" request to the owner only after the code path exists and was exercised by the agent.
 
+## 5b. UI rules for everything ported or built (D9, binding)
+- D0 delivers a UI map first: every Many page and feature, its place in Business Mind (client app `/app/[tenant]/...` or `/platform/...`), its menu position and name. The owner reviews it before any UI code.
+- One design system only: `lib/ui.tsx` components, `app/tokens.css` (light and dark), `lib/menu.ts` and the existing sidebar, logical CSS (`scripts/check-logical-css.mjs`). No copied Many look, no second style.
+- Pages are adapted to Business Mind's structure (one Automations page, channel tabs, staff tools in `/platform`), not copied page for page.
+- Every screen has loading, empty, error and forbidden states, a phone layout and full keyboard use.
+- Every UI PR carries screenshots and a Playwright smoke test for its screens, and ends with a browser demonstration to the owner.
+- When a feature moves, its old proxy route, Many-backed page and duplicate are removed in the same step, so nothing stays half on Many.
+
 ## 6. Phases
-Order: A, then C, with B beside them; E overlaps C and D. Public launch needs A, B (structure only), C, E and the deferred mailer (A5). D is required to retire Many and does not block launch.
+**Order (revised 2026-12-09, D7 and D8):**
+1. Docs and decisions (this revision).
+2. Beside everything, SaaS only and independent of channels: A4 (Owner at sign-up; a `signup_creator_owner` setting already exists, default off), A6 (sign-up hardening; rate limits partly exist), Phase B (structure, flag OFF), Phase E items that are not about channels.
+3. Phase D in order D0 to D8 (D0 inventory, UI map and jobs ADR first, no code).
+4. The Phase A exit, A2 and A3 run once D2 (WhatsApp in Business Mind) works; Phase C closes the remaining client gaps on top of the ported screens.
+Public launch needs the Phase A exit, B (structure only), C, E and the deferred mailer (A5); with D7 the Phase A exit now depends on D1 and D2.
+
+(Original order, superseded: A, then C, with B beside them; E overlaps C and D. D was required to retire Many and did not block launch.)
 
 ### Phase A: sign-up works end to end (Many stays a hidden engine)
 Why first: without it a new user cannot connect a channel, so nothing after it can be tested.
-- **A1 Auto-create the Many workspace at sign-up.**
+- **A1 Auto-create the Many workspace at sign-up. DROPPED 2026-12-09 (D7): no new code on Many; channels are connected natively in Business Mind after D1 and D2. Original design kept for the record only:**
   Design: new narrow Many endpoint (service to service, not a user route, not Instagram code) that accepts a SaaS-signed request, creates the workspace with `saas_tenant_id` set, returns its id, idempotent on tenant id. Signing reuses the existing Ed25519 key but uses its own audience/claim type so a provisioning token can never open a user session. Replay protection by single-use `jti`. Flag-gated (default off at first), edge-denied on the public Many host like the SSO exchange. SaaS side: after the tenant is created, call it, store `many_workspace_id`; if Many is down or errors the organization is still created and shows `workspace_pending`, and a durable retry job fills it in. Backfill command for tenants created before.
   Tests: tenant A/B isolation, double sign-up, retry, Many down, replay refused, flag off unchanged, wrong key refused.
 - **A2 Walk every client screen as a new Owner** in a browser: channels, whatsapp, facebook, bots, knowledge, contacts, inbox, automations, analytics, settings, setup. Record works / empty / broken / missing per screen in a table. Fix only what the walk proves broken, one small PR each.
@@ -86,7 +105,8 @@ Why first: without it a new user cannot connect a channel, so nothing after it c
 Close the gaps A2 finds so a client has channels, bots, documents/knowledge, contacts, inbox, automations, dashboards/analytics, AI agent chat and onboarding. Start with a read-only trace of contacts, automations and analytics (not yet traced), then a list of small PRs.
 - Exit: every item on the owner's list works as a client page, with Playwright smoke tests; screenshots in the PR.
 
-### Phase D: port the channel engine into Business Mind, then retire Many
+### Phase D: port the channel engine into Business Mind, then retire Many (FIRST since 2026-12-09, D8)
+D0 also delivers the UI map (section 5b). Adaptation rules: workspace becomes tenant in every table and query with tenant A/B isolation tests; inbound messages feed Business Mind's own inbox, bots and AI directly (the Many to SaaS delegation contract, the proxy and the SSO bridge are removed as each channel moves); users and roles come only from Business Mind. Instagram: the five frozen files are never edited; their logic is carried into new Business Mind files with the owner's OK at each Instagram step (D5).
 A port of working code, not a rewrite. Nothing in the Meta connection is dropped: webhooks and signature checks, OAuth and token storage and refresh, sending, templates, the 24-hour window, consent, campaigns, leads and Instagram all move over. Required to deactivate Many; does not block launch.
 Real work: (1) workspace becomes tenant in tables and queries; (2) background jobs: Many uses Celery and Redis, Business Mind chose a Postgres jobs table without Redis (ADR-011): decide in an ADR; (3) Meta webhook and OAuth redirect URLs move to the Business Mind API host, one channel at a time with a short announced switch; (4) merge the two databases (Postgres 15 and 17), rehearsed on a restored copy with row-count comparison; (5) Instagram stays frozen until the owner approves each change.
 Steps: D0 inventory and the jobs ADR (no code); D1 webhook receiver and token store in the SaaS API; D2 WhatsApp; D3 Facebook; D4 campaigns, leads and the staff dashboards as native `/platform` pages; D5 Instagram last; D6 per channel cutover with backup and rollback; D7 data migration; D8 remove the proxy, SSO bridge and mapping, keep Many idle 2 to 4 weeks, then archive and rotate secrets.
