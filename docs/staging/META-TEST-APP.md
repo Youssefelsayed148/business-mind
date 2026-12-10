@@ -22,7 +22,9 @@ So the new single app maps the same way:
 - `FACEBOOK_LOGIN_CONFIG_ID`: a new Facebook Login for Business configuration created in the staging app.
 First test is still an Instagram message: a 403 on `/webhooks/meta` means the wrong secret was used.
 
-## Owner steps (the connector cannot do these)
+## Owner steps for Many (the connector cannot do these)
+These steps set up Many (`.env.many`, `MANY_HOST`). They are valid only until D8 switches Many off; the native
+steps in the next section replace them.
 1. App Dashboard, Settings: copy the app secret (needs re-authentication). Put it only in `.env.many` on the server, never in git or chat.
 2. Settings, Basic: privacy policy and terms URLs on the new host, data deletion URL, app domain.
 3. OAuth redirect: `https://<MANY_HOST>/meta/connect/callback`. Deauthorize and data-deletion callbacks: `https://<MANY_HOST>/meta/compliance/facebook/...` and `.../instagram/...` (paths in `docs/meta-app-review-submission.md`).
@@ -31,8 +33,49 @@ First test is still an Instagram message: a 403 on `/webhooks/meta` means the wr
    Fields: Page `messages`, `messaging_postbacks`, `feed`; Instagram `comments`, `messages`, `messaging_postbacks`; WhatsApp account `messages` and the template and account fields the live app uses. Compare with the live subscriptions (read-only) before copying.
 6. Keep the app in development mode. Do not submit for App Review from staging.
 
+## Native Meta on the SaaS API (replaces the Many steps at cutover)
+Since Phase D the SaaS API talks to Meta itself. Every value below goes in `.env.saas` (names are in
+`.env.saas.staging.example`), never in git or chat. `<API_HOST>` is the SaaS API host, `<WEB_HOST>` the web host.
+
+| Meta dashboard field | Value |
+|---|---|
+| Webhook callback URL (Page, Instagram, WhatsApp) | `https://<API_HOST>/api/meta/webhook` |
+| Webhook verify token | a NEW random value, the same as `META_WEBHOOK_VERIFY_TOKEN` |
+| Deauthorize callback | `https://<API_HOST>/api/meta/compliance/deauthorize` |
+| Data deletion callback | `https://<API_HOST>/api/meta/compliance/data-deletion` (status page: `/api/meta/compliance/status/{code}`) |
+| Instagram OAuth redirect URI | `https://<WEB_HOST>/connect/instagram`, the same as `INSTAGRAM_OAUTH_REDIRECT_URI` |
+| Allowed domains for the JavaScript SDK (Facebook Login and WhatsApp Embedded Signup) | `<WEB_HOST>` |
+| Facebook Login for Business configuration | its id in `FACEBOOK_LOGIN_CONFIG_ID` |
+| WhatsApp Embedded Signup configuration | its id in `WHATSAPP_EMBEDDED_SIGNUP_CONFIG_ID` |
+| Instagram "API setup with Unified login" configuration | its id in `INSTAGRAM_UNIFIED_CONFIG_ID` |
+
+Other `.env.saas` names: `META_APP_ID`, `META_APP_SECRETS` (comma list, newest first, for rotation),
+`META_TOKEN_ENCRYPTION_KEYS` (Fernet keys, newest first), `META_PUBLIC_BASE_URL` (`https://<API_HOST>`),
+and only for Instagram Login (not Unified) `INSTAGRAM_APP_ID` and `INSTAGRAM_APP_SECRET`.
+With `META_NATIVE_ENABLED=true` in production the API refuses to start unless the app id, secrets, verify token and an
+https public base URL are set.
+
+Subscriptions are made by the API when an account connects (`subscribed_apps`): Page `messages`,
+`messaging_postbacks`, `feed`; Instagram `comments`, `messages`, `messaging_postbacks`, `message_reactions`;
+WhatsApp per WABA. In the dashboard, tick the same fields on the webhook product.
+
+Permissions the native code uses (development mode needs no App Review; role holders only):
+- WhatsApp: `whatsapp_business_messaging`, `whatsapp_business_management`, `business_management`.
+- Facebook Page: `pages_show_list`, `pages_messaging`, `pages_manage_metadata`, `pages_read_engagement`,
+  `pages_manage_engagement`.
+- Instagram Unified (the only setup the staging app has): `instagram_basic`, `instagram_manage_messages`,
+  `instagram_manage_comments`. The Instagram Login names `instagram_business_*` apply only if that setup is added later.
+
+Order:
+1. Deploy main with every flag off (`scripts/staging/preflight.sh`, then `scripts/staging/deploy.sh`).
+2. Fill the dashboard fields above except the webhook; put the values in `.env.saas`.
+3. Register the webhook only once `https://<API_HOST>/api/meta/webhook` answers over HTTPS.
+4. Turn `META_NATIVE_ENABLED` on, connect one test account per channel, send one test message each.
+5. Cutover (D7, D6, D8) follows `docs/cutover/CUTOVER-DAY.md` once that PR is merged. Until D8, the webhook may stay on
+   Many's `/webhooks/meta`; after D8 the retired Many host forwards that path to the API as a safety net.
+
 ## Server side
-Follow `docs/staging/6B-shared-vm-caddy.md`. The Meta values go in `.env.many` (see `.env.many.staging.example`). Staging must never receive live customer traffic.
+Follow `docs/staging/6B-shared-vm-caddy.md`. Until D8 the Many Meta values go in `.env.many` (see `.env.many.staging.example`); native values go in `.env.saas`. Staging must never receive live customer traffic.
 
 ## Read-only check 2026-12-09 (developer tools connector, nothing changed)
 App "Business Mind Test" (ID in the owner's dashboard, not recorded here), compared with the live ManyOsirisChat app.
