@@ -122,14 +122,12 @@ on native routes when the flag is off, as the API does.
 (Fixed: the retired Many host, nginx's default server, answers `/health` itself, so the
 compose healthcheck works in dev and proxied mode.)
 
-- Docs and examples still describe `.env.many`: `.env.many.staging.example`,
-  `docs/staging/6B-staging-stack.md`, `docs/staging/META-TEST-APP.md`, `docs/staging/VPS-HANDOVER.md`.
-  `.env.saas.staging.example` names none of the native Meta settings (`META_WEBHOOK_VERIFY_TOKEN`,
-  `META_APP_SECRETS`, `META_TOKEN_ENCRYPTION_KEYS`, ...) and still names `CHANNEL_AUTO_DELEGATE_ENABLED`
-  and `CHANNEL_SAAS_PUBLIC_URL`; `.env.staging.example` still names `MANY_API_BASE_URL`,
-  `MANY_PROXY_ENABLED`, `SSO_ASSERTION_ENABLED`.
-- Compose: `SSO_ISSUER_ENABLED` is still passed to the SaaS services but no longer read; `redis` is
-  unused (remove after the read-only window).
+(Fixed 2026-12-10: `.env.many.staging.example` deleted; staging docs point at `.env.saas` and the native
+webhook; the bridge and Many names are gone from the env examples; compose no longer has `redis` or
+`SSO_ISSUER_ENABLED`, and preflight no longer checks `REDIS_PASSWORD`.)
+
+- Still left: `docker-compose.traefik.yml` (old Many deploy file) and `.github/workflows/saas-delegation.yml`
+  (uses redis for the delegation tests) stay until `backend/` is removed after the watch period.
 - Many side (`backend/`): delegation, SaaS-message and SSO routes, `saas_*` services. Some sit next
   to the frozen Instagram files; any edit there needs the owner first (CLAUDE.md rule 3).
 

@@ -23,6 +23,8 @@ So the new single app maps the same way:
 First test is still an Instagram message: a 403 on `/webhooks/meta` means the wrong secret was used.
 
 ## Owner steps for Many (the connector cannot do these)
+D8: Many is switched off. This section, the read-only check and checklist A below are kept as history; the
+steps to follow are in "Native Meta on the SaaS API".
 These steps set up Many (`.env.many`, `MANY_HOST`). They are valid only until D8 switches Many off; the native
 steps in the next section replace them.
 1. App Dashboard, Settings: copy the app secret (needs re-authentication). Put it only in `.env.many` on the server, never in git or chat.
@@ -75,7 +77,7 @@ Order:
    Many's `/webhooks/meta`; after D8 the retired Many host forwards that path to the API as a safety net.
 
 ## Server side
-Follow `docs/staging/6B-shared-vm-caddy.md`. Until D8 the Many Meta values go in `.env.many` (see `.env.many.staging.example`); native values go in `.env.saas`. Staging must never receive live customer traffic.
+Follow `docs/staging/6B-shared-vm-caddy.md`. Since D8 every Meta value goes in `.env.saas`; there is no `.env.many`. Staging must never receive live customer traffic.
 
 ## Read-only check 2026-12-09 (developer tools connector, nothing changed)
 App "Business Mind Test" (ID in the owner's dashboard, not recorded here), compared with the live ManyOsirisChat app.
