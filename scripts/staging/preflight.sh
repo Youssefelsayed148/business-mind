@@ -17,7 +17,7 @@ for f in .env.many .env.saas; do
 done
 if [ -f .env.many ]; then for n in "${SAAS_ONLY_NAMES[@]}"; do env_defines .env.many "$n" && fail "$n is a SaaS secret but is defined in .env.many"; done; fi
 if [ -f .env.saas ]; then for n in "${MANY_ONLY_NAMES[@]}"; do env_defines .env.saas "$n" && fail "$n is a Many secret but is defined in .env.saas"; done; fi
-for n in "${MANY_ONLY_NAMES[@]}" "${SAAS_ONLY_NAMES[@]}"; do
+for n in "${MANY_ONLY_NAMES[@]}" "${SAAS_ONLY_NAMES[@]}" "${SHARED_NAMES[@]}"; do
   env_defines "$ENV_FILE" "$n" && fail "$n is defined in $ENV_FILE, which is NOT injected into containers; move it to .env.many or .env.saas"
 done
 # --- Fernet keys: right shape is 44 URL-safe base64 characters ending in "=" (G-F2); a bad one starts fine and fails on first save ---
