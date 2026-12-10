@@ -119,12 +119,9 @@ on native routes when the flag is off, as the API does.
 
 ## Not built yet (remaining D8 work)
 
-- nginx healthcheck (to check): compose probes `http://127.0.0.1/health`; that Host matches no
-  `server_name`, so it lands on the default server, which is now the retired Many host and answers 301
-  to the SaaS web host. In dev and proxied mode the probe then follows the redirect, so nginx may never
-  turn healthy (and `dev-up.sh` and `nginx-checks` wait for it). Direct TLS mode is not affected
-  (`redirect.conf.template` answers `/health` on port 80). Not changed here; needs a decision on
-  nginx (for example a `location = /health` on the retired host).
+(Fixed: the retired Many host, nginx's default server, answers `/health` itself, so the
+compose healthcheck works in dev and proxied mode.)
+
 - Docs and examples still describe `.env.many`: `.env.many.staging.example`,
   `docs/staging/6B-staging-stack.md`, `docs/staging/META-TEST-APP.md`, `docs/staging/VPS-HANDOVER.md`.
   `.env.saas.staging.example` names none of the native Meta settings (`META_WEBHOOK_VERIFY_TOKEN`,

@@ -38,6 +38,7 @@ def test_the_retired_many_host_proxies_nothing_but_the_meta_webhook_safety_net()
     assert hook, "webhook location"
     assert "limit_req zone=meta_webhook" in hook["body"]
     assert "client_max_body_size 1m;" in hook["body"]
+    assert 'location = /health { default_type text/plain; return 200 "ok\\n"; }' in many
     assert re.search(r"location / \{\s*return 301 \$edge_scheme://\$\{SAAS_WEB_HOST\}/;\s*\}", many)
 
 
