@@ -63,6 +63,7 @@ def campaign(
     post_id: str | None = None,
     cooldown_hours: int = 168,
     created_at: datetime | None = None,
+    comment_reply: str | None = None,
 ) -> CommentCampaign:
     now = created_at or datetime.now(UTC)
     row = CommentCampaign(
@@ -78,7 +79,8 @@ def campaign(
         link_url="https://example.test/prices",
         cooldown_hours=cooldown_hours,
         delivery_mode="instant",
-        comment_reply_enabled=False,
+        comment_reply_enabled=comment_reply is not None,
+        comment_reply_text=comment_reply,
         total_triggers=0,
         successful_sends=0,
         failed_sends=0,
@@ -412,3 +414,114 @@ def test_inactive_automation_match_logs_campaign_skipped_inactive(
     assert vars(record)["platform"] == "facebook"
     assert vars(record)["campaign_id"] == str(paused.id)
     assert reply_jobs(db) == [] and graph.calls == []
+
+
+DM_TEXT = "Hi Mona, here is the price list: https://example.test/prices"
+
+
+def test_public_comment_reply_is_posted_after_the_sent_dm(
+    app: Any, db: Session, graph: MockGraphTransport
+) -> None:
+    """`comment_reply_enabled`: after the private reply is sent, the stored public reply text is
+    posted under the comment through the Page client, as on Instagram."""
+    settings = meta_settings()
+    users, _connection, account = native_page(app, db, prefix="d4a-pub", settings=settings)
+    campaign(db, account, comment_reply="  Sent you a DM!  ")
+    deliver(db, settings, webhook("c_p1"))
+    [job] = reply_jobs(db)
+    graph.reply({"recipient_id": PSID, "message_id": "m_reply_p1"})
+    graph.reply({"id": "556677889900_111_42"})
+    assert run(db, settings, job) is None
+    private, public = graph.calls
+    assert (private.path, private.json["message"]["text"]) == (f"/{PAGE}/messages", DM_TEXT)
+    assert (public.method, public.path) == ("POST", "/c_p1/comments")
+    assert public.json == {"message": "Sent you a DM!"}
+    assert public.token_location == "query" and public.token
+    assert comment_row(db, "c_p1").status == "sent"
+    assert actions(db, users.tenant_id)[-2:] == ["message_sent", "comment_reply_sent"]
+
+
+@pytest.mark.parametrize(
+    ("answer", "error_code"),
+    [
+        ({"error": {"code": 4, "message": "Too many calls"}}, "rate_limited"),
+        ({"error": {"code": 190, "message": "Invalid token"}}, "channel_disconnected"),
+        ({"error": {"code": 200, "message": "Needs pages_manage_engagement"}}, "unknown"),
+        (GraphTimeoutError("timed out"), "unknown"),
+    ],
+)
+def test_public_reply_failure_is_logged_and_never_changes_the_dm(
+    app: Any, db: Session, graph: MockGraphTransport, answer: Any, error_code: str
+) -> None:
+    settings = meta_settings()
+    users, connection, account = native_page(app, db, prefix="d4a-pubf", settings=settings)
+    row = campaign(db, account, comment_reply="Sent you a DM!")
+    deliver(db, settings, webhook("c_p2"))
+    [job] = reply_jobs(db)
+    graph.reply({"recipient_id": PSID, "message_id": "m_reply_p2"})
+    if isinstance(answer, Exception):
+        graph.fail(answer)
+    else:
+        graph.reply(answer, status_code=400)
+    assert run(db, settings, job) is None
+    assert len(graph.calls) == 2
+    comment = comment_row(db, "c_p2")
+    assert (comment.status, comment.error_code) == ("sent", None)
+    db.refresh(row)
+    db.refresh(account)
+    assert (row.successful_sends, row.failed_sends) == (1, 0)
+    # A refused public reply never marks the Page.
+    assert account.status == "connected"
+    log = db.scalar(
+        select(AutomationLog).where(
+            AutomationLog.tenant_id == users.tenant_id,
+            AutomationLog.action == "comment_reply_failed",
+        )
+    )
+    assert log is not None and log.details == {"comment_id": "c_p2", "error_code": error_code}
+    assert "comment_reply_sent" not in actions(db, users.tenant_id)
+    # Running the job again sends neither the DM nor the public reply twice.
+    assert run(db, settings, job) is None
+    assert len(graph.calls) == 2
+
+
+def test_public_reply_off_blank_or_failed_dm_posts_nothing(
+    app: Any, db: Session, graph: MockGraphTransport
+) -> None:
+    settings = meta_settings()
+    users, _connection, account = native_page(app, db, prefix="d4a-puboff", settings=settings)
+    blank = campaign(db, account, comment_reply="   ")
+    deliver(db, settings, webhook("c_p3"))
+    [job] = reply_jobs(db)
+    graph.reply({"recipient_id": PSID, "message_id": "m_reply_p3"})
+    assert run(db, settings, job) is None
+    assert len(graph.calls) == 1
+    # Enabled with text, but the private reply fails: no public reply.
+    blank.status = "paused"
+    db.commit()
+    campaign(db, account, name="Second", keywords=("menu",), comment_reply="Sent you a DM!")
+    deliver(db, settings, webhook("c_p4", text="menu please", author="5550001"))
+    [job2] = [j for j in reply_jobs(db) if j.id != job.id]
+    graph.reply(
+        {"error": {"code": 10, "message": "Too old", "error_subcode": 2018278}}, status_code=400
+    )
+    assert run(db, settings, job2) is None
+    assert len(graph.calls) == 2
+    assert comment_row(db, "c_p4").status == "failed"  # code 10: permanent
+    log = actions(db, users.tenant_id)
+    assert "comment_reply_sent" not in log and "comment_reply_failed" not in log
+
+
+def test_public_reply_tenant_isolation(app: Any, db: Session, graph: MockGraphTransport) -> None:
+    """Tenant B's automation with a public reply never answers tenant A's comment."""
+    settings = meta_settings()
+    users_a, _ca, _page_a = native_page(app, db, prefix="d4a-pubiso-a", settings=settings)
+    users_b, _cb, page_b = native_page(
+        app, db, prefix="d4a-pubiso-b", page_id="999000222", settings=settings
+    )
+    campaign(db, page_b, comment_reply="B public reply")
+    deliver(db, settings, webhook("c_p5"))  # addressed to tenant A's Page
+    assert comment_row(db, "c_p5").status == "no_match"
+    assert reply_jobs(db) == [] and graph.calls == []
+    assert actions(db, users_b.tenant_id) == []
+    assert actions(db, users_a.tenant_id) == ["campaign_no_match"]

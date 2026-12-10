@@ -13,8 +13,11 @@ Differences from Many, on purpose:
   oldest matching automation answers; `GET .../automations/conflicts` warns about overlaps.
 - The lead is a contact. The private reply's `recipient_id` (the PSID) becomes the contact's
   Messenger identity, so the person's answer lands in the same inbox conversation (D3a).
-- `comment_reply_enabled` is not acted on, as in Many: a public reply needs a permission the
-  app does not request.
+- The public comment reply (`comment_reply_enabled` + `comment_reply_text`) is posted under the
+  comment after the private reply is sent, the same way as Instagram (Many acted on it for
+  Instagram only). Its failure never changes the DM outcome. Meta needs the Page token to carry
+  `pages_manage_engagement` for this call; without it Meta refuses and `comment_reply_failed` is
+  logged.
 - A send that may have reached Meta (timeout, network error) is never retried.
 """
 
@@ -225,6 +228,55 @@ def _send(
         )
 
 
+def _comment_reply(
+    db: OrmSession,
+    settings: Settings,
+    account: MetaChannelAccount,
+    comment: ChannelComment,
+    campaign: CommentCampaign,
+) -> None:
+    """The public reply under the comment, after the sent DM (as Instagram); never changes the
+    DM outcome. Failures are logged with the same error mapping as the Facebook sends."""
+    text = (campaign.comment_reply_text or "").strip()
+    if not campaign.comment_reply_enabled or not text:
+        return
+    error: str | None = None
+    try:
+        token = read_credential(
+            db,
+            tenant_id=account.tenant_id,
+            connection_id=account.connection_id,
+            kind=PAGE_TOKEN,
+            key_value=settings.meta_token_encryption_keys,
+        )
+    except (CredentialMissing, ValueError):
+        token, error = None, "no_token"
+    if token is not None:
+        try:
+            config = graph_client.graph_config(settings)
+            with graph_client.graph_transport(config) as transport:
+                result = FacebookPageClient(transport, config).reply_to_comment(
+                    token, comment.comment_id, text
+                )
+            if not result.success:
+                if result.meta_error_code is None and result.error_code in _NO_ANSWER:
+                    error = "unknown"
+                else:
+                    error = map_meta_error(result.meta_error_code, result.meta_error_subcode)
+        except Exception:  # noqa: BLE001 - the DM is already sent; nothing here may undo it
+            logger.exception("Facebook comment reply raised after a sent DM")
+            error = "exception"
+    service.log_action(
+        db,
+        tenant_id=comment.tenant_id,
+        platform=comment.platform,
+        action="comment_reply_failed" if error else "comment_reply_sent",
+        campaign_id=campaign.id,
+        account_id=account.id,
+        details={"comment_id": comment.comment_id, **({"error_code": error} if error else {})},
+    )
+
+
 def _finish(
     db: OrmSession,
     comment: ChannelComment,
@@ -364,6 +416,7 @@ def handle_private_reply(db: OrmSession, job: Job, settings: Settings) -> str | 
                 contact_id=comment.contact_id,
                 external_id=psid,
             )
+        _comment_reply(db, settings, account, comment, campaign)
         db.commit()
         return None
 
