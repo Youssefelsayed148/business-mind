@@ -93,3 +93,29 @@ def test_mock_mode_returns_realistic_ids_without_http() -> None:
         "message_id": "mock_fb_message_c_5",
     }
     assert direct.provider_message_id == "mock_fb_dm_psid-5"
+
+
+def test_comment_reply_posts_under_the_comment_with_query_token() -> None:
+    mock = MockGraphTransport().reply({"id": "556677889900_111_999"})
+    result = _client(mock).reply_to_comment("page-token", "556677889900_111", "Sent you a DM!")
+    assert (result.success, result.provider_message_id) == (True, "556677889900_111_999")
+    call = mock.last
+    assert (call.method, call.path) == ("POST", "/556677889900_111/comments")
+    assert (call.token, call.token_location) == ("page-token", "query")
+    assert call.json == {"message": "Sent you a DM!"}
+
+
+def test_comment_reply_errors_and_mock_mode() -> None:
+    mock = (
+        MockGraphTransport()
+        .reply({"error": {"message": "No permission", "code": 200}}, status_code=403)
+        .fail(GraphTimeoutError("t"))
+    )
+    client = _client(mock)
+    denied = client.reply_to_comment("t", "c_1", "x")
+    assert (denied.success, denied.meta_error_code) == (False, 200)
+    timeout = client.reply_to_comment("t", "c_1", "x")
+    assert (timeout.error_code, timeout.retryable) == ("timeout", False)
+    mocked = MockGraphTransport()
+    result = _client(mocked, mock_sends=True).reply_to_comment("t", "c_7", "x")
+    assert mocked.calls == [] and result.provider_message_id == "mock_fb_comment_reply_c_7"

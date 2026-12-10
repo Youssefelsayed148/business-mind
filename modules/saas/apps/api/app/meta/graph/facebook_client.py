@@ -3,7 +3,8 @@
 Both sends are ``POST /{page_id}/messages`` with the Page token as the ``access_token``
 query parameter (Many's auth style for Pages): a private reply targets
 ``recipient.comment_id`` (once per comment), a direct message targets ``recipient.id``
-(a PSID inside the 24-hour window).
+(a PSID inside the 24-hour window). The public comment reply is ``POST /{comment_id}/comments``
+with the same Page token (Graph "Comments" edge; Many only did this for Instagram).
 """
 
 from __future__ import annotations
@@ -36,10 +37,15 @@ class FacebookPageClient:
     def _send(
         self, operation: str, access_token: str, page_id: str, payload: dict[str, Any]
     ) -> GraphSendResult:
+        return self._post(operation, access_token, f"/{page_id}/messages", payload)
+
+    def _post(
+        self, operation: str, access_token: str, path: str, payload: dict[str, Any]
+    ) -> GraphSendResult:
         try:
             response = self._transport.request(
                 "POST",
-                f"/{page_id}/messages",
+                path,
                 json=payload,
                 token=access_token,
                 token_location="query",
@@ -86,3 +92,14 @@ class FacebookPageClient:
             )
         payload = {"recipient": {"id": recipient_id}, "message": {"text": text}}
         return self._send("send_direct_message", access_token, page_id, payload)
+
+    def reply_to_comment(self, access_token: str, comment_id: str, text: str) -> GraphSendResult:
+        """Public reply under a Page comment (``POST /{comment_id}/comments``)."""
+        if self._config.mock_sends:
+            mock_id = f"mock_fb_comment_reply_{comment_id}"
+            return GraphSendResult(
+                success=True, provider_message_id=mock_id, raw_response={"id": mock_id}
+            )
+        return self._post(
+            "fb_reply_to_comment", access_token, f"/{comment_id}/comments", {"message": text}
+        )

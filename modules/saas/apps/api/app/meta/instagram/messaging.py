@@ -9,7 +9,8 @@ account was connected (D5a decision 1): Unified Login tokens work on `graph.face
 Instagram Login tokens only on `graph.instagram.com` (Many chose it with one global flag).
 
 Sends never raise for Meta or transport failures: they return a `GraphSendResult` with Many's
-classification. Lookups (follow status) return None when inconclusive. Tokens never reach a log.
+classification. Lookups (follow status, sender username) return None when inconclusive. Tokens
+never reach a log.
 """
 
 import logging
@@ -32,6 +33,8 @@ logger = logging.getLogger(__name__)
 ACCESS_TOKEN = "access_token"
 FOLLOW_CHECK_PREFIX = "FOLLOW_CHECK:"
 FOLLOW_BUTTON_LABEL = "I'm following!"
+# Instagram usernames are at most 30 characters; anything longer is cut, never trusted.
+MAX_USERNAME_LENGTH = 120
 
 
 def _message_id(body: Mapping[str, Any]) -> object:
@@ -179,6 +182,38 @@ class InstagramMessagingClient:
         value = body.get("is_user_follow_business")
         return value if isinstance(value, bool) else None
 
+    def get_username(self, access_token: str, ig_scoped_id: str) -> str | None:
+        """Many `get_username`: `GET /{igsid}?fields=username` (Instagram User Profile API,
+        available for a person who has messaged the account). None on any failure or in mock
+        mode; callers treat None as "unknown" and never fail on it."""
+        if self._config.mock_sends:
+            return None
+        try:
+            response = self._transport.request(
+                "GET",
+                f"/{ig_scoped_id}",
+                params={"fields": "username"},
+                token=access_token,
+                token_location="query",
+            )
+        except GraphTransportError as exc:
+            logger.warning(
+                "Instagram username lookup transport error",
+                extra={"error_type": type(exc).__name__},
+            )
+            return None
+        body = response.body
+        if response.is_error or not isinstance(body, Mapping):
+            logger.warning(
+                "Instagram username lookup failed", extra={"status_code": response.status_code}
+            )
+            return None
+        username = body.get("username")
+        if not isinstance(username, str):
+            return None
+        username = username.strip()
+        return username[:MAX_USERNAME_LENGTH] if username else None
+
 
 def login_mode(account: MetaChannelAccount) -> str:
     return "unified" if (account.settings or {}).get("login") == "unified" else "instagram"
@@ -211,4 +246,20 @@ def account_token(db: OrmSession, settings: Settings, account: MetaChannelAccoun
             key_value=settings.meta_token_encryption_keys,
         )
     except (CredentialMissing, ValueError):
+        return None
+
+
+def lookup_username(
+    db: OrmSession, settings: Settings, account: MetaChannelAccount, ig_scoped_id: str
+) -> str | None:
+    """Best effort (Many's cold-DM lookup): the sender's @username, or None. Never raises, so a
+    failed lookup can never drop the message it was made for."""
+    try:
+        token = account_token(db, settings, account)
+        if not token:
+            return None
+        with messaging_client(settings, account) as client:
+            return client.get_username(token, ig_scoped_id)
+    except Exception:  # noqa: BLE001 - the inbound message must go through without a name
+        logger.warning("Instagram username lookup raised; continuing without a username")
         return None

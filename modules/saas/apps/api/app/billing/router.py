@@ -11,6 +11,8 @@ provider-neutral billing webhook receiver skeleton.
   provider-specific yet, charges nothing and calls nothing.
 """
 
+import hashlib
+import hmac
 import json
 from typing import Annotated, Any
 from uuid import UUID, uuid4
@@ -157,6 +159,41 @@ def _enabled_providers(settings: Settings) -> set[str]:
     return {p.strip().lower() for p in settings.billing_webhook_providers.split(",") if p.strip()}
 
 
+def _too_large() -> ApiError:
+    return ApiError(413, "PAYLOAD_TOO_LARGE", "The event is too large.")
+
+
+async def _read_capped(request: Request) -> bytes:
+    """Read the body without buffering more than MAX_WEBHOOK_BYTES."""
+    declared = request.headers.get("content-length")
+    if declared:
+        try:
+            if int(declared) > MAX_WEBHOOK_BYTES:
+                raise _too_large()
+        except ValueError:
+            raise _too_large() from None
+    parts: list[bytes] = []
+    size = 0
+    async for part in request.stream():
+        size += len(part)
+        if size > MAX_WEBHOOK_BYTES:
+            raise _too_large()
+        parts.append(part)
+    return b"".join(parts)
+
+
+def _signature_ok(settings: Settings, body: bytes, header: str | None) -> bool:
+    """`sha256=<hex>` HMAC of the raw body under BILLING_WEBHOOK_SECRET; no secret refuses all."""
+    secret = settings.billing_webhook_secret
+    if secret is None or not secret.get_secret_value() or not header:
+        return False
+    scheme, sep, received = header.partition("=")
+    if not sep or scheme != "sha256" or not received:
+        return False
+    expected = hmac.new(secret.get_secret_value().encode("utf-8"), body, hashlib.sha256).hexdigest()
+    return hmac.compare_digest(received.encode("utf-8"), expected.encode("utf-8"))
+
+
 @webhook_router.post("/api/billing/webhook/{provider}")
 async def billing_webhook(
     provider: str, request: Request, db: DbSession, settings: CurrentSettings
@@ -167,9 +204,9 @@ async def billing_webhook(
     name = provider.strip().lower()
     if name not in _enabled_providers(settings):
         raise _not_found()
-    body = await request.body()
-    if len(body) > MAX_WEBHOOK_BYTES:
-        raise ApiError(413, "PAYLOAD_TOO_LARGE", "The event is too large.")
+    body = await _read_capped(request)
+    if not _signature_ok(settings, body, request.headers.get("x-billing-signature")):
+        raise ApiError(403, "FORBIDDEN", "Forbidden.")
     try:
         payload = json.loads(body or b"null")
     except ValueError as exc:
