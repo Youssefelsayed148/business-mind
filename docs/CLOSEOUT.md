@@ -1,6 +1,6 @@
 # Close-out checklist: phases 6 and 7, the G and H items, and the road to Phase 8
 
-Status as of 2026-11-30. One page on purpose: every open item, who owns it, and what "done" means.
+Status as of 2026-11-30 (single-app frontend work, PRs 1 to 7 of 2026-12-09: see `docs/MERGE-PROGRESS.md`; repeat the flags-on walk with `docs/FLAGS-ON-WALK.md`). One page on purpose: every open item, who owns it, and what "done" means.
 Nothing here has been run against a live system, a container engine or Meta unless it says so.
 Keep this file current; `docs/MERGE-PROGRESS.md` holds the history.
 
