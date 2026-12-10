@@ -38,10 +38,15 @@ Final d1a checks after the last merge (`cc1c3af`): frozen Instagram check OK; `m
 
 Built on `claude/d8-switch-off-2026-12-10`: the Many bridge removed from the API (proxy, SSO,
 signed delivery, health pull, delegation routes, claims fetch, Many settings and jobs); tests for
-removed code deleted; 21 test files rewritten to native fixtures. Not built: removing Many from the
-web (`lib/many*`, platform Instagram pages, `NativeOrMany` fallbacks), removing Many services from
-compose, and the Many-side (`backend/`) removal, which sits next to frozen Instagram files. D8 must
-not merge before D6 and D7 have run for real.
+removed code deleted; 21 test files rewritten to native fixtures. Web: `lib/many*`, `use-many`,
+`NativeOrMany` and `/platform/many` removed; every page renders native only (flag off shows "not
+available"); the staff Channels overview moved to `/platform/channels-overview`. Compose: Many
+services and env removed from `docker-compose.unified*.yml` (`pg15` kept for backups and the
+read-only window). Not built: `nginx/unified.conf` still has the Many vhost and upstreams (it also
+carries `/webhooks/meta`), so nginx will not start on the D8 compose yet; `scripts/test_secret_split.py`
+and `scripts/test_proxied_mode.py` fail on the missing Many services; `scripts/dev-up.sh`,
+`scripts/staging/*`, `scripts/tls/*`, `scripts/ops/*` still name Many; the Many-side (`backend/`)
+removal sits next to frozen Instagram files. D8 must not merge before D6 and D7 have run for real.
 
 ## Blocked on the owner (not done, by rule)
 
@@ -54,9 +59,11 @@ not merge before D6 and D7 have run for real.
 
 ## Follow-ups (small, not blocking)
 
-- Instagram DM username lookup (Many had it); `campaign_skipped_inactive` diagnostic log.
-- Facebook public comment reply is stored but not sent.
-- `META_COPY.shell` and `useMetaAccounts` are unused in web.
+- Done 2026-12-10 (`claude/pd-followups-2026-12-10`, merged into d1a): Instagram DM username
+  lookup; `campaign_skipped_inactive` log (Instagram and Facebook); Facebook public comment reply
+  is sent when the automation turns it on (needs `pages_manage_engagement` on the Page token,
+  otherwise logged as `comment_reply_failed`; the web Facebook form has no switch for it yet);
+  `META_COPY.shell` and `useMetaAccounts` removed.
 - Helper commit `341f25a` (D5b) lacks the session trailers; left as is (fixing would rewrite history).
 - CI: GitHub Actions is paused for billing, so no PR has CI results.
 
