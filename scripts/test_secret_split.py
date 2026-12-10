@@ -313,6 +313,14 @@ class Preflight(unittest.TestCase):
                     fh.write(f"{name}=sentinel-wrong\n")
                 self._fails_with(root, f"{name} is a Many secret")
 
+    def test_native_meta_secrets_stay_out_of_the_compose_file(self) -> None:
+        # .env.many is ignored since D8, so only the compose-only file is checked.
+        with tempfile.TemporaryDirectory() as tmp:
+            root = _preflight_tree(tmp)
+            with (root / ".env.unified").open("a", encoding="utf-8") as fh:
+                fh.write("META_WEBHOOK_VERIFY_TOKEN=sentinel-wrong\n")
+            self._fails_with(root, "META_WEBHOOK_VERIFY_TOKEN is defined in .env.unified")
+
     def test_an_app_secret_left_in_the_compose_file_fails_because_it_is_not_injected(
         self,
     ) -> None:
