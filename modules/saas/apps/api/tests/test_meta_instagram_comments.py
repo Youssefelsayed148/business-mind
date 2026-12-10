@@ -9,6 +9,7 @@ retried; `test_campaigns.py`: paused/draft automations never match) and the foll
 `workers/tasks.py`. All Graph calls go to a MockGraphTransport; no network.
 """
 
+import logging
 from collections.abc import Iterator
 from datetime import UTC, datetime
 from typing import Any
@@ -507,3 +508,53 @@ def test_erasure_clears_the_customers_comments_only(app: Any, db: Session, graph
     [prompt] = [j for j in jobs(db, PROMPT_JOB) if j.payload["comment_row_id"] == str(mine.id)]
     run(db, settings, prompt)
     assert graph.mock.calls == []
+
+
+def test_inactive_automation_match_logs_campaign_skipped_inactive(
+    app: Any, db: Session, graph: IgGraph, caplog: pytest.LogCaptureFixture
+) -> None:
+    """Many `campaign_skipped_inactive`: no active automation took the comment, but a paused or
+    draft one of this account would have. Logged (automation log row + structured log line)
+    instead of `campaign_no_match`; nothing is sent. Another tenant's paused automation with the
+    same keyword never counts."""
+    settings = meta_settings()
+    users, _c, account = native_instagram(app, db, prefix="igc-inact", settings=settings)
+    _users_b, _cb, acc_b = native_instagram(
+        app, db, prefix="igc-inact-b", ig_id="17841400000000077", settings=settings
+    )
+    campaign(db, acc_b, status="paused", keywords=("hours",))
+    paused = campaign(db, account, status="paused", keywords=("menu",))
+    campaign(db, account, status="draft", keywords=("menu",))  # newer: the oldest one is named
+    with caplog.at_level(logging.INFO, logger="app.meta.automations.service"):
+        deliver(db, settings, comment_webhook("c_inact", text="menu please"))
+        deliver(db, settings, comment_webhook("c_hours", text="opening hours?"))
+    assert comment_row(db, "c_inact").status == "no_match"
+    assert comment_row(db, "c_hours").status == "no_match"
+    rows = list(
+        db.scalars(
+            select(AutomationLog)
+            .where(AutomationLog.tenant_id == users.tenant_id)
+            .order_by(AutomationLog.created_at, AutomationLog.id)
+        )
+    )
+    assert [r.action for r in rows] == ["campaign_skipped_inactive", "campaign_no_match"]
+    skipped = rows[0]
+    assert skipped.campaign_id == paused.id and skipped.account_id == account.id
+    assert skipped.details == {
+        "comment_id": "c_inact",
+        "media_id": MEDIA,
+        "status": "paused",
+        "matched_keyword": "menu",
+    }
+    [record] = [r for r in caplog.records if r.getMessage() == "campaign_skipped_inactive"]
+    fields = vars(record)
+    assert record.levelno == logging.INFO
+    assert fields["event"] == "campaign_skipped_inactive"
+    assert fields["platform"] == "instagram"
+    assert fields["tenant_id"] == str(users.tenant_id)
+    assert fields["account_id"] == str(account.id)
+    assert fields["campaign_id"] == str(paused.id)
+    assert fields["comment_id"] == "c_inact"
+    assert fields["campaign_status"] == "paused"
+    assert fields["matched_keyword"] == "menu"
+    assert jobs(db, REPLY_JOB) == [] and graph.mock.calls == []

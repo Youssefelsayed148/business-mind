@@ -5,6 +5,7 @@ cooldown, duplicates, unknown Page, send outcomes and retries). All Graph calls 
 MockGraphTransport; no network.
 """
 
+import logging
 from collections.abc import Iterator
 from datetime import UTC, datetime
 from typing import Any
@@ -374,3 +375,40 @@ def test_flag_off_job_does_not_run(app: Any, db: Session, graph: MockGraphTransp
     reason = run_meta_job(db, job, meta_settings(meta_native_enabled=False))
     assert reason is not None and "META_NATIVE_ENABLED" in reason
     assert graph.calls == []
+
+
+def test_inactive_automation_match_logs_campaign_skipped_inactive(
+    app: Any, db: Session, graph: MockGraphTransport, caplog: pytest.LogCaptureFixture
+) -> None:
+    """Many `campaign_skipped_inactive` on the native Facebook path too: a paused automation of
+    this Page would have matched, so it is logged instead of `campaign_no_match`; nothing is
+    queued or sent. Another tenant's paused automation never counts."""
+    settings = meta_settings()
+    users, _connection, account = native_page(app, db, prefix="d4a-inact", settings=settings)
+    _users_b, _cb, page_b = native_page(
+        app, db, prefix="d4a-inact-b", page_id="999000111", settings=settings
+    )
+    campaign(db, page_b, name="B paused", status="paused", keywords=("hours",))
+    paused = campaign(db, account, name="Paused", status="paused")
+    with caplog.at_level(logging.INFO, logger="app.meta.automations.service"):
+        deliver(db, settings, webhook("c_in1"))
+        deliver(db, settings, webhook("c_in2", text="opening hours?"))
+    assert comment_row(db, "c_in1").status == "no_match"
+    assert actions(db, users.tenant_id) == ["campaign_skipped_inactive", "campaign_no_match"]
+    row = db.scalar(
+        select(AutomationLog).where(
+            AutomationLog.tenant_id == users.tenant_id,
+            AutomationLog.action == "campaign_skipped_inactive",
+        )
+    )
+    assert row is not None and row.campaign_id == paused.id
+    assert row.details == {
+        "comment_id": "c_in1",
+        "post_id": "556677889900_111",
+        "status": "paused",
+        "matched_keyword": "price",
+    }
+    [record] = [r for r in caplog.records if r.getMessage() == "campaign_skipped_inactive"]
+    assert vars(record)["platform"] == "facebook"
+    assert vars(record)["campaign_id"] == str(paused.id)
+    assert reply_jobs(db) == [] and graph.calls == []
