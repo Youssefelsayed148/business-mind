@@ -7,10 +7,10 @@
 # and `nginx -t` only). The first real run is the staging stack (Phase 6B).
 #  1. Edge TLS: nginx publishes 80 (certificate challenge, redirect to HTTPS) and 443 with one
 #     certificate named "edge" from Let's Encrypt (docs/staging/6A-edge-and-internal-tls.md).
-#  2. Internal TLS: many-api and saas-api serve HTTPS on port 8000 with certificates from the private
+#  2. Internal TLS: saas-api serves HTTPS on port 8000 with certificates from the private
 #     CA (scripts/tls/make_internal_pki.sh). Every Python service trusts that CA plus the public roots
-#     (SSL_CERT_FILE); nginx verifies the upstreams; the Next server trusts it too. The internal URLs
-#     stored in channel rows must be written as https://many-api:8000 and https://saas-api:8000.
+#     (SSL_CERT_FILE); nginx verifies the upstreams; the Next server trusts it too. (D8: many-api and
+#     the other Many services are removed from this overlay.)
 # Required host paths in the env file: PKI_DIR (output of make_internal_pki.sh), LETSENCRYPT_DIR
 # (usually /etc/letsencrypt), CERTBOT_WEBROOT (for example /var/www/certbot).
 x-trust: &trust
@@ -23,10 +23,11 @@ x-pki-mount: &pki-mount ${PKI_DIR:?set PKI_DIR to the internal PKI directory}:/p
 #  docs/staging/6B-staging-stack.md and change the line here; scripts/test_image_pins.py fails when a
 #  third-party image is not pinned. Our own images (unified-*:local) are built here and not pinned.
 # Phase 7 hardening (G-12), also NOT yet run as containers:
-#  3. Redis has a password (REDIS_PASSWORD, hex only so it is safe inside the URL). Only Many uses Redis.
+#  3. Redis has a password (REDIS_PASSWORD, hex only so it is safe inside the URL). Only Many used
+#     Redis; after D8 no service here uses it.
 #  4. Secrets are split by product. `.env.unified` is used for compose interpolation only and is NOT
-#     injected into any container. Many services read `.env.many`; SaaS services read `.env.saas`.
-#     So a Many container never holds a SaaS key and the reverse. Postgres and nginx read no env file.
+#     injected into any container. SaaS services read `.env.saas` (D8: no Many service reads
+#     `.env.many` any more). Postgres and nginx read no env file.
 name: unified
 
 services:
@@ -45,50 +46,6 @@ services:
     healthcheck:
       test: ["CMD-SHELL", "REDISCLI_AUTH=\"$$REDIS_PASSWORD\" redis-cli ping | grep -q PONG"]
 
-  many-api:
-    env_file: !override
-      - {path: .env.many, required: true}
-    restart: unless-stopped
-    environment:
-      REDIS_URL: redis://:${REDIS_PASSWORD:?set REDIS_PASSWORD}@redis:6379/0
-      APP_ENV: production
-      <<: *trust
-    volumes: [*pki-mount]
-    command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--ssl-keyfile", "/pki/many-api.key", "--ssl-certfile", "/pki/many-api.pem"]
-    healthcheck:
-      test: ["CMD", "python", "-c", "import ssl, urllib.request; c = ssl.create_default_context(cafile='/pki/ca.pem'); c.check_hostname = False; urllib.request.urlopen('https://127.0.0.1:8000/health', timeout=5, context=c)"]
-  many-worker:
-    env_file: !override
-      - {path: .env.many, required: true}
-    restart: unless-stopped
-    environment:
-      REDIS_URL: redis://:${REDIS_PASSWORD:?set REDIS_PASSWORD}@redis:6379/0
-      APP_ENV: production
-      <<: *trust
-    volumes: [*pki-mount]
-  many-beat:
-    env_file: !override
-      - {path: .env.many, required: true}
-    restart: unless-stopped
-    environment:
-      REDIS_URL: redis://:${REDIS_PASSWORD:?set REDIS_PASSWORD}@redis:6379/0
-      APP_ENV: production
-      <<: *trust
-    volumes: [*pki-mount]
-  many-migrate:
-    env_file: !override
-      - {path: .env.many, required: true}
-    environment:
-      REDIS_URL: redis://:${REDIS_PASSWORD:?set REDIS_PASSWORD}@redis:6379/0
-      APP_ENV: production
-
-  many-dashboard:
-    restart: unless-stopped
-    build:
-      args:
-        NEXT_PUBLIC_API_URL: ${MANY_PUBLIC_URL:?set MANY_PUBLIC_URL to the public Many URL}/api
-        NEXT_PUBLIC_APP_ENV: production
-
   saas-api:
     env_file: !override
       - {path: .env.saas, required: true}
@@ -96,7 +53,6 @@ services:
     environment:
       ENVIRONMENT: production
       COOKIE_SECURE: "true"
-      MANY_API_BASE_URL: ${MANY_API_BASE_URL:-https://many-api:8000}
       <<: *trust
     volumes: [*pki-mount]
     command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--timeout-keep-alive", "65", "--ssl-keyfile", "/pki/saas-api.key", "--ssl-certfile", "/pki/saas-api.pem"]
@@ -109,7 +65,6 @@ services:
     environment:
       ENVIRONMENT: production
       COOKIE_SECURE: "true"
-      MANY_API_BASE_URL: ${MANY_API_BASE_URL:-https://many-api:8000}
       <<: *trust
     volumes: [*pki-mount]
   saas-migrate:

@@ -1,25 +1,21 @@
-# Unified stack for Many + SaaS (Phase 2b). DEV defaults; nothing here is deployed.
+# Unified stack for Business Mind (Phase 2b; D8: Many's services removed). DEV defaults; nothing here
+# is deployed.
 #
 #   cp .env.unified.example .env.unified   # placeholders only; edit locally, never commit
 #   docker compose -f docker-compose.unified.yml --env-file .env.unified up -d --build
 #
-# - Two Postgres databases (pg15 for Many, pg17+pgvector for SaaS), two migration chains.
-# - Both dashboards run (Many dashboard, SaaS web); no shell choice before Phase 4.
+# - Postgres 17+pgvector for Business Mind, one migration chain.
+# - D8: Many's services (many-api, many-worker, many-beat, many-migrate, many-dashboard) are gone.
+#   pg15 (Many's database) stays idle for the 2 to 4 week read-only window and for backups
+#   (docs/cutover/D8-SWITCH-OFF.md); redis is no longer used by any service here.
 # - nginx is the only published service, bound to 127.0.0.1 (dev). Hosts:
 #     MANY_HOST (localhost), SAAS_WEB_HOST (saas.localhost), SAAS_API_HOST (saas-api.localhost).
-# - Signed service-to-service calls stay on the internal network:
-#     many-worker -> http://saas-api:8000, saas-worker -> http://many-api:8000.
-# - CHANNEL_INTERNAL_ALLOWED_HOSTS: exactly saas-api (Many side) and many-api (SaaS side).
+#   nginx/unified.conf still has the Many vhost; it needs its own D8 change (see the runbook).
 # - Secrets: only placeholders in .env.unified.example. App secrets are read from the
 #   optional .env.unified; database passwords are required (compose fails without them).
 # - The base `internal` network is NOT internal:true (builds and dev need egress); the
 #   e2e overlay (docker-compose.unified.e2e.yml) makes every network no-egress.
 name: unified
-
-x-many-image: &many-image
-  image: unified-many:local
-  build:
-    context: ./backend
 
 x-saas-image: &saas-image
   image: unified-saas:local
@@ -32,30 +28,15 @@ x-env-file: &env-file
   - path: .env.unified
     required: false
 
-x-many-env: &many-env
-  APP_ENV: ${MANY_APP_ENV:-development}
-  DATABASE_URL: postgresql+psycopg://many:${MANY_DB_PASSWORD:?set MANY_DB_PASSWORD}@pg15:5432/many
-  REDIS_URL: redis://redis:6379/0
-  CHANNEL_INTERNAL_ALLOWED_HOSTS: saas-api
-  SENTRY_DSN: ""
-  # Phase 3 identity (off by default). SSO_PUBLIC_KEYS comes from .env.unified only.
-  SSO_ASSERTION_ENABLED: ${SSO_ASSERTION_ENABLED:-false}
-  SSO_REQUIRE_MFA_FOR_ADMIN: ${SSO_REQUIRE_MFA_FOR_ADMIN:-false}
-
 x-saas-env: &saas-env
   ENVIRONMENT: ${SAAS_ENVIRONMENT:-development}
   DATABASE_URL: postgresql://saas:${SAAS_DB_PASSWORD:?set SAAS_DB_PASSWORD}@pg17:5432/saas
   STORAGE_ROOT: /data/storage
   COOKIE_SECURE: ${COOKIE_SECURE:-false}
-  CHANNEL_INTERNAL_ALLOWED_HOSTS: many-api
   # Phase 3 identity (off by default). Keys (SSO_SIGNING_KEY_PEM, MFA_SECRET_ENCRYPTION_KEYS)
   # come from .env.unified only, never from a default here.
   IDENTITY_V2_ENABLED: ${IDENTITY_V2_ENABLED:-false}
   SSO_ISSUER_ENABLED: ${SSO_ISSUER_ENABLED:-false}
-  # Phase 4A: server-side proxy to Many (off by default; needs the two flags above).
-  # many-api is the one internal host CHANNEL_INTERNAL_ALLOWED_HOSTS already allows.
-  MANY_PROXY_ENABLED: ${MANY_PROXY_ENABLED:-false}
-  MANY_API_BASE_URL: ${MANY_API_BASE_URL:-http://many-api:8000}
   MFA_ENFORCE_STAFF: ${MFA_ENFORCE_STAFF:-false}
   MFA_ENFORCE_ADMINS: ${MFA_ENFORCE_ADMINS:-false}
   PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-http://localhost:3000}
@@ -110,16 +91,6 @@ services:
       timeout: 3s
       retries: 20
 
-  many-migrate:
-    <<: *many-image
-    networks: [internal]
-    env_file: *env-file
-    environment: *many-env
-    command: ["alembic", "upgrade", "head"]
-    restart: "no"
-    depends_on:
-      pg15: {condition: service_healthy}
-
   saas-migrate:
     <<: *saas-image
     networks: [internal]
@@ -129,62 +100,6 @@ services:
     restart: "no"
     depends_on:
       pg17: {condition: service_healthy}
-
-  many-api:
-    <<: *many-image
-    networks: [internal]
-    env_file: *env-file
-    environment: *many-env
-    command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
-    depends_on:
-      many-migrate: {condition: service_completed_successfully}
-      redis: {condition: service_healthy}
-    healthcheck:
-      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=5)"]
-      interval: 5s
-      timeout: 6s
-      retries: 20
-      start_period: 15s
-
-  many-worker:
-    <<: *many-image
-    networks: [internal]
-    env_file: *env-file
-    environment: *many-env
-    command: ["celery", "-A", "app.workers.celery_app", "worker", "--loglevel=info", "--concurrency=2"]
-    depends_on:
-      many-migrate: {condition: service_completed_successfully}
-      redis: {condition: service_healthy}
-
-  many-beat:
-    <<: *many-image
-    networks: [internal]
-    env_file: *env-file
-    environment: *many-env
-    command: ["celery", "-A", "app.workers.celery_app", "beat", "--loglevel=info"]
-    depends_on:
-      many-migrate: {condition: service_completed_successfully}
-      redis: {condition: service_healthy}
-
-  many-dashboard:
-    image: unified-many-dashboard:local
-    build:
-      context: ./dashboard
-      args:
-        # Same origin through nginx (MANY_HOST). The API lives under /api, so its paths never
-        # collide with dashboard pages (/campaigns, /leads, /messages, /logs, ...).
-        # MANY_PUBLIC_URL must not end in /api: the suffix is added here.
-        NEXT_PUBLIC_API_URL: ${MANY_PUBLIC_URL:-http://localhost:8080}/api
-        NEXT_PUBLIC_APP_ENV: ${MANY_APP_ENV:-development}
-    networks: [internal]
-    depends_on:
-      many-api: {condition: service_healthy}
-    healthcheck:
-      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000').then(r => process.exit(r.status < 500 ? 0 : 1)).catch(() => process.exit(1))"]
-      interval: 10s
-      timeout: 6s
-      retries: 10
-      start_period: 20s
 
   saas-api:
     <<: *saas-image
@@ -251,8 +166,6 @@ services:
       # Dev: loopback only. The prod overlay replaces this list.
       - "127.0.0.1:${UNIFIED_HTTP_PORT:-8080}:80"
     depends_on:
-      many-api: {condition: service_healthy}
-      many-dashboard: {condition: service_healthy}
       saas-api: {condition: service_healthy}
       saas-web: {condition: service_healthy}
     healthcheck:
