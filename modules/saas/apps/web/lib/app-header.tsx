@@ -416,7 +416,7 @@ export function AppShell({
               .filter((link) => sectionFor(link) === section)
               .map((link) => (
                 <Link
-                  key={link.href}
+                  key={`${link.label} ${link.href}`}
                   href={link.href}
                   title={link.label}
                   aria-current={active(link) ? "page" : undefined}
@@ -632,7 +632,8 @@ export function AppShell({
         />
         <ul id="palette-results" role="listbox" aria-label="Pages">
           {filtered.map((link, index) => (
-            <li key={link.href} role="presentation">
+            // "Conversations" and the palette-only "Inbox" share an address: key by both.
+            <li key={`${link.label} ${link.href}`} role="presentation">
               <Link
                 id={`palette-option-${index}`}
                 role="option"
