@@ -8,8 +8,8 @@ before D6 (cutover) and D7 (data migration) have run for real and the owner says
 1. D6 cutover done for every channel; every connection is `native`; no `delegated` rows left active.
 2. D7 migration done on a restored copy, then live; reconciliation counts signed off.
 3. Deploy this branch (Business Mind without the Many bridge).
-4. Remove the Many services from compose (built on this branch for `docker-compose.unified*.yml`;
-   nginx and the ops scripts still need their own change, see below).
+4. Remove the Many services from compose (built on this branch for `docker-compose.unified*.yml`,
+   `nginx/unified.conf` and the ops scripts; what is left is listed below).
 5. Keep Many's database and containers idle, read only, for 2 to 4 weeks.
 6. Archive Many's database dump; rotate every secret Many held (Meta app secret, tokens,
    `CHANNEL_*` signing secrets, Many DB password).
@@ -86,15 +86,53 @@ on native routes when the flag is off, as the API does.
   `scripts/ops/backup_all.sh`; `redis` (now unused, remove after the window); `MANY_HOST` on nginx
   (the nginx template still needs it).
 
+## Built on the branch (ops scripts, `scripts/`, `e2e/phase2/check_nginx.py`)
+
+- `scripts/staging/preflight.sh` + `common.sh`: only `.env.saas` is required; a left-over `.env.many`
+  is ignored with a NOTE (never read or printed). Many-only names (`JWT_SECRET`, `APP_SECRET_KEY`,
+  `TOKEN_ENCRYPTION_KEY`, `META_APP_SECRET`, `FACEBOOK_APP_SECRET`, `OPENAI_API_KEY`,
+  `SSO_PUBLIC_KEYS`; the SaaS config reads none of them) are still refused in `.env.saas` and
+  `.env.unified`. Fixed: `META_WEBHOOK_VERIFY_TOKEN` was listed as Many-only, so preflight would have
+  failed a correct `.env.saas` (the native engine reads it there). PKI check: no `many-api.pem/.key`.
+  Flag loop: `MANY_PROXY_ENABLED` and `SSO_ASSERTION_ENABLED` dropped (nothing reads them);
+  `SSO_ISSUER_ENABLED` kept because `docker-compose.unified.yml` still passes it (the API itself no
+  longer reads it).
+- `scripts/tls/make_internal_pki.sh` issues `saas-api` only; `check_internal_pki.sh` checks `saas-api`
+  only. `nginx/upstream/tls/upstream-tls.conf` names no `many-api`.
+- `scripts/staging/check_outside.py`: `--many` is the retired host: `/` must answer 301 to
+  `https://<saas-web>/`, and `/webhooks/meta` must be forwarded (not 404, not 5xx, not the redirect).
+  The Many SSO-exchange, `/api/saas`, `/saas` deny checks and Many `/health` are gone; the SaaS
+  `/api/channels` denies and SaaS API `/ready` stay.
+- `scripts/dev-up.sh`: the "Up." line names the retired host; `test` runs the nginx edge checks only
+  and says that the Many/SaaS phase-2 webhook cases (the `driver`) were retired in D8.
+- `e2e/phase2/check_nginx.py` (still the e2e `nginx-checks` service): Many-host checks replaced by the
+  retired-host behaviour (old Many routes, in several spellings, answer 301 to the SaaS web root;
+  `/webhooks/meta` reaches the SaaS API's JSON answer). Not run (needs Docker).
+- Tests rewritten to D8: `scripts/test_secret_split.py`, `test_proxied_mode.py`, `test_image_pins.py`
+  (Dockerfiles now read from the rendered config: only the two Business Mind images),
+  `test_preflight_keys.py`, `test_edge_tls.py`, `staging/test_check_outside.py`.
+  `scripts/test_many_proxy_allowlist.py` deleted: the SaaS module it loaded (`identity/many_routes.py`)
+  no longer exists.
+- Left on purpose (they read Many's data for migration, backup, restore and cutover):
+  `scripts/identity_migrate.py`, `scripts/ops/backup_all.sh`, `scripts/ops/restore_drill.sh`,
+  `scripts/cutover/*`, `scripts/rehearse_*`, `scripts/canary_preflight.py`.
+
 ## Not built yet (remaining D8 work)
 
-- nginx: `nginx/unified.conf` still has the Many vhost and the `many-api` / `many-dashboard`
-  upstreams, so nginx will not start on this compose until it is changed. The Many vhost carries the
-  Meta webhook edge (`/webhooks/meta`); the change needs the owner.
-- Scripts that still expect Many services: `scripts/test_secret_split.py` and
-  `scripts/test_proxied_mode.py` now fail on the missing `many-api` / `many-dashboard`;
-  `scripts/dev-up.sh test` expects the removed driver; `scripts/staging/preflight.sh`,
-  `scripts/test_preflight_keys.py`, `scripts/tls/*` and `scripts/ops/*` still name Many.
+- nginx healthcheck (to check): compose probes `http://127.0.0.1/health`; that Host matches no
+  `server_name`, so it lands on the default server, which is now the retired Many host and answers 301
+  to the SaaS web host. In dev and proxied mode the probe then follows the redirect, so nginx may never
+  turn healthy (and `dev-up.sh` and `nginx-checks` wait for it). Direct TLS mode is not affected
+  (`redirect.conf.template` answers `/health` on port 80). Not changed here; needs a decision on
+  nginx (for example a `location = /health` on the retired host).
+- Docs and examples still describe `.env.many`: `.env.many.staging.example`,
+  `docs/staging/6B-staging-stack.md`, `docs/staging/META-TEST-APP.md`, `docs/staging/VPS-HANDOVER.md`.
+  `.env.saas.staging.example` names none of the native Meta settings (`META_WEBHOOK_VERIFY_TOKEN`,
+  `META_APP_SECRETS`, `META_TOKEN_ENCRYPTION_KEYS`, ...) and still names `CHANNEL_AUTO_DELEGATE_ENABLED`
+  and `CHANNEL_SAAS_PUBLIC_URL`; `.env.staging.example` still names `MANY_API_BASE_URL`,
+  `MANY_PROXY_ENABLED`, `SSO_ASSERTION_ENABLED`.
+- Compose: `SSO_ISSUER_ENABLED` is still passed to the SaaS services but no longer read; `redis` is
+  unused (remove after the read-only window).
 - Many side (`backend/`): delegation, SaaS-message and SSO routes, `saas_*` services. Some sit next
   to the frozen Instagram files; any edit there needs the owner first (CLAUDE.md rule 3).
 
