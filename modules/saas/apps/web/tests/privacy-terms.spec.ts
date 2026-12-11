@@ -33,5 +33,7 @@ test("/data-deletion is publicly readable and explains both ways to ask", async 
   await expect(page.getByRole("main")).toContainText(
     "Option B: ask us by email",
   );
+  await expect(page.getByRole("main")).toContainText("info@theosirislabs.com");
+  await expect(page.getByRole("main")).not.toContainText("[");
   await expect(page).toHaveTitle(/Data deletion/);
 });
