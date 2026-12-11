@@ -4,7 +4,7 @@ Read first: `docs/staging/6B-shared-vm-caddy.md` (the steps), `docs/staging/META
 Rules: never print or commit secrets; the live ManyOsirisChat stack and every other service on the VM stay untouched; staging gets NEW values only.
 
 ## Order
-1. Clock: the VM clock was about 46 s off with no time sync. Fix it first (TLS and webhook signature checks are time sensitive).
+1. Clock: the VM clock was about 46 s off with no time sync. Do not change the host (owner's rule); adapt the app (`TOTP_PAST_STEPS`, see `6B-shared-vm-caddy.md` step 1).
 2. DNS: A records for the three names under `business-mind.theosirislabs.com` (`business-mind`, `api.business-mind`, `many.business-mind`), pointing at the VM.
 3. Checkout in `/opt/business-mind`; backups go in `/opt/business-mind/backups` (git-ignored).
 4. Env files from the staging examples, modes 600, one per product: `.env.many`, `.env.saas`, `.env.unified`. Generate every secret fresh:

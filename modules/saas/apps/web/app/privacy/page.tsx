@@ -5,7 +5,7 @@ export default function PrivacyPage() {
   return (
     <main style={{ maxWidth: 800, margin: "0 auto", padding: "48px 24px" }}>
       <h1>Privacy notice</h1>
-      <p>Updated 28 October 2026</p>
+      <p>Updated 10 December 2026</p>
       <h2>Who uses your information</h2>
       <p>
         The business whose chatbot you use determines why it collects your
@@ -26,13 +26,11 @@ export default function PrivacyPage() {
       </p>
       <h2>Connected channels and AI services</h2>
       <p>
-        A business may connect WhatsApp, Facebook Messenger or Instagram through
-        ManyOsirisChat, a separate application operated by The Osiris Labs.
-        ManyOsirisChat manages the Meta connection, credentials, incoming
-        webhooks and delivery. For a delegated channel it shares customer
-        messages and relevant campaign context with this SaaS, which provides
-        the business chatbot and team inbox. Meta credentials remain in
-        ManyOsirisChat and are not shared with this SaaS.
+        A business may connect WhatsApp, Facebook Messenger or Instagram to
+        Business Mind. Business Mind receives the messages and events that Meta
+        sends for the connected account, stores the access tokens for it in
+        encrypted form, and sends replies through Meta on the business&apos;s
+        instructions.
       </p>
       <p>
         AI providers selected for the business may process the message and
@@ -56,10 +54,10 @@ export default function PrivacyPage() {
         conversation.
       </p>
       <p>
-        A deletion request must cover every application holding your data.
+        A deletion request covers the data this service holds about you.
         Disconnecting a channel alone does not erase its conversation history.
         The business or an authorized operator must complete erasure in this
-        SaaS and, for connected channels, ManyOsirisChat. Operational backups
+        service. Operational backups
         follow the operator&apos;s recovery schedule; restored data must be
         subject to the same erasure instructions. We do not promise that
         disconnecting an account instantly removes data from backups.

@@ -17,6 +17,7 @@ from app.channels.router import router as channels_router
 from app.chat.router import router as chat_router
 from app.contacts.router import router as contacts_router
 from app.conversations.router import router as conversations_router
+from app.core.access_log import install_access_log_filter
 from app.core.config import get_settings, validate_startup_settings
 from app.core.errors import REQUEST_ID_HEADER, RequestIdMiddleware, install_error_handlers
 from app.core.permissions import TENANT_ROUTE_ROLES
@@ -59,6 +60,7 @@ def create_app() -> FastAPI:
     # offline stub model with environment=production.
     settings = get_settings()
     validate_startup_settings(settings)
+    install_access_log_filter()
     # A6: the route map is not published to anonymous callers in production unless
     # API_DOCS_ENABLED=true says so (unset: on in development and test, off in production).
     docs_on = (

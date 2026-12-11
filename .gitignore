@@ -37,3 +37,5 @@ backend/app/workers/tasks.py.server
 .env.unified
 .env.many
 .env.saas
+# env backup copies on servers
+.env*.bak*
