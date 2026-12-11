@@ -14,6 +14,9 @@ for (const [path, heading, otherPath] of [
       page.getByRole("heading", { level: 1, name: heading }),
     ).toBeVisible();
     await expect(page.getByRole("main")).toContainText("through Meta");
+    await expect(page.getByRole("main")).toContainText(
+      "Osiris Labs Marketing Agency",
+    );
     await expect(page.getByRole("link")).toHaveAttribute("href", otherPath);
   });
 }
