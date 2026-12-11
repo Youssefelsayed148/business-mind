@@ -9,11 +9,11 @@ export default function PrivacyPage() {
   return (
     <main style={{ maxWidth: 800, margin: "0 auto", padding: "48px 24px" }}>
       <h1>Privacy notice</h1>
-      <p>Updated 10 December 2026</p>
+      <p>Updated 11 December 2026</p>
       <h2>Who uses your information</h2>
       <p>
         The business whose chatbot you use determines why it collects your
-        information and how its team uses it. The Osiris Labs operates this SaaS
+        information and how its team uses it. {LEGAL_ENTITY} operates this SaaS
         to process conversations and customer records for that business. We also
         use account, security and operational records to run and protect the
         service. Contact the business through its published support channel for
