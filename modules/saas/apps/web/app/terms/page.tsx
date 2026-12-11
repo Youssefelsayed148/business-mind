@@ -1,13 +1,14 @@
 import Link from "next/link";
+import { LEGAL_ENTITY } from "@/lib/legal-contact";
 
 export default function TermsPage() {
   return (
     <main style={{ maxWidth: 800, margin: "0 auto", padding: "48px 24px" }}>
       <h1>Terms of use</h1>
-      <p>Updated 10 December 2026</p>
+      <p>Updated 11 December 2026</p>
       <h2>Service and responsibilities</h2>
       <p>
-        The Osiris Labs provides a business chatbot, knowledge tools and team
+        {LEGAL_ENTITY} provides a business chatbot, knowledge tools and team
         inbox. The business using the service is responsible for the content it
         supplies, its authority to process customer information, instructions
         given to staff, required notices and lawful use of connected channels.
@@ -16,9 +17,9 @@ export default function TermsPage() {
       </p>
       <h2>Connected channels</h2>
       <p>
-        A business can connect its own WhatsApp, Facebook and Instagram accounts.
-        This service then receives and sends messages through Meta on the
-        business&apos;s instructions. Channel availability, permissions,
+        A business can connect its own WhatsApp, Facebook and Instagram
+        accounts. This service then receives and sends messages through Meta on
+        the business&apos;s instructions. Channel availability, permissions,
         opt-in requirements and messaging windows continue to apply. Connecting
         a channel does not grant permission to send unsolicited messages or
         override Meta&apos;s restrictions.
@@ -43,11 +44,11 @@ export default function TermsPage() {
       <h2>Data requests and service changes</h2>
       <p>
         The business handles customer data requests and instructs authorized
-        operators to complete deletion. Removing
-        access or disconnecting a channel is not the same as erasure. Retention,
-        limited replay-prevention records and backups are described in the
-        privacy notice. The operator may update the service and these terms; any
-        separately agreed commercial terms remain subject to that agreement.
+        operators to complete deletion. Removing access or disconnecting a
+        channel is not the same as erasure. Retention, limited replay-prevention
+        records and backups are described in the privacy notice. The operator
+        may update the service and these terms; any separately agreed commercial
+        terms remain subject to that agreement.
       </p>
       <p>
         <Link href="/privacy">Privacy notice</Link>
