@@ -75,14 +75,21 @@ def totp(secret_b32: str, at: float) -> str:
     return _hotp(secret_b32, int(at // STEP_SECONDS))
 
 
-def match_totp(secret_b32: str, code: str, *, at: float, last_used_step: int | None) -> int | None:
+def match_totp(
+    secret_b32: str,
+    code: str,
+    *,
+    at: float,
+    last_used_step: int | None,
+    past_steps: int = DRIFT_STEPS,
+) -> int | None:
     """The matched time step, or None. A step at or before the last used one never matches."""
     candidate = code.strip().replace(" ", "")
     if len(candidate) != DIGITS or not candidate.isdigit():
         return None
     current = int(at // STEP_SECONDS)
     matched: int | None = None
-    for step in range(current - DRIFT_STEPS, current + DRIFT_STEPS + 1):
+    for step in range(current - past_steps, current + DRIFT_STEPS + 1):
         # Compare every step (no early exit) so timing does not reveal which one matched.
         if hmac.compare_digest(_hotp(secret_b32, step), candidate) and matched is None:
             matched = step
@@ -152,7 +159,9 @@ def confirm_enrollment(db: OrmSession, settings: Settings, user: User, code: str
     if row is None or row.confirmed_at is not None:
         raise ApiError(409, "MFA_NOT_PENDING", "There is no enrollment waiting for a code.")
     secret = decrypt_secret(row.secret_ciphertext, settings.mfa_secret_encryption_keys)
-    step = match_totp(secret, code, at=time.time(), last_used_step=None)
+    step = match_totp(
+        secret, code, at=time.time(), last_used_step=None, past_steps=settings.totp_past_steps
+    )
     if step is None:
         record_audit(
             db,
@@ -198,7 +207,13 @@ def verify_second_factor(db: OrmSession, settings: Settings, user: User, code: s
         return False
     if settings.mfa_secret_encryption_keys is not None:
         secret = decrypt_secret(row.secret_ciphertext, settings.mfa_secret_encryption_keys)
-        step = match_totp(secret, code, at=time.time(), last_used_step=row.last_used_step)
+        step = match_totp(
+            secret,
+            code,
+            at=time.time(),
+            last_used_step=row.last_used_step,
+            past_steps=settings.totp_past_steps,
+        )
         if step is not None:
             row.last_used_step = step
             db.commit()

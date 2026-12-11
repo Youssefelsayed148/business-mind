@@ -13,7 +13,7 @@ for (const [path, heading, otherPath] of [
     await expect(
       page.getByRole("heading", { level: 1, name: heading }),
     ).toBeVisible();
-    await expect(page.getByRole("main")).toContainText("ManyOsirisChat");
+    await expect(page.getByRole("main")).toContainText("through Meta");
     await expect(page.getByRole("link")).toHaveAttribute("href", otherPath);
   });
 }

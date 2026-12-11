@@ -80,7 +80,7 @@ def run(
             status, headers, _ = _request(t, "http", "GET", "/some/page?x=1")
             location = headers.get("location", "")
             check(
-                status == 301 and location == f"https://{t.host}/some/page?x=1",
+                status in (301, 308) and location == f"https://{t.host}/some/page?x=1",
                 f"{name}: port 80 redirects to https (got {status} {location!r})",
             )
         except OSError as exc:

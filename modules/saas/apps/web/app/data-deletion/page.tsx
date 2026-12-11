@@ -1,7 +1,7 @@
 import {
   DELETION_DEADLINE_DAYS,
   LEGAL_ENTITY,
-  MANY_PUBLIC_BASE,
+  API_PUBLIC_BASE,
   PRIVACY_EMAIL,
 } from "@/lib/legal-contact";
 
@@ -68,7 +68,7 @@ export default function DataDeletionPage() {
       <h2>Check the status</h2>
       <p>
         If you have a confirmation code, the status page is{" "}
-        {`${MANY_PUBLIC_BASE}/meta/data-deletion/status/<confirmation code>`}. It
+        {`${API_PUBLIC_BASE}/api/meta/compliance/status/<confirmation code>`}. It
         shows only whether the request is pending or completed, with no personal
         details.
       </p>

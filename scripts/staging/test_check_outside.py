@@ -29,7 +29,7 @@ def _certs(tmp: Path, days: int = 60) -> tuple[Path, Path, Path]:
 
 
 def _handler(
-    leak: bool, hsts: bool, redirect_ok: bool, retired_ok: bool = True, webhook_status: int = 403
+    leak: bool, hsts: bool, redirect_ok: int | bool, retired_ok: bool = True, webhook_status: int = 403
 ):
     class H(http.server.BaseHTTPRequestHandler):
         def log_message(self, *a: object) -> None:
@@ -49,7 +49,7 @@ def _handler(
             host = self.headers["Host"]
             if not self.server.is_tls:  # type: ignore[attr-defined]
                 loc = f"https://{host}{self.path}"
-                self._send(301 if redirect_ok else 200, "", {"Location": loc})
+                self._send(redirect_ok if redirect_ok else 200, "", {"Location": loc})
             elif host == "many.test" and self.path == "/webhooks/meta":
                 # Retired Many host: forwarded to the SaaS API, which refuses a GET without a valid token.
                 self._send(webhook_status, '{"error": {}}')
@@ -75,7 +75,7 @@ def _handler(
 class Fake:
     def __init__(self, tmp: Path, days: int = 60, **kw: object) -> None:
         self.ca, pem, key = _certs(tmp, days)
-        flags = {"leak": False, "hsts": True, "redirect_ok": True, **kw}
+        flags = {"leak": False, "hsts": True, "redirect_ok": 301, **kw}
         h = _handler(**flags)
         self.https = http.server.ThreadingHTTPServer(("127.0.0.1", 0), h)
         self.https.is_tls = True  # type: ignore[attr-defined]
@@ -144,6 +144,9 @@ class CheckOutside(unittest.TestCase):
 
     def test_missing_hsts_fails(self) -> None:
         self.assertTrue(any(not ok and "HSTS" in t for ok, t in self._run(hsts=False)))
+
+    def test_308_redirect_passes(self) -> None:
+        self.assertTrue(all(ok for ok, t in self._run(redirect_ok=308) if "redirects" in t))
 
     def test_no_redirect_fails(self) -> None:
         self.assertTrue(any(not ok and "redirects" in t for ok, t in self._run(redirect_ok=False)))

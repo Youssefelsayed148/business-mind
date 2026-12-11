@@ -10,5 +10,5 @@ export const LEGAL_ADDRESS = "[REGISTERED ADDRESS]";
 export const PRIVACY_EMAIL = "[PRIVACY EMAIL]";
 /** Days within which a deletion request is completed. Keep equal to the operator runbook (30). */
 export const DELETION_DEADLINE_DAYS = 30;
-/** Public base of the Many service, where Meta's deletion status page lives. */
-export const MANY_PUBLIC_BASE = "https://many.business-mind.theosirislabs.com";
+/** Public base of the API, where Meta's deletion status page lives. */
+export const API_PUBLIC_BASE = "https://api.business-mind.theosirislabs.com";
