@@ -101,7 +101,7 @@
   border-radius: inherit;
   background: var(--button);
 }
-.setup-steps {
+.overview-setup-steps {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
   gap: var(--space-3);
@@ -109,7 +109,7 @@
   padding: 0;
   list-style: none;
 }
-.setup-steps a {
+.overview-setup-steps a {
   display: flex;
   align-items: center;
   gap: var(--space-3);
@@ -126,13 +126,13 @@
     border-color var(--ease),
     background-color var(--ease);
 }
-.setup-steps a:hover {
+.overview-setup-steps a:hover {
   border-color: var(--border-strong);
 }
-.setup-steps li[data-done="false"] a {
+.overview-setup-steps li[data-done="false"] a {
   border-color: color-mix(in srgb, var(--accent) 40%, var(--border));
 }
-.setup-steps li[data-done="false"] a:hover {
+.overview-setup-steps li[data-done="false"] a:hover {
   border-color: var(--accent);
 }
 .setup-mark {
@@ -145,11 +145,11 @@
   background: var(--accent-soft);
   color: var(--accent);
 }
-.setup-steps li[data-done="true"] .setup-mark {
+.overview-setup-steps li[data-done="true"] .setup-mark {
   background: var(--success-soft);
   color: var(--success);
 }
-.setup-steps li[data-done="true"] a {
+.overview-setup-steps li[data-done="true"] a {
   color: var(--muted);
 }
 .setup-text {

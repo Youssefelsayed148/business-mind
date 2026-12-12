@@ -138,3 +138,17 @@ test("phone width keeps the create form usable", async ({ page }) => {
     fullPage: true,
   });
 });
+
+test("the menu offers Bots to someone who manages them, and not otherwise", async ({
+  page,
+}) => {
+  const link = page.getByRole("link", { name: "Bots", exact: true });
+  await mockApi(page, ADMIN, 0);
+  await page.goto(`/app/${T}/bots`);
+  await expect(link).toBeVisible();
+  await page.unrouteAll({ behavior: "ignoreErrors" });
+  await mockApi(page, VIEWER, 0);
+  await page.reload();
+  await expect(page.getByTestId("create-bot-form")).toHaveCount(0);
+  await expect(link).toHaveCount(0);
+});

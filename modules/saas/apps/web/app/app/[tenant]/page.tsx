@@ -317,7 +317,7 @@ export default function TenantOverview() {
                   />
                 </span>
               </div>
-              <ol className="setup-steps">
+              <ol className="overview-setup-steps">
                 <li data-done={data.bots.length > 0}>
                   <Link href={`${base}/bots`}>
                     <span className="setup-mark" aria-hidden="true">
