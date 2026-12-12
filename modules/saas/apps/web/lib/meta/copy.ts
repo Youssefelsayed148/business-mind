@@ -40,6 +40,19 @@ export const META_COPY = {
     failed: (platform: string) =>
       `${platform} could not be connected. Try again.`,
     forbidden: "Only an admin can connect channels.",
+    /** Refusals worth naming instead of "try again"; `thing` is "Facebook Page" etc. */
+    reasons: {
+      QUOTA_EXCEEDED: (thing: string) =>
+        `Your plan's ${thing} limit is reached. Select only one in Meta's popup, or disconnect the connected one first.`,
+      BOT_REQUIRED: () => "Create a bot first, then connect the channel.",
+      ASSET_ALREADY_CONNECTED: (thing: string) =>
+        `This ${thing} is already connected to another organization.`,
+    } as Record<string, (thing: string) => string>,
+    thing: {
+      facebook: "Facebook Page",
+      instagram: "Instagram account",
+      whatsapp: "WhatsApp number",
+    } as Record<string, string>,
   },
   account: {
     externalId: "ID",
@@ -369,7 +382,8 @@ export const META_COPY = {
       ASSET_ALREADY_CONNECTED:
         "This Instagram account is already connected to another organization.",
       BOT_REQUIRED: "Create a bot before connecting Instagram.",
-      QUOTA_EXCEEDED: "Your plan's channel connection limit has been reached.",
+      QUOTA_EXCEEDED:
+        "Your plan's Instagram account limit is reached. Disconnect the connected one first.",
       INSTAGRAM_LOGIN_NOT_CONFIGURED:
         "Instagram login is not set up on this server yet.",
       META_CONNECT_FAILED:

@@ -267,6 +267,8 @@ def check_health(
     source: str = "pull",
 ) -> None:
     """Apply one health pull to the connection (a single attempt, no retry)."""
+    if connection.mode == "native":
+        return  # no Many to ask; the native Meta code owns this connection's health
     try:
         status, detail, occurred_at = pull_health(connection, settings)
     except HealthPullFailure as failure:
@@ -309,7 +311,7 @@ def run_channel_health_poll(db: OrmSession, job: "Job", settings: Settings) -> s
         .with_for_update()
         .execution_options(populate_existing=True)
     )
-    if connection is None or connection.status != "active":
+    if connection is None or connection.status != "active" or connection.mode == "native":
         return None
     try:
         status, detail, occurred_at = pull_health(connection, settings)
@@ -371,6 +373,7 @@ def schedule_health_polls(
         )
         .where(
             ChannelConnection.status == "active",
+            ChannelConnection.mode != "native",
             Job.id.is_(None),
         )
         # Least recently polled first (never polled = first), so a fleet larger than

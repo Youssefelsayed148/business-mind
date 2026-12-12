@@ -4,7 +4,7 @@ import { useState } from "react";
 
 import { Icon } from "../../icons";
 import { Button, Notice } from "../../ui";
-import { metaFailureKind } from "../client";
+import { MetaError, metaFailureKind } from "../client";
 import { META_COPY } from "../copy";
 import type { MetaFailure, MetaPlatform } from "../types";
 
@@ -32,6 +32,7 @@ export function MetaConnectButton({
 }) {
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<MetaFailure | null>(null);
+  const [code, setCode] = useState<string | null>(null);
   const label = META_COPY.platform[platform];
   const testId = `meta-connect-${platform}`;
 
@@ -48,23 +49,28 @@ export function MetaConnectButton({
     if (busy) return;
     setBusy(true);
     setFailure(null);
+    setCode(null);
     try {
       await onConnect();
     } catch (caught: unknown) {
       const kind = metaFailureKind(caught);
       setFailure(kind);
+      setCode(caught instanceof MetaError ? caught.code : null);
       onFailure?.(kind);
     } finally {
       setBusy(false);
     }
   }
 
+  const reason = code ? META_COPY.connect.reasons[code] : undefined;
   const message =
     failure === "forbidden"
       ? META_COPY.connect.forbidden
       : failure === "session"
         ? META_COPY.failure.session
-        : META_COPY.connect.failed(label);
+        : reason
+          ? reason(META_COPY.connect.thing[platform] ?? label)
+          : META_COPY.connect.failed(label);
 
   return (
     <div className="meta-connect">

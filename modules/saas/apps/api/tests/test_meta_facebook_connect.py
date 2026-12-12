@@ -17,7 +17,7 @@ from uuid import UUID, uuid4
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import func, select
+from sqlalchemy import func, select, text
 from sqlalchemy.orm import Session
 
 import app.meta.facebook.client as fb_client
@@ -459,3 +459,31 @@ def test_location_limited_member_sees_only_pages_in_their_locations(
     listed = users.call("viewer", "GET", f"{base}/pages").json()["items"]
     assert [item["id"] for item in listed] == [page["id"]]
     assert users.call("viewer", "GET", f"{base}/pages/{page['id']}").status_code == 200
+
+
+def test_one_page_per_organization_refused_before_subscribing(
+    app: Any, db: Session, graph: MockGraphTransport
+) -> None:
+    users = tenant(app, db, "one-page")
+    db.execute(
+        text("UPDATE tenants SET plan_label='free' WHERE id=CAST(:t AS uuid)"),
+        {"t": str(users.tenant_id)},
+    )
+    db.commit()
+    both = connect(users, graph, (PAGE, PAGE_2), subscribe=0)
+    assert both.status_code == 429, both.text
+    assert both.json()["error"]["code"] == "QUOTA_EXCEEDED"
+    assert graph.last.path == "/me/accounts"  # nothing was subscribed
+
+    first = connect(users, graph, (PAGE,))
+    assert first.status_code == 200, first.text
+    second = connect(users, graph, (PAGE_2,), subscribe=0)
+    assert second.status_code == 429, second.text
+    # Disconnecting frees the slot; the old Page then cannot come back on top of the new one.
+    account_id = first.json()["connected"][0]["id"]
+    base = f"/api/v1/tenants/{users.tenant_id}/meta/facebook/pages"
+    assert users.call("admin", "DELETE", f"{base}/{account_id}").status_code == 200
+    swapped = connect(users, graph, (PAGE_2,))
+    assert swapped.status_code == 200, swapped.text
+    back = connect(users, graph, (PAGE,), subscribe=None)
+    assert back.status_code == 429, back.text

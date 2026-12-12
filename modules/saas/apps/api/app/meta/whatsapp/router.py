@@ -13,7 +13,7 @@ from uuid import UUID, uuid4
 from fastapi import APIRouter, Depends, status
 from fastapi.responses import Response
 from pydantic import BaseModel, Field, field_validator
-from sqlalchemy import delete, func, select
+from sqlalchemy import delete, select
 from sqlalchemy.exc import IntegrityError
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
@@ -32,7 +32,11 @@ from app.meta.credentials import store_credential
 from app.meta.graph import FacebookOAuthClient, GraphError, WhatsappOAuthClient
 from app.meta.oauth_state import InvalidOAuthState, consume_state, issue_state
 from app.meta.whatsapp import client as graph_client
-from app.quotas.service import limits_for, lock_tenant
+from app.quotas.service import (
+    channel_limit_error,
+    channel_limit_reached,
+    lock_tenant,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -333,21 +337,11 @@ def whatsapp_connect_callback(
         .with_for_update()
     )
     now = datetime.now(UTC)
+    if account is None or account.status == "disconnected":
+        if channel_limit_reached(db, tenant, "whatsapp"):
+            raise channel_limit_error()
     if account is None:
         bot = _choose_bot(context, payload.bot_id)
-        used = int(
-            db.scalar(
-                select(func.count())
-                .select_from(ChannelConnection)
-                .where(
-                    ChannelConnection.tenant_id == tenant.id,
-                    ChannelConnection.status != "revoked",
-                )
-            )
-            or 0
-        )
-        if used >= limits_for(tenant).channel_connections:
-            raise ApiError(429, "QUOTA_EXCEEDED", "The channel connection limit has been reached.")
         connection = ChannelConnection(
             id=uuid4(),
             tenant_id=tenant.id,

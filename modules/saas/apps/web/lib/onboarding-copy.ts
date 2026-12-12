@@ -73,7 +73,7 @@ export const VERIFY = {
 
 export const SIGNUP = {
   title: "Create your account",
-  purpose: "Start free. Connect your channels and build your bot.",
+  purpose: "Start free. Create your account, then set up your organization.",
   email: "Email",
   password: "Password",
   submit: "Create account",

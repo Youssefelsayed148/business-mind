@@ -11,7 +11,7 @@ from uuid import UUID, uuid4
 
 from fastapi import APIRouter, Depends, Query, Request, status
 from pydantic import BaseModel, Field, field_validator
-from sqlalchemy import func, select
+from sqlalchemy import select
 from sqlalchemy.orm import Session as OrmSession
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
@@ -28,7 +28,11 @@ from app.db.models import Bot, ChannelConnection, Tenant, User
 from app.db.session import get_session
 from app.identity.locations import location_filter, validate_locations_in_tenant
 from app.platform.staff import PlatformStaffDep
-from app.quotas.service import limits_for, lock_tenant
+from app.quotas.service import (
+    channel_limit_error,
+    channel_limit_reached,
+    lock_tenant,
+)
 
 router = APIRouter(tags=["channels"])
 DbSession = Annotated[OrmSession, Depends(get_session)]
@@ -288,20 +292,8 @@ def create_channel_connection(
     bot = db.scalar(select(Bot).where(Bot.tenant_id == tenant.id, Bot.id == payload.bot_id))
     if bot is None:
         raise ApiError(404, "NOT_FOUND", "Resource not found.")
-    limit = limits_for(tenant).channel_connections
-    used = int(
-        db.scalar(
-            select(func.count())
-            .select_from(ChannelConnection)
-            .where(
-                ChannelConnection.tenant_id == tenant.id,
-                ChannelConnection.status != "revoked",
-            )
-        )
-        or 0
-    )
-    if used >= limit:
-        raise ApiError(429, "QUOTA_EXCEEDED", "The channel connection limit has been reached.")
+    if channel_limit_reached(db, tenant, payload.channel):
+        raise channel_limit_error()
     try:
         many_base_url = _validate_base_url(payload.many_base_url, settings)
         # Validate configuration before inserting anything; plaintext is returned once only.
