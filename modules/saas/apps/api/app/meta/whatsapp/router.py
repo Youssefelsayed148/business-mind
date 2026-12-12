@@ -228,25 +228,37 @@ def whatsapp_connect_start(context: TenantContextDep, settings: CurrentSettings)
 def _verified_grant(
     settings: Settings, payload: ConnectCallbackIn
 ) -> tuple[dict[str, Any], dict[str, Any], dict[str, Any]]:
-    """Code exchange, long-lived token, debug_token, WABA grant, app subscription and phone
-    metadata. Browser ids are selectors only: each is checked against Meta's answer."""
+    """Code exchange, long-lived token, then the asset checks. Browser ids are selectors
+    only: each is checked against Meta's answer."""
     config = graph_client.graph_config(settings)
     with graph_client.graph_transport(config) as transport:
         oauth = WhatsappOAuthClient(transport, config)
         short_lived = oauth.exchange_code_for_token(payload.code)
         long_lived = oauth.exchange_for_long_lived_token(str(short_lived["access_token"]))
-        token = str(long_lived["access_token"])
-        debug = FacebookOAuthClient(transport, config).verify_user_access_token(token)
-        waba, numbers = oauth.fetch_waba_grant(token, payload.waba_id)
-        if str(waba.get("id")) != payload.waba_id:
-            raise ValueError("WABA grant mismatch")
-        if payload.phone_number_id not in {str(number.get("id")) for number in numbers}:
-            raise ValueError("phone not in provider WABA grant")
-        oauth.subscribe_app_to_waba(token, payload.waba_id)
-        metadata = oauth.fetch_phone_number_metadata(token, payload.phone_number_id)
-        if str(metadata.get("id")) != payload.phone_number_id:
-            raise ValueError("phone grant mismatch")
+    debug, metadata = verify_assets(
+        settings, str(long_lived["access_token"]), payload.waba_id, payload.phone_number_id
+    )
     return long_lived, debug, metadata
+
+
+def verify_assets(
+    settings: Settings, token: str, waba_id: str, phone_number_id: str
+) -> tuple[dict[str, Any], dict[str, Any]]:
+    """debug_token, WABA grant, app subscription and phone metadata for one token."""
+    config = graph_client.graph_config(settings)
+    with graph_client.graph_transport(config) as transport:
+        oauth = WhatsappOAuthClient(transport, config)
+        debug = FacebookOAuthClient(transport, config).verify_user_access_token(token)
+        waba, numbers = oauth.fetch_waba_grant(token, waba_id)
+        if str(waba.get("id")) != waba_id:
+            raise ValueError("WABA grant mismatch")
+        if phone_number_id not in {str(number.get("id")) for number in numbers}:
+            raise ValueError("phone not in provider WABA grant")
+        oauth.subscribe_app_to_waba(token, waba_id)
+        metadata = oauth.fetch_phone_number_metadata(token, phone_number_id)
+        if str(metadata.get("id")) != phone_number_id:
+            raise ValueError("phone grant mismatch")
+    return debug, metadata
 
 
 def _choose_bot(context: TenantContext, bot_id: UUID | None) -> Bot:
@@ -303,21 +315,45 @@ def whatsapp_connect_callback(
         raise ApiError(502, "META_CONNECT_FAILED", "WhatsApp connect failed at Meta.") from None
     expires_in = long_lived.get("expires_in")
     seconds = expires_in if isinstance(expires_in, int) and expires_in > 0 else None
-    expires_at = datetime.now(UTC) + timedelta(seconds=seconds or DEFAULT_TOKEN_SECONDS)
+    return save_connection(
+        context,
+        settings,
+        phone_number_id=payload.phone_number_id,
+        waba_id=payload.waba_id,
+        bot_id=payload.bot_id,
+        token=str(long_lived["access_token"]),
+        expires_at=datetime.now(UTC) + timedelta(seconds=seconds or DEFAULT_TOKEN_SECONDS),
+        debug=debug,
+        metadata=metadata,
+    )
+
+
+def save_connection(
+    context: TenantContext,
+    settings: Settings,
+    *,
+    phone_number_id: str,
+    waba_id: str,
+    bot_id: UUID | None,
+    token: str,
+    expires_at: datetime,
+    debug: dict[str, Any],
+    metadata: dict[str, Any],
+) -> AccountOut:
+    """Create or reconnect the native connection for an already verified number."""
+    db = context.db
     scopes = [str(scope) for scope in debug.get("scopes") or [] if isinstance(scope, str)]
     display_phone = metadata.get("display_phone_number")
     display_phone = str(display_phone)[:64] if display_phone else None
     verified_name = metadata.get("verified_name")
-    display_name = (
-        str(verified_name)[:120] if verified_name else display_phone or payload.phone_number_id
-    )
+    display_name = str(verified_name)[:120] if verified_name else display_phone or phone_number_id
 
     tenant = lock_tenant(db, context.tenant_id)
     live = db.scalar(
         select(MetaChannelAccount)
         .where(
             MetaChannelAccount.platform == "whatsapp",
-            MetaChannelAccount.external_id == payload.phone_number_id,
+            MetaChannelAccount.external_id == phone_number_id,
             MetaChannelAccount.status != "disconnected",
         )
         .with_for_update()
@@ -330,7 +366,7 @@ def whatsapp_connect_callback(
         .where(
             MetaChannelAccount.tenant_id == context.tenant_id,
             MetaChannelAccount.platform == "whatsapp",
-            MetaChannelAccount.external_id == payload.phone_number_id,
+            MetaChannelAccount.external_id == phone_number_id,
         )
         .order_by(MetaChannelAccount.updated_at.desc())
         .limit(1)
@@ -341,7 +377,7 @@ def whatsapp_connect_callback(
         if channel_limit_reached(db, tenant, "whatsapp"):
             raise channel_limit_error()
     if account is None:
-        bot = _choose_bot(context, payload.bot_id)
+        bot = _choose_bot(context, bot_id)
         connection = ChannelConnection(
             id=uuid4(),
             tenant_id=tenant.id,
@@ -364,8 +400,8 @@ def whatsapp_connect_callback(
             tenant_id=tenant.id,
             connection_id=connection.id,
             platform="whatsapp",
-            external_id=payload.phone_number_id,
-            parent_external_id=payload.waba_id,
+            external_id=phone_number_id,
+            parent_external_id=waba_id,
             display_name=display_name,
             status="connected",
             settings={"display_phone_number": display_phone},
@@ -387,15 +423,15 @@ def whatsapp_connect_callback(
         if found is None or found.status == "revoked":
             raise ApiError(409, "CONNECTION_REVOKED", "This connection was revoked.")
         connection = found
-        if payload.bot_id is not None:
-            connection.bot_id = _choose_bot(context, payload.bot_id).id
+        if bot_id is not None:
+            connection.bot_id = _choose_bot(context, bot_id).id
         connection.status = "active"
         connection.display_name = display_name
         connection.health_status = "healthy"
         connection.health_reason = None
         connection.health_updated_at = now
         connection.updated_at = now
-        account.parent_external_id = payload.waba_id
+        account.parent_external_id = waba_id
         account.display_name = display_name
         account.status = "connected"
         account.settings = {**(account.settings or {}), "display_phone_number": display_phone}
@@ -414,7 +450,7 @@ def whatsapp_connect_callback(
             tenant_id=tenant.id,
             connection_id=connection.id,
             kind="access_token",
-            token=str(long_lived["access_token"]),
+            token=token,
             key_value=settings.meta_token_encryption_keys,
             expires_at=expires_at,
             scopes=scopes,
@@ -431,7 +467,7 @@ def whatsapp_connect_callback(
                 connection_id=connection.id,
                 platform="whatsapp",
                 subject=subject,
-                provider_context={"waba_id": payload.waba_id, "phone_id": payload.phone_number_id},
+                provider_context={"waba_id": waba_id, "phone_id": phone_number_id},
                 subject_namespace="unresolved",
                 settings=settings,
             )
@@ -440,7 +476,7 @@ def whatsapp_connect_callback(
         raise ApiError(
             503, "META_ENCRYPTION_UNAVAILABLE", "Meta token encryption is unavailable."
         ) from None
-    _audit(context, action, account, waba_id=payload.waba_id, connection_id=str(connection.id))
+    _audit(context, action, account, waba_id=waba_id, connection_id=str(connection.id))
     try:
         db.commit()
     except IntegrityError:

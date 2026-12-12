@@ -21,9 +21,11 @@ from app.db.models import (
     Conversation,
     MetaChannelAccount,
     OAuthState,
+    User,
 )
 from app.meta.credentials import read_credential
 from app.meta.graph.testing import MockGraphTransport
+from scripts.connect_whatsapp_test_number import connect as connect_test_number
 from tests.helpers import TenantUsers, audit_actions, make_bot, seeded_tenant
 from tests.test_meta_whatsapp_messaging import meta_settings, native_whatsapp
 
@@ -407,3 +409,38 @@ def test_location_limited_member_sees_only_numbers_in_their_locations(
     listed = users.call("viewer", "GET", f"{base}/accounts").json()["items"]
     assert [row["id"] for row in listed] == [account["id"]]
     assert users.call("viewer", "GET", f"{base}/accounts/{account['id']}").status_code == 200
+
+
+def test_test_number_script_connects_with_a_typed_token(
+    app: Any, db: Session, graph: MockGraphTransport
+) -> None:
+    settings = meta_settings()
+    users = tenant(app, db, "wa-testnum", settings)
+    queue_signup(graph)
+    # The code and long-lived exchanges do not happen: the token is already in hand.
+    graph._queue.popleft()
+    graph._queue.popleft()
+    actor = db.scalar(select(User).order_by(User.created_at.desc()))
+    assert actor is not None
+    account = connect_test_number(
+        db,
+        settings,
+        tenant_id=users.tenant_id,
+        actor_email=actor.email,
+        waba_id=WABA,
+        phone_number_id=PHONE,
+        token=LONG_TOKEN,
+    )
+    assert account.display_name == "Acme"
+    connection = db.scalar(
+        select(ChannelConnection).where(ChannelConnection.tenant_id == users.tenant_id)
+    )
+    assert connection is not None and connection.mode == "native" and connection.ai_enabled
+    stored = read_credential(
+        db,
+        tenant_id=users.tenant_id,
+        connection_id=connection.id,
+        kind="access_token",
+        key_value=settings.meta_token_encryption_keys,
+    )
+    assert stored == LONG_TOKEN and graph.pending == 0
