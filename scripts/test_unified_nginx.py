@@ -26,42 +26,26 @@ def test_saas_hosts_replace_the_client_supplied_forwarded_for_header() -> None:
         assert values == ["$remote_addr"], (host, values)
 
 
-def test_every_spelling_of_the_sso_exchange_on_the_many_host_is_denied_at_the_edge() -> (
-    None
-):
+def test_the_retired_many_host_proxies_nothing_but_the_meta_webhook_safety_net() -> None:
+    # D8: Many is off. Only /webhooks/meta is forwarded (to the native webhook on the SaaS API,
+    # with the same edge limits); every other path redirects to the SaaS web root.
     many = _server("MANY_HOST")
-    for selector in (
-        "= /auth/sso/exchange",
-        "~* ^/auth/sso/exchange/?$",
-        "= /api/auth/sso/exchange",
-        "~* ^/api/auth/sso/exchange/?$",
-    ):
-        match = re.search(
-            r"(?m)^\s*location " + re.escape(selector) + r" \{(?P<body>[^}]*)\}", many
-        )
-        assert match, selector
-        body = match["body"]
-        assert "return 403" in body, selector
-        assert "X-Edge-Deny 1" in body, selector
-        assert "proxy_pass" not in body, selector
-        assert "limit_req" not in body, selector
+    assert "many_backend" not in CONF and "many_dashboard" not in CONF
+    assert "many-api" not in CONF.split("# Security rule")[1]
+    passes = re.findall(r"proxy_pass (\S+);", many)
+    assert passes == ["${UPSTREAM_SCHEME}://saas_api/api/meta/webhook"], passes
+    hook = re.search(r"(?m)^\s*location = /webhooks/meta \{(?P<body>[^}]*)\}", many)
+    assert hook, "webhook location"
+    assert "limit_req zone=meta_webhook" in hook["body"]
+    assert "client_max_body_size 1m;" in hook["body"]
+    assert 'location = /health { default_type text/plain; return 200 "ok\\n"; }' in many
+    assert re.search(r"location / \{\s*return 301 \$edge_scheme://\$\{SAAS_WEB_HOST\}/;\s*\}", many)
 
 
 def test_the_exchange_has_no_public_proxy_location_or_limit_zone_left() -> None:
-    assert "sso_exchange" not in CONF.replace("sso_exchange limit", "")
-    for host in ("SAAS_WEB_HOST", "SAAS_API_HOST"):
+    assert "sso_exchange" not in CONF
+    for host in ("MANY_HOST", "SAAS_WEB_HOST", "SAAS_API_HOST"):
         assert "sso/exchange" not in _server(host)
-
-
-def test_the_exchange_regex_twins_match_every_odd_spelling() -> None:
-    twins = (r"^/auth/sso/exchange/?$", r"^/api/auth/sso/exchange/?$")
-    for path in (
-        "/AUTH/sso/exchange",
-        "/Auth/SSO/Exchange",
-        "/auth/sso/exchange/",
-        "/API/auth/sso/EXCHANGE/",
-    ):
-        assert any(re.match(t, path, re.IGNORECASE) for t in twins), path
 
 
 def test_the_edge_never_frames_or_csp_blocks_the_saas_hosts_so_the_widget_keeps_working() -> None:
@@ -84,22 +68,12 @@ def test_hsts_never_covers_subdomains_because_the_host_serves_other_sites() -> N
         assert "includeSubDomains" not in text, name
 
 
-def test_many_host_has_no_root_proxy_for_paths_that_are_dashboard_pages() -> None:
-    # A refresh on /campaigns/<id> must reach the dashboard page, not the API. The dashboard calls
-    # the API under /api/ (NEXT_PUBLIC_API_URL), which is kept; the Meta, auth and webhook paths stay.
-    block = _server("MANY_HOST")
-    for name in ("campaigns", "leads", "messages", "logs"):
-        assert f"location /{name}/ " not in block, name
-    for kept in ("/api/", "/auth/", "/meta/", "/instagram/", "/stats/", "/webhooks/"):
-        assert f"location {kept} " in block, kept
-
-
-def test_dashboard_build_url_ends_in_api_in_both_compose_files() -> None:
+def test_no_compose_file_builds_the_many_dashboard_any_more() -> None:
     root = Path(__file__).resolve().parents[1]
     for name in ("docker-compose.unified.yml", "docker-compose.unified.prod.yml"):
-        text = (root / name).read_text(encoding="utf-8")
-        lines = [ln for ln in text.splitlines() if ln.strip().startswith("NEXT_PUBLIC_API_URL:")]
-        assert len(lines) == 1 and lines[0].rstrip().endswith("}/api"), (name, lines)
+        services = re.findall(r"(?m)^  ([a-z0-9-]+):", (root / name).read_text(encoding="utf-8"))
+        assert services, name
+        assert not [s for s in services if s.startswith("many-")], (name, services)
 
 
 def _log_format() -> str:

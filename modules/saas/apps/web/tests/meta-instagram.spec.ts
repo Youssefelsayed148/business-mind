@@ -4,8 +4,8 @@
  * state once (connected, conflicts, RECONNECT_MISMATCH); the bot switch, disconnect and the
  * health notes (needs reconnecting, degraded); paged posts on the account page; the
  * Instagram automation detail (follow gate fields, post picker, `prompt_sent` label); the
- * /platform/instagram staff view; the sidebar entry; and with the flag off no native
- * Instagram call and the Many pages unchanged. It does not prove the API routes
+ * /platform/instagram staff view; the sidebar entry; and with the flag off the pages say
+ * they are not available (D8: no Many pages any more). It does not prove the API routes
  * (tests/test_meta_instagram_*.py and tests/test_meta_automations_*.py do).
  */
 import { expect, test, type Page, type Route } from "@playwright/test";
@@ -274,11 +274,6 @@ async function setup(page: Page, options: Setup = {}) {
         await route.fulfill(json({ accounts: [] }));
         return true;
       }
-      // Many proxy (flag off pages): empty lists.
-      if (path.startsWith("many/")) {
-        await route.fulfill(json([]));
-        return true;
-      }
       return false;
     },
   });
@@ -512,7 +507,7 @@ test("staff view of /platform/instagram/accounts on native data", async ({
   // Staff cannot log in to a client's Instagram: no connect, no reconnect.
   await expect(page.getByTestId("meta-connect-instagram")).toHaveCount(0);
   await expect(page.getByTestId(`meta-ig-ai-${ACCOUNT.id}`)).toBeVisible();
-  expect(calls.filter((call) => call.includes("many/"))).toEqual([]);
+  expect(calls.filter((call) => call.includes(" many"))).toEqual([]);
 });
 
 test("staff campaigns tab lists the organization's Instagram automations", async ({
@@ -524,27 +519,32 @@ test("staff campaigns tab lists the organization's Instagram automations", async
   await expect(page.getByTestId("automation-list")).toContainText("Menu DM");
 });
 
-test("flag off: no native Instagram call, Many pages unchanged", async ({
+test("flag off: Instagram says it is not available and no Many call is made", async ({
   page,
 }) => {
   const calls: string[] = [];
   await setup(page, { metaNative: false, calls });
   await page.goto(`/app/${META_TENANT}/channels`);
-  await expect(page.getByTestId("channels-page")).toBeVisible();
-  await expect(page.getByTestId("meta-instagram-accounts")).toHaveCount(0);
+  await expect(page.getByTestId("channels-native")).toBeVisible();
+  await expect(
+    page.getByTestId("meta-instagram-accounts").getByTestId("meta-state-not_available"),
+  ).toBeVisible();
   await expect(page.locator(`a[href="/app/${META_TENANT}/instagram"]`)).toHaveCount(0);
   await page.goto(URL_ACCOUNTS);
   await expect(page.getByTestId("meta-state-not_available")).toBeVisible();
   await page.goto("/connect/instagram?code=x&state=y");
   await expect(page.getByTestId("meta-state-not_available")).toBeVisible();
-  expect(calls.filter((call) => call.includes("/meta/instagram/"))).toEqual([]);
+  expect(calls.filter((call) => call.includes(" many"))).toEqual([]);
 });
 
-test("flag off: staff Instagram pages keep the Many proxy", async ({ page }) => {
+test("flag off: staff Instagram pages say not available, never the Many proxy", async ({
+  page,
+}) => {
   const calls: string[] = [];
   await setup(page, { metaNative: false, staff: true, calls });
   await page.goto("/platform/instagram/accounts");
-  await expect(page.getByTestId("staff-ig-native-accounts")).toHaveCount(0);
-  await expect.poll(() => calls.some((call) => call.includes("many/"))).toBe(true);
-  expect(calls.filter((call) => call.includes("/meta/"))).toEqual([]);
+  await expect(page.getByTestId("staff-ig-native-accounts")).toBeVisible();
+  await page.getByTestId("staff-ig-org").selectOption(META_TENANT);
+  await expect(page.getByTestId("meta-state-not_available")).toBeVisible();
+  expect(calls.filter((call) => call.includes(" many"))).toEqual([]);
 });

@@ -1,12 +1,14 @@
-"""P6-03 outbound contract, security, retry and website isolation checks."""
+"""Outbound channel sends: ordering, retry, pause, status callbacks and website isolation.
+
+D8: Many is switched off. Sends go through the native sender registry, faked here by
+FakeSender (no Graph call). The Many HTTP transport tests (signing, DNS pinning, 401
+budget, gzip, redirects, secret rotation) went with the transport."""
 
 import json
-import socket
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime
 from typing import Any
-from uuid import UUID
+from uuid import UUID, uuid4
 
-import httpx
 import pytest
 from alembic.config import Config
 from alembic.script import ScriptDirectory
@@ -16,10 +18,9 @@ from sqlalchemy.engine import Engine
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-import app.channels.outbound as outbound
+import app.meta.delivery as meta_delivery
 from app.channels.inbound import run_channel_inbound
-from app.channels.outbound import enqueue_message, requeue_message
-from app.channels.secrets import encrypt_secret
+from app.channels.outbound import enqueue_message
 from app.chat.conversations import append_message
 from app.core.config import Settings
 from app.db.models import (
@@ -31,8 +32,8 @@ from app.db.models import (
 )
 from app.jobs.runner import execute_claimed_job
 from app.knowledge.storage import LocalStorage
+from app.meta.delivery import OutboundRequest, SendOutcome
 from tests.conftest import API_DIR, build_test_settings, run_migrations
-from tests.fakes.fake_many import FakeMany
 from tests.helpers import seeded_tenant
 from tests.test_channel_events import (
     _connection,
@@ -43,9 +44,48 @@ from tests.test_channel_events import (
 )
 
 
+class FakeSender:
+    """A native sender stand-in: records each part and answers from `responses`."""
+
+    def __init__(self, connection_id: str) -> None:
+        self.connection_id = connection_id
+        self.requests: list[dict[str, str]] = []
+        self.responses: list[SendOutcome] = []
+
+    def __call__(self, db: Session, settings: Settings, request: OutboundRequest) -> SendOutcome:
+        del db, settings
+        self.requests.append(
+            {
+                "message_id": str(request.message.id),
+                "connection_id": str(request.connection.id),
+                "external_contact_id": request.recipient,
+                "text": request.text,
+                "sender_type": request.message.sender_type,
+            }
+        )
+        if self.responses:
+            return self.responses.pop(0)
+        return SendOutcome(status="sent", provider_message_id=f"wamid-{len(self.requests)}")
+
+    def post_status(
+        self, client: Any, message_id: str, status: str, error_code: str | None = None
+    ) -> Any:
+        body = {
+            "version": 1,
+            "event_id": str(uuid4()),
+            "event_type": "message.status",
+            "connection_id": self.connection_id,
+            "message_id": message_id,
+            "status": status,
+            "error_code": error_code,
+            "occurred_at": datetime.now(UTC).isoformat(),
+        }
+        return _post(client, UUID(self.connection_id), "", json.dumps(body).encode())
+
+
 @pytest.fixture
 def send_context(client: Any, app: Any, db: Session, monkeypatch: pytest.MonkeyPatch) -> Any:
-    connection_id, secret = _connection(app, db)
+    connection_id, secret = _connection(app, db, mode="native")
     payload = _payload(connection_id)
     assert _post(client, connection_id, secret, json.dumps(payload).encode()).status_code == 202
     # Human mode avoids a provider call while keeping genuine inbound mapping.
@@ -61,19 +101,15 @@ def send_context(client: Any, app: Any, db: Session, monkeypatch: pytest.MonkeyP
         db, conversation, sender_type="ai", text="Private reply: مرحباً", can_answer=True
     )
     settings = build_test_settings(
-        channel_secret_encryption_keys=SecretStr(app.state.channel_test_key)
+        channel_secret_encryption_keys=SecretStr(app.state.channel_test_key),
+        meta_native_enabled=True,
     )
     enqueue_message(db, conversation, message, settings)
     db.commit()
     job = db.scalar(select(Job).where(Job.type == "channel_send"))
     assert job is not None
-    fake = FakeMany(str(connection_id), secret)
-    monkeypatch.setattr(
-        socket,
-        "getaddrinfo",
-        lambda *_a, **_k: [(socket.AF_INET, socket.SOCK_STREAM, 6, "", ("93.184.216.34", 443))],
-    )
-    monkeypatch.setattr(outbound, "_client", fake.client)
+    fake = FakeSender(str(connection_id))
+    monkeypatch.setattr(meta_delivery, "get_sender", lambda _channel: fake)
     return connection, conversation, message, job, settings, fake
 
 
@@ -104,168 +140,71 @@ def callbacks(db: Session, settings: Settings) -> None:
     db.commit()
 
 
-def test_success_duplicate_current_secret_rotation_and_no_text_logs(
+def test_success_duplicate_and_no_text_logs(
     send_context: Any,
     db: Session,
-    app: Any,
     caplog: pytest.LogCaptureFixture,
 ) -> None:
     connection, conversation, message, job, settings, fake = send_context
     caplog.set_level("INFO")
     run(db, job, settings)
     assert job.status == "succeeded"
-    assert message.channel_message_id == "many-1" and message.delivery_status == "pending"
+    assert message.channel_message_id == "wamid-1" and message.delivery_status == "pending"
     run(db, job, settings)
     assert len(fake.requests) == 1
     assert fake.requests[0] == {
         "message_id": str(message.id),
         "connection_id": str(connection.id),
         "external_contact_id": "contact-1",
-        "external_conversation_id": "conversation-1",
         "text": message.text,
-        "kind": "reply",
+        "sender_type": "ai",
     }
-    rotated = "new-secret-after-rotation"
-    connection.secret_ciphertext = encrypt_secret(rotated, app.state.channel_test_key)
-    connection.secret_key_version += 1
-    fake.secret = rotated
     second = append_message(db, conversation, sender_type="agent", text="Second private reply")
     enqueue_message(db, conversation, second, settings)
     db.commit()
     second_job = db.scalar(select(Job).where(Job.payload["message_id"].astext == str(second.id)))
     assert second_job is not None
     run(db, second_job, settings)
-    assert len(fake.requests) == 2 and fake.requests[-1]["kind"] == "agent"
+    assert len(fake.requests) == 2 and fake.requests[-1]["sender_type"] == "agent"
     assert message.text not in caplog.text and second.text not in caplog.text
-    assert rotated not in caplog.text and fake.secret not in caplog.text
     assert all(
         set(j.payload) <= {"message_id", "previous_message_id"}
         for j in db.scalars(select(Job).where(Job.type == "channel_send"))
     )
 
 
-@pytest.mark.parametrize(
-    "outcome",
-    [
-        500,
-        httpx.ReadTimeout("private exception text"),
-        httpx.ConnectError("secret exception text"),
-        (429, "120"),
-    ],
-)
-def test_retry_then_success_with_same_id(send_context: Any, db: Session, outcome: Any) -> None:
+@pytest.mark.parametrize("retry_after", [None, 120.0])
+def test_retry_then_success_with_same_id(
+    send_context: Any, db: Session, retry_after: float | None
+) -> None:
     _connection, _conversation, message, job, settings, fake = send_context
-    fake.responses.extend([outcome, 202])
+    fake.responses.append(
+        SendOutcome(status="retry", error_code="rate_limited", retry_after=retry_after)
+    )
     before = datetime.now(UTC)
     run(db, job, settings)
     assert job.status == "pending" and message.delivery_status == "pending"
-    assert job.error == "Many is temporarily unavailable."
-    if isinstance(outcome, tuple):
+    assert job.error == "The channel is temporarily unavailable."
+    if retry_after:
         assert (job.run_at - before).total_seconds() >= 120
     else:
         assert 14 <= (job.run_at - before).total_seconds() <= 24
     run(db, job, settings)
-    assert job.status == "succeeded" and message.channel_message_id == "many-1"
+    assert job.status == "succeeded" and message.channel_message_id == "wamid-2"
     assert {r["message_id"] for r in fake.requests} == {str(message.id)}
-    assert len(fake.deliveries) == 1
 
 
 def test_permanent_4xx_and_callback_reason_not_retried(
     send_context: Any, db: Session, client: Any
 ) -> None:
     _connection, _conversation, message, job, settings, fake = send_context
-    fake.responses.append(400)
+    fake.responses.append(SendOutcome(status="failed", error_code="window_closed"))
     run(db, job, settings)
     assert message.delivery_status == "failed" and message.error_code == "window_closed"
     assert fake.post_status(client, str(message.id), "failed", "window_closed").status_code == 202
     callbacks(db, settings)
     run(db, job, settings)
     assert len(fake.requests) == 1
-
-
-def test_retry_exhaustion(send_context: Any, db: Session) -> None:
-    connection, _conversation, message, job, settings, fake = send_context
-    fake.responses.extend([500] * 6)
-    for _ in range(6):
-        run(db, job, settings)
-    assert job.status == "failed" and job.attempts == 6 and len(fake.requests) == 6
-    assert message.delivery_status == "failed" and message.error_code == "many_unreachable"
-    assert connection.health_status == "degraded" and connection.health_reason == "many_unreachable"
-
-
-def test_401_is_retried_then_succeeds(send_context: Any, db: Session) -> None:
-    _connection, _conversation, message, job, settings, fake = send_context
-    fake.responses.extend([401, 202])
-    run(db, job, settings)
-    assert job.status == "pending" and message.delivery_status == "pending"
-    assert message.error_code is None
-    run(db, job, settings)
-    assert job.status == "succeeded" and message.channel_message_id == "many-1"
-    assert len(fake.requests) == 2
-
-
-def test_401_until_budget_gives_many_auth_rejected(send_context: Any, db: Session) -> None:
-    connection, _conversation, message, job, settings, fake = send_context
-    fake.responses.extend([401] * 6)
-    for _ in range(6):
-        run(db, job, settings)
-    assert job.status == "failed" and job.attempts == 6 and len(fake.requests) == 6
-    assert message.delivery_status == "failed" and message.error_code == "many_auth_rejected"
-    assert connection.health_status == "degraded"
-    assert connection.health_reason == "many_auth_rejected"
-
-
-def test_401_then_timeouts_until_budget_still_gives_many_auth_rejected(
-    send_context: Any, db: Session
-) -> None:
-    """A15: a 401 early in the budget is not masked by a later transient failure."""
-    connection, _conversation, message, job, settings, fake = send_context
-    fake.responses.extend([401, *[httpx.ReadTimeout("secret exception text")] * 5])
-    for _ in range(6):
-        run(db, job, settings)
-    assert job.status == "failed" and job.attempts == 6 and len(fake.requests) == 6
-    assert message.delivery_status == "failed" and message.error_code == "many_auth_rejected"
-    assert connection.health_status == "degraded"
-    assert connection.health_reason == "many_auth_rejected"
-
-
-def test_timeouts_then_401_at_budget_gives_many_auth_rejected(
-    send_context: Any, db: Session
-) -> None:
-    connection, _conversation, message, job, settings, fake = send_context
-    fake.responses.extend([*[httpx.ReadTimeout("secret exception text")] * 5, 401])
-    for _ in range(6):
-        run(db, job, settings)
-    assert job.status == "failed" and len(fake.requests) == 6
-    assert message.delivery_status == "failed" and message.error_code == "many_auth_rejected"
-    assert connection.health_reason == "many_auth_rejected"
-
-
-def test_transient_failures_without_any_401_stay_many_unreachable(
-    send_context: Any, db: Session
-) -> None:
-    connection, _conversation, message, job, settings, fake = send_context
-    fake.responses.extend([httpx.ReadTimeout("x")] * 3 + [503] * 3)
-    for _ in range(6):
-        run(db, job, settings)
-    assert message.error_code == "many_unreachable"
-    assert connection.health_reason == "many_unreachable"
-
-
-def test_requeue_clears_the_remembered_401(send_context: Any, db: Session) -> None:
-    connection, conversation, message, job, settings, fake = send_context
-    fake.responses.extend([401, *[500] * 5])
-    for _ in range(6):
-        run(db, job, settings)
-    assert message.error_code == "many_auth_rejected" and job.payload.get("auth_rejected")
-    requeue_message(db, conversation, message, settings)
-    db.commit()
-    assert "auth_rejected" not in job.payload
-    fake.responses.extend([500] * 6)
-    for _ in range(6):
-        run(db, job, settings)
-    assert message.error_code == "many_unreachable"
-    assert connection.health_reason == "many_unreachable"
 
 
 @pytest.mark.parametrize(
@@ -306,33 +245,6 @@ def test_resume_does_not_resend_messages_failed_with_connection_paused(
     )
 
 
-@pytest.mark.parametrize(
-    "target",
-    [
-        "http://127.0.0.1",
-        "ftp://many.example.test",
-        "http://localhost",
-        "https://many.example.test",
-    ],
-)
-def test_send_time_target_rejection(
-    send_context: Any, db: Session, monkeypatch: pytest.MonkeyPatch, target: str
-) -> None:
-    connection, _conversation, message, job, settings, fake = send_context
-    connection.many_base_url = target
-    db.commit()
-    monkeypatch.setattr(
-        socket,
-        "getaddrinfo",
-        lambda *_a, **_k: [
-            (socket.AF_INET, socket.SOCK_STREAM, 6, "", ("93.184.216.34", 443)),
-            (socket.AF_INET, socket.SOCK_STREAM, 6, "", ("10.0.0.2", 443)),
-        ],
-    )
-    run(db, job, settings)
-    assert not fake.requests and message.error_code == "invalid_many_target"
-
-
 def test_long_reply_order_and_enqueue_idempotency(send_context: Any, db: Session) -> None:
     _connection, conversation, first, first_job, settings, fake = send_context
     # Complete the fixture message, then deliver a three-part reply out of scheduling order.
@@ -361,7 +273,6 @@ def test_long_reply_order_and_enqueue_idempotency(send_context: Any, db: Session
     for job in jobs:
         run(db, job, settings)
     assert [r["text"] for r in fake.requests[1:]] == [m.text for m in messages]
-    assert all(r["kind"] == "handoff" for r in fake.requests[1:])
 
 
 @pytest.mark.parametrize("code", ["window_closed", "template_required", "recipient_unreachable"])
@@ -509,53 +420,6 @@ def test_channel_pipeline_enqueues_final_replies(
     assert job is not None and job.payload == {"message_id": str(messages[0].id)}
 
 
-@pytest.mark.parametrize(
-    "status,raw,expected",
-    [
-        (302, b"", "many_invalid_response"),
-        (403, b"oops", "many_http_403"),
-        (404, b"oops", "many_http_404"),
-        (422, b"oops", "many_http_422"),
-        (202, b"{}", None),
-        (202, b"x" * 70000, None),
-    ],
-    ids=[
-        "redirect",
-        "permanent_403",
-        "permanent_404",
-        "permanent_422",
-        "invalid_ack",
-        "oversized_response",
-    ],
-)
-def test_redirect_response_cap_and_invalid_ack(
-    send_context: Any,
-    db: Session,
-    monkeypatch: pytest.MonkeyPatch,
-    status: int,
-    raw: bytes,
-    expected: str | None,
-) -> None:
-    _connection, _conversation, message, job, settings, fake = send_context
-    requests: list[httpx.Request] = []
-
-    def handler(request: httpx.Request) -> httpx.Response:
-        requests.append(request)
-        return httpx.Response(
-            status, stream=httpx.ByteStream(raw), headers={"Location": "http://127.0.0.1/"}
-        )
-
-    monkeypatch.setattr(
-        outbound,
-        "_client",
-        lambda: httpx.Client(transport=httpx.MockTransport(handler), follow_redirects=False),
-    )
-    run(db, job, settings)
-    assert len(requests) == 1
-    assert message.error_code == expected
-    assert job.status == ("succeeded" if expected else "pending")
-
-
 def test_send_migration_round_trip_and_unique_message_key(db: Session, engine: Engine) -> None:
     url = engine.url.render_as_string(hide_password=False)
     db.close()
@@ -603,53 +467,3 @@ def test_job_unique_key_and_foreign_job_cannot_send(
     db.commit()
     run(db, foreign, settings)
     assert not fake.requests and message.delivery_status == "pending"
-
-
-def test_job_queued_before_rotation_signs_with_new_secret(
-    send_context: Any, db: Session, app: Any
-) -> None:
-    connection, _conversation, message, job, settings, fake = send_context
-    connection.prev_secret_ciphertext = connection.secret_ciphertext
-    connection.prev_secret_expires_at = datetime.now(UTC) + timedelta(hours=24)
-    connection.secret_ciphertext = encrypt_secret("rotated-before-send", app.state.channel_test_key)
-    db.commit()
-    fake.secret = "rotated-before-send"
-    run(db, job, settings)
-    assert job.status == "succeeded" and message.channel_message_id == "many-1"
-    assert len(fake.requests) == 1
-
-
-def test_gzipped_202_is_readable_and_identity_encoding_is_requested(
-    send_context: Any, db: Session
-) -> None:
-    _connection, _conversation, message, job, settings, fake = send_context
-    fake.gzip_202 = True
-    run(db, job, settings)
-    assert job.status == "succeeded" and message.channel_message_id == "many-1"
-    assert fake.headers[0]["Accept-Encoding"] == "identity"
-    assert len(fake.requests) == 1
-
-
-def test_retry_after_from_many_is_capped(send_context: Any, db: Session) -> None:
-    _connection, _conversation, message, job, settings, fake = send_context
-    fake.responses.extend([(429, "31536000"), 202])
-    before = datetime.now(UTC)
-    run(db, job, settings)
-    assert job.status == "pending"
-    wait = (job.run_at - before).total_seconds()
-    assert 290 <= wait <= 310, wait
-    run(db, job, settings)
-    assert job.status == "succeeded" and message.channel_message_id == "many-1"
-
-
-def test_undecryptable_secret_is_its_own_error_not_many_unreachable(
-    send_context: Any, db: Session
-) -> None:
-    connection, _conversation, message, job, settings, fake = send_context
-    connection.secret_ciphertext = "not-a-fernet-token"
-    db.commit()
-    run(db, job, settings)
-    assert not fake.requests
-    assert job.status == "succeeded" and job.attempts == 1  # no retry loop
-    assert message.delivery_status == "failed" and message.error_code == "secret_unavailable"
-    assert connection.health_reason == "secret_unavailable"

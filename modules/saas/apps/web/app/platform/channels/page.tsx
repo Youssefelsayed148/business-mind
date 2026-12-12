@@ -16,7 +16,7 @@ export default function PlatformChannelsPage() {
             Back to Organizations
           </LinkButton>
         }
-        purpose="See every delegated ManyOsirisChat connection and its health. Create and manage connections inside each organization."
+        purpose="See every channel connection and its health. Manage connections inside each organization."
       />
       <ChannelsOverview />
     </main>

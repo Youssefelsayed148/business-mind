@@ -23,7 +23,6 @@ HAVE_COMPOSE = shutil.which("docker") is not None and (
 ENV = {
     "MANY_DB_PASSWORD": "dbm",
     "SAAS_DB_PASSWORD": "dbs",
-    "REDIS_PASSWORD": "a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718",
     "MANY_HOST": "m.test",
     "SAAS_WEB_HOST": "w.test",
     "SAAS_API_HOST": "a.test",
@@ -45,7 +44,6 @@ def _render(extra: dict[str, str] | None = None, files: tuple[str, ...] = FILES)
             shutil.copy(REPO / name, root / name)
         env = {**ENV, **(extra or {})}
         (root / ".env.unified").write_text("".join(f"{k}={v}\n" for k, v in env.items()))
-        (root / ".env.many").write_text("JWT_SECRET=x\n")
         (root / ".env.saas").write_text("CHAT_OPENAI_API_KEY=x\n")
         args = ["docker", "compose"]
         for name in files:
@@ -92,8 +90,10 @@ class ProxiedMode(unittest.TestCase):
     def test_internal_tls_between_nginx_and_the_apis_is_unchanged(self) -> None:
         rendered = _render()["services"]
         self.assertEqual(rendered["nginx"]["environment"]["UPSTREAM_SCHEME"], "https")
-        self.assertIn("--ssl-keyfile", rendered["many-api"]["command"])
         self.assertIn("--ssl-keyfile", rendered["saas-api"]["command"])
+        self.assertIn("/pki/saas-api.key", rendered["saas-api"]["command"])
+        # D8: Many's services are gone; nothing else in the stack serves an API.
+        self.assertFalse([name for name in rendered if name.startswith("many-")])
 
     def test_direct_mode_is_untouched_by_the_new_overlay(self) -> None:
         services = _render(files=FILES[:2])["services"]

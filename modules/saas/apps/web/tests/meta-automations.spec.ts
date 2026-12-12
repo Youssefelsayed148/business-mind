@@ -1,8 +1,8 @@
 /**
  * D4a comment automations with a MOCKED API (tests/meta-fixtures.ts): the native list, one
  * automation's page (stats, keywords, run log) and a simulated keyword match (no send); a
- * viewer only reads; the Facebook campaigns tab points to Automations; with the flag off no
- * native automations call is made. It does not prove the API (tests/test_meta_automations_*.py).
+ * viewer only reads; the Facebook campaigns tab points to Automations; with the flag off the
+ * list says it is not available (D8). It does not prove the API (tests/test_meta_automations_*.py).
  */
 import { expect, test, type Page } from "@playwright/test";
 
@@ -188,15 +188,15 @@ test("facebook campaigns tab points to automations when native", async ({
   ).toHaveAttribute("href", `/app/${META_TENANT}/automations`);
 });
 
-test("flag off makes no native automations call", async ({ page }) => {
+test("flag off: automations say they are not available, and no Many call", async ({
+  page,
+}) => {
   const calls: string[] = [];
   await setup(page, { metaNative: false, calls });
   await page.goto(`/app/${META_TENANT}/automations`);
-  // The flag answer arrives first; the Many-backed view then loads in its place.
-  await expect.poll(() => calls.includes("GET auth/config")).toBe(true);
-  await page.waitForLoadState("networkidle");
-  await expect(page.getByTestId("native-automations")).toHaveCount(0);
-  expect(calls.filter((call) => call.includes("/meta/automations"))).toEqual(
-    [],
-  );
+  // D8: no Many-backed view any more; the native list shows its not-available state.
+  await expect(
+    page.getByTestId("native-automations").getByTestId("meta-state-not_available"),
+  ).toBeVisible();
+  expect(calls.filter((call) => call.includes(" many"))).toEqual([]);
 });

@@ -721,7 +721,8 @@ export interface PlatformChannelConnection {
   bot_id: string;
   channel: string;
   display_name: string;
-  many_base_url: string;
+  /** Historic delegated (Many) rows only; native rows have none. */
+  many_base_url: string | null;
   many_channel_ref: string | null;
   status: string;
   ai_enabled: boolean;
@@ -745,24 +746,10 @@ export async function listChannelConnections(tenantId?: string): Promise<{
   return api(`platform/channel-connections${suffix}`);
 }
 
-export async function createChannelConnection(payload: {
-  tenant_id: string;
-  bot_id: string;
-  channel: string;
-  display_name: string;
-  many_base_url: string;
-  many_channel_ref?: string;
-  start_paused?: boolean;
-}): Promise<PlatformChannelConnection & { secret: string }> {
-  return api("platform/channel-connections", { method: "POST", body: payload });
-}
-
 export async function updateChannelConnection(
   connectionId: string,
   patch: {
     display_name?: string;
-    many_base_url?: string;
-    many_channel_ref?: string;
     ai_enabled?: boolean;
   },
 ): Promise<PlatformChannelConnection> {
@@ -777,39 +764,6 @@ export async function channelConnectionStatusAction(
   action: "pause" | "resume" | "revoke",
 ): Promise<PlatformChannelConnection> {
   return api(`platform/channel-connections/${connectionId}/${action}`, {
-    method: "POST",
-    body: {},
-  });
-}
-
-export async function rotateChannelSecret(
-  connectionId: string,
-): Promise<PlatformChannelConnection & { secret: string }> {
-  return api(`platform/channel-connections/${connectionId}/rotate-secret`, {
-    method: "POST",
-    body: {},
-  });
-}
-
-/**
- * Staff "Connect to SaaS" (Facebook and WhatsApp): the server makes a new secret, hands it to
- * Many itself and turns delegation on. No secret ever reaches the browser. Answers 404 while
- * CHANNEL_AUTO_DELEGATE_ENABLED is off.
- */
-export async function connectChannelDelegation(
-  connectionId: string,
-): Promise<PlatformChannelConnection & { delegation: "enabled" }> {
-  return api(`platform/channel-connections/${connectionId}/connect-delegation`, {
-    method: "POST",
-    body: {},
-  });
-}
-
-/** Staff "Check now": one signed pull to Many; returns the updated state. */
-export async function checkChannelHealth(
-  connectionId: string,
-): Promise<PlatformChannelConnection> {
-  return api(`platform/channel-connections/${connectionId}/check-health`, {
     method: "POST",
     body: {},
   });

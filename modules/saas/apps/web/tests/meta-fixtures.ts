@@ -1,7 +1,8 @@
 /**
  * Mock API for native Meta screens (Phase D, D-web). Every request under /api/v1 is
  * answered here (page.route): no database, worker, Many or Meta. Channel lanes reuse
- * `mockMetaApi` and add their own routes through `extra`.
+ * `mockMetaApi` and add their own routes through `extra`. With `metaNative: false` every
+ * native Meta route answers 404, as the API does while META_NATIVE_ENABLED is off (D8).
  */
 import type { Page, Route } from "@playwright/test";
 
@@ -48,6 +49,9 @@ const json = (body: unknown, status = 200) => ({
   body: JSON.stringify(body),
 });
 
+/** Native Meta routes (relative to /api/v1/): 404 while the flag is off. */
+const NATIVE_ROUTE = /^(tenants\/[^/]+\/meta\/|platform\/meta\/)/;
+
 export async function mockMetaApi(page: Page, options: MetaMockOptions = {}) {
   const role = options.role ?? "admin";
   const answers = options.accounts ?? [META_ACCOUNTS];
@@ -56,6 +60,10 @@ export async function mockMetaApi(page: Page, options: MetaMockOptions = {}) {
     const request = route.request();
     const path = new URL(request.url()).pathname.replace("/api/v1/", "");
     options.calls?.push(`${request.method()} ${path}`);
+    if (options.metaNative === false && NATIVE_ROUTE.test(path))
+      return route.fulfill(
+        json({ error: { code: "NOT_FOUND", message: "Not Found" } }, 404),
+      );
     if (options.extra && (await options.extra(route, path))) return;
     if (path === "auth/config")
       return route.fulfill(

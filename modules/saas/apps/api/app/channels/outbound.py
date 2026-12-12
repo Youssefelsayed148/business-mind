@@ -1,75 +1,39 @@
-"""Transactional channel outbox and signed, DNS-pinned delivery to Many."""
+"""Transactional channel outbox: split replies, one send job per part, native delivery.
 
-import ipaddress
-import json
+D8 (switch-off): the signed, DNS-pinned delivery to Many is removed. Every send goes through
+the channel's native sender (``app.meta.delivery``); a part for a connection that is still
+``delegated`` fails permanently with ``channel_disconnected`` (Many no longer delivers).
+"""
+
 import random
 import re
-import socket
-import time
 from datetime import UTC, datetime, timedelta
 from email.utils import parsedate_to_datetime
-from typing import Literal
 from uuid import UUID
 
-import httpx
-from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.channels import internal_channel_policy
 from app.channels.config import (
     REPLY_BYTE_LIMITS,
     REPLY_CHAR_LIMITS,
     RETRY_AFTER_MAX_SECONDS,
     SEND_BACKOFF_SECONDS,
-    SEND_CONNECT_SECONDS,
     SEND_MAX_ATTEMPTS,
-    SEND_READ_SECONDS,
-    SEND_RESPONSE_BYTES,
     UNCONFIRMED_AFTER_SECONDS,
 )
-from app.channels.router import _validate_base_url
-from app.channels.secrets import decrypt_secret
-from app.channels.signing import sign
 from app.core.config import Settings
-from app.core.errors import ApiError
 from app.db.models import ChannelConnection, Conversation, Job, Message
 from app.inbox.events import add_inbox_event
 from app.jobs.queue import enqueue_job
-
-
-class OutboundPayload(BaseModel):
-    message_id: UUID
-    connection_id: UUID
-    external_contact_id: str = Field(min_length=1, max_length=64 * 1024)
-    external_conversation_id: str = Field(min_length=1, max_length=64 * 1024)
-    text: str = Field(min_length=1)
-    kind: Literal["reply", "agent", "handoff"]
-
-
-PERMANENT_CODES = {
-    "window_closed",
-    "template_required",
-    "recipient_unreachable",
-    "message_too_long",
-    "channel_disconnected",
-}
-
-
-# Job-payload flag: some attempt of this send was answered with HTTP 401 (contract A15).
-AUTH_REJECTED_KEY = "auth_rejected"
 
 
 class SendRetry(Exception):
     """A sanitized retry outcome; never carry request/response content."""
 
     def __init__(self, delay: float) -> None:
-        super().__init__("Many is temporarily unavailable.")
+        super().__init__("The channel is temporarily unavailable.")
         self.delay = delay
-
-
-class UnsafeTarget(Exception):
-    pass
 
 
 def _fit_length(text: str, channel: str) -> int:
@@ -165,65 +129,6 @@ def enqueue_message(
         )
         job.max_attempts = SEND_MAX_ATTEMPTS
         previous_id = part.id
-
-
-def resolve_target(
-    base_url: str, settings: Settings, *, path: str = "/api/saas/messages"
-) -> tuple[httpx.URL, str]:
-    """Resolve once, reject every non-global answer and pin TCP to that IP.
-
-    Host and TLS SNI still use the original host; TLS certificate verification
-    remains enabled. No second hostname resolution, proxies, or redirects.
-    """
-    try:
-        url = httpx.URL(_validate_base_url(base_url, settings) + path)
-        addresses = socket.getaddrinfo(
-            url.host, url.port or (443 if url.scheme == "https" else 80), type=socket.SOCK_STREAM
-        )
-        ips = [str(answer[4][0]) for answer in addresses]
-        if internal_channel_policy.enabled():
-            internal_channel_policy.check_addresses(base_url, ips)
-        elif not ips or any(not ipaddress.ip_address(ip).is_global for ip in ips):
-            raise UnsafeTarget
-        return url.copy_with(host=ips[0]), url.host
-    except (ApiError, ValueError, httpx.InvalidURL) as exc:
-        raise UnsafeTarget from exc
-
-
-def _client() -> httpx.Client:
-    return httpx.Client(
-        follow_redirects=False,
-        trust_env=False,
-        timeout=httpx.Timeout(SEND_READ_SECONDS, connect=SEND_CONNECT_SECONDS),
-    )
-
-
-def post_message(
-    url: httpx.URL, hostname: str, body: bytes, headers: dict[str, str]
-) -> tuple[int, str | None, bytes]:
-    # Preserve the original authority (including a non-default port) for Host.
-    authority = f"[{hostname}]" if ":" in hostname else hostname
-    if url.port is not None:
-        authority += f":{url.port}"
-    with (
-        _client() as client,
-        client.stream(
-            "POST",
-            url,
-            content=body,
-            # Identity: the 202 body is read with a size cap; never ask Many to compress it.
-            headers={**headers, "Host": authority, "Accept-Encoding": "identity"},
-            extensions={"sni_hostname": hostname},
-        ) as response,
-    ):
-        raw = bytearray()
-        # Decoded bytes (a server that compresses anyway stays readable); the cap applies
-        # to the decoded size.
-        for chunk in response.iter_bytes(chunk_size=4096):
-            raw.extend(chunk)
-            if len(raw) > SEND_RESPONSE_BYTES:
-                raise ValueError("Many response exceeds the size limit.")
-        return response.status_code, response.headers.get("Retry-After"), bytes(raw)
 
 
 def retry_delay(attempt: int, retry_after: str | None = None) -> float:
@@ -394,99 +299,11 @@ def _run_channel_send_locked(db: Session, job: Job, settings: Settings) -> str |
         _fail(db, message, "channel_recipient_ambiguous")
         return None
     conversation.external_contact_id = recipient
-    if connection.mode == "native":
-        # Phase D: Business Mind talks to Meta itself; delegated rows never reach this branch.
-        return _send_native(db, job, settings, connection, conversation, message, recipient)
-    retry_after = None
-    # A15: a 401 seen by any attempt in the budget outlives later transient failures.
-    auth_rejected = bool(job.payload.get(AUTH_REJECTED_KEY))
-    try:
-        url, hostname = resolve_target(connection.many_base_url, settings)
-        body = (
-            OutboundPayload(
-                message_id=message.id,
-                connection_id=connection.id,
-                external_contact_id=recipient,
-                external_conversation_id=conversation.external_conversation_id,
-                text=message.text,
-                kind="agent"
-                if message.sender_type == "agent"
-                else ("handoff" if message.needs_human else "reply"),
-            )
-            .model_dump_json()
-            .encode("utf-8")
-        )
-        timestamp = int(time.time())
-        try:
-            secret = decrypt_secret(
-                connection.secret_ciphertext, settings.channel_secret_encryption_keys
-            )
-        except ValueError:
-            # Not a network problem and retrying cannot help: operator must fix the key.
-            _fail(db, message, "secret_unavailable")
-            connection.health_status = "degraded"
-            connection.health_reason = "secret_unavailable"
-            connection.health_updated_at = datetime.now(UTC)
-            return None
-        status, retry_after, raw = post_message(
-            url,
-            hostname,
-            body,
-            {
-                "Content-Type": "application/json",
-                "X-Osiris-Connection": str(connection.id),
-                "X-Osiris-Timestamp": str(timestamp),
-                "X-Osiris-Signature": sign(secret, timestamp, body),
-            },
-        )
-        if status == 202:
-            data = json.loads(raw)
-            many_id = data.get("id") if isinstance(data, dict) else None
-            if not isinstance(many_id, str) or not many_id.strip() or len(many_id) > 512:
-                raise ValueError("Invalid Many acknowledgement.")
-            message.channel_message_id = many_id
-            message.accepted_at = datetime.now(UTC)
-            # The callback alone advances the delivery state.
-            return None
-        if status == 401:
-            # A15: secret rotation skews the two sides, so 401 is retried inside the budget.
-            auth_rejected = True
-            job.payload = {**job.payload, AUTH_REJECTED_KEY: True}
-        elif 400 <= status < 500 and status != 429:
-            try:
-                data = json.loads(raw)
-                code = data.get("error_code") if isinstance(data, dict) else None
-            except ValueError:
-                code = None
-            _fail(
-                db,
-                message,
-                code
-                if isinstance(code, str) and code in PERMANENT_CODES
-                else f"many_http_{status}",
-            )
-            return None
-        if 300 <= status < 400 or 200 <= status < 300:
-            _fail(db, message, "many_invalid_response")
-            return None
-    except UnsafeTarget:
-        _fail(db, message, "invalid_many_target")
+    if connection.mode != "native":
+        # D8: Many is switched off; a delegated connection has nobody to deliver through.
+        _fail(db, message, "channel_disconnected")
         return None
-    except (httpx.HTTPError, OSError, ValueError):
-        # Never persist/log exception strings (they can contain text or secrets).
-        pass
-    if job.attempts >= job.max_attempts:
-        reason = "many_auth_rejected" if auth_rejected else "many_unreachable"
-        _fail(db, message, reason)
-        connection.health_status = "degraded"
-        connection.health_reason = reason
-        connection.health_updated_at = datetime.now(UTC)
-        return (
-            "Many rejected the signature within the delivery retry budget."
-            if auth_rejected
-            else "Many could not be reached within the delivery retry budget."
-        )
-    raise SendRetry(retry_delay(job.attempts, retry_after))
+    return _send_native(db, job, settings, connection, conversation, message, recipient)
 
 
 def _send_native(
@@ -500,8 +317,8 @@ def _send_native(
 ) -> str | None:
     """Deliver one part through the channel's registered native sender (app/meta/delivery).
 
-    Same message bookkeeping as a Many acknowledgement: the provider id is stored and the
-    delivery state stays pending until Meta's status webhook advances it."""
+    The provider id is stored and the delivery state stays pending until Meta's status webhook
+    advances it."""
     from app.meta.delivery import OutboundRequest, get_sender
 
     sender = get_sender(connection.channel) if settings.meta_native_enabled else None
@@ -569,7 +386,8 @@ def requeue_message(
     else:
         job.status = "pending"
         job.attempts = 0
-        job.payload = {k: v for k, v in job.payload.items() if k != AUTH_REJECTED_KEY}
+        # "auth_rejected" was the retired Many delivery's 401 marker; drop it from old jobs.
+        job.payload = {k: v for k, v in job.payload.items() if k != "auth_rejected"}
         job.error = None
         job.run_at = datetime.now(UTC)
         job.finished_at = None
@@ -581,8 +399,8 @@ def requeue_message(
 
 
 def sweep_unconfirmed(db: Session, *, now: datetime | None = None, limit: int = 500) -> int:
-    """Mark messages Many accepted long ago but never reported on as ``unconfirmed``
-    (neutral in the UI). A later real status from Many overrides it (D8, A2)."""
+    """Mark messages the channel accepted long ago but never reported on as ``unconfirmed``
+    (neutral in the UI). A later real status from the channel overrides it (A2)."""
     cutoff = (now or datetime.now(UTC)) - timedelta(seconds=UNCONFIRMED_AFTER_SECONDS)
     rows = db.scalars(
         select(Message)

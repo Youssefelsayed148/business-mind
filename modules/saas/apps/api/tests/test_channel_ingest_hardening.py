@@ -1,8 +1,8 @@
-"""R-03 inbound hardening: channel match, bytes-safe signature, clock clamp,
-receipt ordering, contact refresh and one live connection per Many channel."""
+"""R-03 inbound hardening: channel match, clock clamp, receipt ordering and contact refresh.
+
+D8: the signed-route and Many channel-reference checks went with the Many bridge."""
 
 import json
-import time
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
@@ -10,19 +10,14 @@ import pytest
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.channels.signing import sign, verify
-from app.db.models import ChannelConnection, ChannelEvent, Contact, Job, Message
+from app.db.models import ChannelEvent, Contact, Job, Message
 from tests.conftest import build_test_settings
-from tests.helpers import make_bot, seeded_tenant
 from tests.test_channel_events import _connection, _payload, _post, _post_received, _run_event
-from tests.test_channels import _configure_channel_key, _create_payload, _platform_call
 
 STUB = build_test_settings(chat_stub_model=True)
 
 
-def test_channel_must_match_the_connection_with_signed_422(
-    client: Any, app: Any, db: Session
-) -> None:
+def test_channel_must_match_the_connection_with_422(client: Any, app: Any, db: Session) -> None:
     connection_id, secret = _connection(app, db)  # a WhatsApp connection
     raw = json.dumps(_payload(connection_id, event_id="evt-wrong", channel="instagram")).encode()
     response = _post(client, connection_id, secret, raw)
@@ -30,28 +25,6 @@ def test_channel_must_match_the_connection_with_signed_422(
     assert db.scalar(select(ChannelEvent).where(ChannelEvent.event_id == "evt-wrong")) is None
     ok = json.dumps(_payload(connection_id, event_id="evt-right")).encode()
     assert _post(client, connection_id, secret, ok).status_code == 202
-
-
-def test_non_ascii_signature_is_a_generic_401_never_a_500(
-    client: Any, app: Any, db: Session
-) -> None:
-    connection_id, secret = _connection(app, db)
-    raw = json.dumps(_payload(connection_id)).encode()
-    now = int(time.time())
-    assert verify(secret, now, raw, "sha256=é中", now=now) is False
-    response = client.post(
-        "/api/channels/manyosiris/events",
-        content=raw,
-        headers={
-            "Content-Type": "application/json",
-            "X-Osiris-Connection": str(connection_id),
-            "X-Osiris-Timestamp": str(now),
-            "X-Osiris-Signature": "sha256=\u00e9".encode("latin-1"),
-        },
-    )
-    assert response.status_code == 401
-    assert response.json()["error"]["code"] == "UNAUTHORIZED"
-    assert verify(secret, now, raw, sign(secret, now, raw), now=now) is True
 
 
 def test_received_at_is_clamped_to_a_sane_window(client: Any, app: Any, db: Session) -> None:
@@ -143,45 +116,3 @@ def test_contact_details_refresh_but_staff_edits_are_kept(
     send("c3", {"name": "Third Name"})
     db.refresh(contact)
     assert contact.display_name == "Typed by staff"
-
-
-def test_one_live_connection_per_many_channel_ref(app: Any, db: Session) -> None:
-    _configure_channel_key(app)
-    one = seeded_tenant(app, db, prefix="ref-a", plan_label="business")
-    two = seeded_tenant(app, db, prefix="ref-b", plan_label="business")
-    staff = one.as_user("staff")
-    first = _platform_call(
-        staff,
-        "POST",
-        "/channel-connections",
-        json=_create_payload(one.tenant_id, make_bot(one)["id"]),
-    )
-    assert first.status_code == 201, first.text
-    clash = _platform_call(
-        staff,
-        "POST",
-        "/channel-connections",
-        json=_create_payload(two.tenant_id, make_bot(two)["id"]),
-    )
-    assert clash.status_code == 409 and clash.json()["error"]["code"] == "CHANNEL_REF_IN_USE"
-    other_channel = {**_create_payload(two.tenant_id, make_bot(two)["id"]), "channel": "messenger"}
-    assert (
-        _platform_call(staff, "POST", "/channel-connections", json=other_channel).status_code == 201
-    )
-    revoked = _platform_call(staff, "POST", f"/channel-connections/{first.json()['id']}/revoke")
-    assert revoked.status_code == 200
-    again = _platform_call(
-        staff,
-        "POST",
-        "/channel-connections",
-        json=_create_payload(two.tenant_id, make_bot(two)["id"]),
-    )
-    assert again.status_code == 201, again.text
-    live = db.scalars(
-        select(ChannelConnection).where(
-            ChannelConnection.channel == "whatsapp",
-            ChannelConnection.many_channel_ref == "wa-001",
-            ChannelConnection.status != "revoked",
-        )
-    ).all()
-    assert len(live) == 1
