@@ -497,3 +497,19 @@ def test_a9_successful_poll_clears_stale(
     db.commit()
     db.refresh(connection)
     assert health.effective_health(connection) == ("healthy", "connected")
+
+
+def test_native_connections_are_never_polled_or_degraded(app: Any, db: Session) -> None:
+    """Native Meta connections have no Many to ask; polling one marked it degraded."""
+    connection = _direct_connection(db, app)
+    connection.mode = "native"
+    connection.many_base_url = None  # type: ignore[assignment]
+    connection.many_channel_ref = None
+    connection.secret_ciphertext = None  # type: ignore[assignment]
+    db.commit()
+    settings = _settings(app, app.state.channel_test_key)
+    assert schedule_health_polls(db, settings) == 0
+    assert run_channel_health_poll(db, _poll_job(db, connection), settings) is None
+    db.commit()
+    db.refresh(connection)
+    assert connection.health_status != "degraded" and connection.health_reason is None

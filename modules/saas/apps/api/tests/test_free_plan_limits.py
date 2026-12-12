@@ -30,7 +30,7 @@ ENFORCED: dict[str, tuple[str, str, str]] = {
         "widget and chat replies",
     ),
     "contacts": ("contacts/router.py", '"contacts"', "contact creation"),
-    "channel_connections": ("channels/router.py", ".channel_connections", "connecting a channel"),
+    "channel_connections": ("quotas/service.py", ".channel_connections", "connecting a channel"),
     "sentiment_runs": ("quotas/sentiment.py", "sentiment_runs", "sentiment jobs"),
     "pages_per_bot": ("knowledge/ingest.py", ".pages_per_bot", "crawl and ingest page cap"),
     "upload_file_mb": ("knowledge/service.py", ".upload_file_mb", "per-file upload size"),

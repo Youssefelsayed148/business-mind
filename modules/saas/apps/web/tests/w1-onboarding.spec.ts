@@ -157,3 +157,10 @@ test("setup steps stay in one column with the overview styles loaded", async ({
     .evaluate((list) => getComputedStyle(list).gridTemplateColumns.split(" "));
   expect(columns).toHaveLength(1);
 });
+
+test("sign-up asks for the account only", async ({ page }) => {
+  await mockApi(page, { signup: true });
+  await page.goto("/register");
+  await expect(page.getByTestId("register-page")).toBeVisible();
+  await expect(page.getByLabel("Organization name")).toHaveCount(0);
+});

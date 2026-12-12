@@ -260,6 +260,18 @@ def test_channel_connection_quota_counts_non_revoked_rows(app: Any, db: Session)
     )
     assert second.status_code == 429
     assert second.json()["error"]["code"] == "QUOTA_EXCEEDED"
+    # The limit is per platform: another platform still has its own slot.
+    messenger = _platform_call(
+        staff,
+        "POST",
+        "/channel-connections",
+        json=_create_payload(users.tenant_id, bot["id"], name="Page")
+        | {"channel": "messenger", "many_channel_ref": "fb-001"},
+    )
+    assert messenger.status_code == 201, messenger.text
+    assert (
+        _platform_call(staff, "POST", f"/channel-connections/{messenger.json()['id']}/revoke")
+    ).status_code == 200
 
     revoked = _platform_call(staff, "POST", f"/channel-connections/{connection_id}/revoke")
     assert revoked.status_code == 200

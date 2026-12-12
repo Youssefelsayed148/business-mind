@@ -85,7 +85,8 @@ def create_tenant(
         user,
         body.name,
         body.slug,
-        plan_label="free" if settings.signup_guards_enabled else None,
+        # A client's own organization starts on the free plan, as sign-up used to.
+        plan_label=None if user.is_platform_staff else "free",
         creator_owner=settings.signup_creator_owner,
     )
     return TenantOut.model_validate(tenant)
