@@ -18,7 +18,7 @@ from uuid import UUID, uuid4
 from fastapi import APIRouter, Depends, status
 from fastapi.responses import Response
 from pydantic import BaseModel, Field
-from sqlalchemy import delete, func, select
+from sqlalchemy import delete, select
 from sqlalchemy.exc import IntegrityError
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
@@ -38,7 +38,11 @@ from app.meta.facebook import client as graph_client
 from app.meta.facebook.sender import PAGE_TOKEN
 from app.meta.graph import FacebookOAuthClient, GraphError
 from app.meta.oauth_state import InvalidOAuthState, consume_state, issue_state
-from app.quotas.service import limits_for, lock_tenant
+from app.quotas.service import (
+    channel_limit_error,
+    channel_limit_reached,
+    lock_tenant,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -329,6 +333,11 @@ def facebook_connect_callback(
             conflicts.append(PageConflictOut(page_id=page["id"], page_name=page["name"]))
         else:
             candidates.append(page)
+    # Refuse an over-limit grant before subscribing to any of its Pages.
+    new = sum(1 for page in candidates if _live_page(db, page["id"]) is None)
+    if new and channel_limit_reached(db, lock_tenant(db, context.tenant_id), "messenger", new):
+        db.rollback()
+        raise channel_limit_error()
     db.commit()  # end the read transaction before the Graph calls
     if not candidates:
         raise ApiError(409, "ASSET_ALREADY_CONNECTED", _PAGE_TAKEN)
@@ -356,23 +365,12 @@ def facebook_connect_callback(
             .limit(1)
             .with_for_update()
         )
+        if account is None or account.status == "disconnected":
+            if channel_limit_reached(db, tenant, "messenger"):
+                db.rollback()
+                raise channel_limit_error()
         if account is None:
             bot = bot or _choose_bot(context, payload.bot_id)
-            used = int(
-                db.scalar(
-                    select(func.count())
-                    .select_from(ChannelConnection)
-                    .where(
-                        ChannelConnection.tenant_id == tenant.id,
-                        ChannelConnection.status != "revoked",
-                    )
-                )
-                or 0
-            )
-            if used >= limits_for(tenant).channel_connections:
-                raise ApiError(
-                    429, "QUOTA_EXCEEDED", "The channel connection limit has been reached."
-                )
             connection = ChannelConnection(
                 id=uuid4(),
                 tenant_id=tenant.id,

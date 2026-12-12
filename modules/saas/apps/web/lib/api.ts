@@ -1189,18 +1189,6 @@ export async function register(
   });
 }
 
-export async function selfServiceSignup(
-  clientName: string,
-  botName: string,
-): Promise<{
-  result: { tenant_id: string; tenant_slug: string; bot_id: string };
-}> {
-  return api("provisioning/self-service", {
-    method: "POST",
-    body: { client_name: clientName, bot_name: botName },
-  });
-}
-
 export async function login(
   email: string,
   password: string,

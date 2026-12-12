@@ -297,17 +297,19 @@ async function pendingConnect(page: Page, state: string, accountId?: string) {
   );
 }
 
-test("connect starts with the chosen login and leaves for Meta", async ({
+test("connect offers one login only and starts Facebook Login for Business", async ({
   page,
 }) => {
   const bodies: Record<string, unknown> = {};
   await setup(page, { accounts: [], bodies });
   await page.goto(URL_ACCOUNTS);
   await expect(page.getByTestId("meta-state-empty")).toBeVisible();
-  await page.getByTestId("meta-ig-login").selectOption("instagram");
+  // Instagram Login is hidden until Instagram accepts it for this app.
+  await expect(page.getByTestId("meta-ig-login")).toHaveCount(0);
   await page.getByTestId("meta-connect-instagram").click();
-  await page.waitForURL(/www\.instagram\.com\/oauth\/authorize/);
-  expect(Object.keys(bodies)).toContain("START ?login=instagram");
+  await expect
+    .poll(() => Object.keys(bodies))
+    .toContain("START ?login=unified");
 });
 
 test("callback posts code and state once and names conflicts", async ({

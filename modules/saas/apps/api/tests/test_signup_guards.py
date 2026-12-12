@@ -53,13 +53,12 @@ def test_flags_off_no_limit_no_filter_and_no_counters(app: FastAPI, db: OrmSessi
     assert counters(db, "register-") == 0
 
 
-def test_flags_off_tenant_is_starter_and_creator_is_plain_admin(
-    app: FastAPI, db: OrmSession
-) -> None:
+def test_flags_off_tenant_is_free_and_creator_is_plain_admin(app: FastAPI, db: OrmSession) -> None:
     client, _ = logged_in(app, "plain@example.com")
     tenant_id = create_tenant(client)
     db.expire_all()
-    assert db.get(Tenant, tenant_id).plan_label == "starter"  # type: ignore[union-attr]
+    # A client's own organization is free with or without the guards: sign-up no longer makes it.
+    assert db.get(Tenant, tenant_id).plan_label == "free"  # type: ignore[union-attr]
     member = db.scalar(select(Membership).where(Membership.tenant_id == tenant_id))
     assert member is not None and member.role == "admin" and member.org_role is None
 

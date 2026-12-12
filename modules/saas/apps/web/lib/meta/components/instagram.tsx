@@ -94,7 +94,13 @@ function needsReconnect(account: InstagramAccount): boolean {
   return account.status !== "connected" || account.health_status !== "healthy";
 }
 
-/** Login choice plus the connect button; leaves the page for Meta on success. */
+/**
+ * Instagram Login (accounts with no Facebook Page) is hidden, not removed: Instagram refuses
+ * it for this app ("Invalid platform app"). Set to true to offer the choice again once fixed.
+ */
+const OFFER_INSTAGRAM_LOGIN: boolean = false;
+
+/** The connect button (Facebook Login for Business); leaves the page for Meta on success. */
 export function InstagramConnect({
   tenantId,
   allowed,
@@ -109,7 +115,7 @@ export function InstagramConnect({
   const [login, setLogin] = useState<InstagramLoginMode>("unified");
   return (
     <div className="meta-ig-connect" data-testid="meta-ig-connect">
-      {allowed && (
+      {allowed && OFFER_INSTAGRAM_LOGIN && (
         <Field label={COPY.loginLabel} hint={COPY.loginHint}>
           {(control) => (
             <select

@@ -27,7 +27,7 @@ from uuid import UUID, uuid4
 from fastapi import APIRouter, Depends, Query, status
 from fastapi.responses import Response
 from pydantic import BaseModel, Field
-from sqlalchemy import delete, func, select
+from sqlalchemy import delete, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session as OrmSession
 from starlette.exceptions import HTTPException as StarletteHTTPException
@@ -48,7 +48,11 @@ from app.meta.graph import GraphError
 from app.meta.instagram import client as graph_client
 from app.meta.instagram import graph as ig_graph
 from app.meta.oauth_state import InvalidOAuthState, consume_state, issue_state
-from app.quotas.service import limits_for, lock_tenant
+from app.quotas.service import (
+    channel_limit_error,
+    channel_limit_reached,
+    lock_tenant,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -508,24 +512,12 @@ def instagram_connect_callback(
             .limit(1)
             .with_for_update()
         )
+        if account is None or account.status == "disconnected":
+            if channel_limit_reached(db, tenant, "instagram"):
+                db.rollback()
+                raise channel_limit_error()
         if account is None:
             bot = bot or _choose_bot(context, payload.bot_id)
-            used = int(
-                db.scalar(
-                    select(func.count())
-                    .select_from(ChannelConnection)
-                    .where(
-                        ChannelConnection.tenant_id == tenant.id,
-                        ChannelConnection.status != "revoked",
-                    )
-                )
-                or 0
-            )
-            if used >= limits_for(tenant).channel_connections:
-                db.rollback()
-                raise ApiError(
-                    429, "QUOTA_EXCEEDED", "The channel connection limit has been reached."
-                )
             connection = ChannelConnection(
                 id=uuid4(),
                 tenant_id=tenant.id,

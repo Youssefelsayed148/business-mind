@@ -24,7 +24,6 @@ function RegisterForm() {
   const [open, setOpen] = useState<boolean | null>(null);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [org, setOrg] = useState("");
   // A6 honeypot: hidden from people and screen readers; only automation fills it.
   const [website, setWebsite] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -59,8 +58,7 @@ function RegisterForm() {
     setBusy(true);
     try {
       await api.register(email.trim(), password, undefined, website);
-      // Provisioning creates the organization and its first bot in one step (D11).
-      if (org.trim()) await api.selfServiceSignup(org.trim(), "Assistant");
+      // Only the account: the organization is created from the home screen (/app).
       await refresh();
       router.push(safeNext ?? "/app");
     } catch (caught) {
@@ -109,18 +107,6 @@ function RegisterForm() {
               autoComplete="new-password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-            />
-          )}
-        </Field>
-        <Field label="Organization name">
-          {(control) => (
-            <input
-              {...control}
-              type="text"
-              name="organization"
-              autoComplete="organization"
-              value={org}
-              onChange={(e) => setOrg(e.target.value)}
             />
           )}
         </Field>

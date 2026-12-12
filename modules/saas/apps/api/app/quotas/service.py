@@ -14,6 +14,7 @@ from app.db.models import (
     Contact,
     Invitation,
     Membership,
+    MetaChannelAccount,
     SourcePage,
     Tenant,
     UsageEvent,
@@ -138,15 +139,7 @@ def usage_snapshot(db: OrmSession, tenant: Tenant, *, bot_id: UUID | None = None
             UsageEvent.created_at >= month_start,
         ),
     )
-    channel_connection_count = _count(
-        db,
-        select(func.count())
-        .select_from(ChannelConnection)
-        .where(
-            ChannelConnection.tenant_id == tenant.id,
-            ChannelConnection.status != "revoked",
-        ),
-    )
+    channel_connection_count = _count(db, _live_channels(tenant.id))
     usage = {
         "bots": bot_count,
         "seats": seat_count,
@@ -171,18 +164,20 @@ def usage_snapshot(db: OrmSession, tenant: Tenant, *, bot_id: UUID | None = None
     for name in COUNTERS:
         used = usage[name]
         limit = getattr(limits, name)
+        if name == "channel_connections":
+            limit *= len(CHANNEL_KINDS)  # usage is the total across platforms
         result["usage"][name] = used
         result["limits"][name] = limit
     result["warnings"] = [
         name
         for name in COUNTERS
-        if getattr(limits, name) > 0 and result["usage"][name] >= getattr(limits, name) * 0.8
+        if result["limits"][name] > 0 and result["usage"][name] >= result["limits"][name] * 0.8
     ]
     # Subset of `warnings` that has reached the limit (used >= limit); the rest are approaching.
     result["at_limit"] = [
         name
         for name in COUNTERS
-        if getattr(limits, name) > 0 and result["usage"][name] >= getattr(limits, name)
+        if result["limits"][name] > 0 and result["usage"][name] >= result["limits"][name]
     ]
     return result
 
@@ -194,6 +189,36 @@ def lock_tenant(db: OrmSession, tenant_id: UUID) -> Tenant:
     if tenant is None or tenant.status != "active":
         raise ApiError(404, "NOT_FOUND", "Resource not found.")
     return tenant
+
+
+# One channel kind each: the plan's `channel_connections` is a limit PER PLATFORM.
+CHANNEL_KINDS = ("whatsapp", "messenger", "instagram")
+
+
+def _live_channels(tenant_id: UUID) -> Any:
+    """Connections that occupy a slot: not revoked, and not a disconnected Meta account."""
+    disconnected = select(MetaChannelAccount.connection_id).where(
+        MetaChannelAccount.tenant_id == tenant_id,
+        MetaChannelAccount.status == "disconnected",
+    )
+    return (
+        select(func.count())
+        .select_from(ChannelConnection)
+        .where(
+            ChannelConnection.tenant_id == tenant_id,
+            ChannelConnection.status != "revoked",
+            ChannelConnection.id.not_in(disconnected),
+        )
+    )
+
+
+def channel_limit_reached(db: OrmSession, tenant: Tenant, channel: str, adding: int = 1) -> bool:
+    used = _count(db, _live_channels(tenant.id).where(ChannelConnection.channel == channel))
+    return used + adding > limits_for(tenant).channel_connections
+
+
+def channel_limit_error() -> ApiError:
+    return ApiError(429, "QUOTA_EXCEEDED", "The channel connection limit has been reached.")
 
 
 def require_capacity(
