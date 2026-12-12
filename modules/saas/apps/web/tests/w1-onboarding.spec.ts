@@ -143,3 +143,17 @@ test("flag off: the guide renders nothing and no card shows", async ({ page }) =
   await page.goto(`/app/${T}`);
   await expect(page.getByTestId("setup-card")).toHaveCount(0);
 });
+
+test("setup steps stay in one column with the overview styles loaded", async ({
+  page,
+}) => {
+  await mockApi(page);
+  await page.goto(`/app/${T}/setup`);
+  await expect(page.getByTestId("setup-steps")).toBeVisible();
+  // Client-side navigation from the overview leaves its stylesheet loaded.
+  await page.addStyleTag({ path: "app/overview-screen.css" });
+  const columns = await page
+    .getByTestId("setup-steps")
+    .evaluate((list) => getComputedStyle(list).gridTemplateColumns.split(" "));
+  expect(columns).toHaveLength(1);
+});

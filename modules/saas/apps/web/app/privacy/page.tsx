@@ -1,15 +1,19 @@
 import Link from "next/link";
-import { LEGAL_ENTITY, PRIVACY_EMAIL } from "@/lib/legal-contact";
+import {
+  LEGAL_ADDRESS,
+  LEGAL_ENTITY,
+  PRIVACY_EMAIL,
+} from "@/lib/legal-contact";
 
 export default function PrivacyPage() {
   return (
     <main style={{ maxWidth: 800, margin: "0 auto", padding: "48px 24px" }}>
       <h1>Privacy notice</h1>
-      <p>Updated 10 December 2026</p>
+      <p>Updated 11 December 2026</p>
       <h2>Who uses your information</h2>
       <p>
         The business whose chatbot you use determines why it collects your
-        information and how its team uses it. The Osiris Labs operates this SaaS
+        information and how its team uses it. {LEGAL_ENTITY} operates this SaaS
         to process conversations and customer records for that business. We also
         use account, security and operational records to run and protect the
         service. Contact the business through its published support channel for
@@ -57,16 +61,17 @@ export default function PrivacyPage() {
         A deletion request covers the data this service holds about you.
         Disconnecting a channel alone does not erase its conversation history.
         The business or an authorized operator must complete erasure in this
-        service. Operational backups
-        follow the operator&apos;s recovery schedule; restored data must be
-        subject to the same erasure instructions. We do not promise that
-        disconnecting an account instantly removes data from backups.
+        service. Operational backups follow the operator&apos;s recovery
+        schedule; restored data must be subject to the same erasure
+        instructions. We do not promise that disconnecting an account instantly
+        removes data from backups.
       </p>
       <h2>Contact and deletion requests</h2>
       <p>
-        {LEGAL_ENTITY} operates Business Mind. To ask about your information or
-        to request deletion, write to {PRIVACY_EMAIL}. The steps, what is deleted
-        and the time we aim for are on the data deletion page at /data-deletion.
+        {LEGAL_ENTITY}, {LEGAL_ADDRESS}, operates Business Mind. To ask about
+        your information or to request deletion, write to {PRIVACY_EMAIL}. The
+        steps, what is deleted and the time we aim for are on the data deletion
+        page at /data-deletion.
       </p>
       <h2>Cookies and service providers</h2>
       <p>

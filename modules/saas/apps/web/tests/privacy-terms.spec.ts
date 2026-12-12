@@ -14,6 +14,10 @@ for (const [path, heading, otherPath] of [
       page.getByRole("heading", { level: 1, name: heading }),
     ).toBeVisible();
     await expect(page.getByRole("main")).toContainText("through Meta");
+    await expect(page.getByRole("main")).not.toContainText("The Osiris Labs");
+    await expect(page.getByRole("main")).toContainText(
+      "Osiris Labs Marketing Agency",
+    );
     await expect(page.getByRole("link")).toHaveAttribute("href", otherPath);
   });
 }
@@ -33,5 +37,7 @@ test("/data-deletion is publicly readable and explains both ways to ask", async 
   await expect(page.getByRole("main")).toContainText(
     "Option B: ask us by email",
   );
+  await expect(page.getByRole("main")).toContainText("info@theosirislabs.com");
+  await expect(page.getByRole("main")).not.toContainText("[");
   await expect(page).toHaveTitle(/Data deletion/);
 });

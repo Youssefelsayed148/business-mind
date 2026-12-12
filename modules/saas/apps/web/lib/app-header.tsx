@@ -17,6 +17,7 @@ import { VerifyBanner } from "./verify-banner";
 import { useEntitlements } from "./billing";
 import { useMetaNative } from "./meta/hooks";
 import { BillingBanner } from "./billing-ui";
+import { useCapabilities } from "./capabilities";
 
 /** Icon for a Business Mind channel menu entry (menu.ts is data only). */
 function menuSymbol(entry: MenuEntry) {
@@ -91,6 +92,8 @@ export function AppShell({
   const { role: orgRole } = useOrgRole(tenantId);
   // D5c: native-only channel entries (Instagram) appear once the API says the engine is on.
   const metaNative = useMetaNative().enabled;
+  // W2: client Owners and Admins see Bots when the API says they manage them.
+  const { caps } = useCapabilities(platform ? undefined : tenantId);
   // Phase B4: lock states only while the API reports enforcement on (off = 404 = null).
   const { status: billing } = useEntitlements(platform ? undefined : tenantId);
   const base = `/app/${tenantId}`;
@@ -181,17 +184,19 @@ export function AppShell({
           symbol: <Icon name="conversations" />,
           group: SHORTCUTS,
         },
-        ...visibleMenu({ isStaff: true, role: null }).map(({ entry, href }) => ({
-          label: entry.label,
-          href,
-          symbol: menuSymbol(entry),
-          group: SHORTCUTS,
-        })),
+        ...visibleMenu({ isStaff: true, role: null }).map(
+          ({ entry, href }) => ({
+            label: entry.label,
+            href,
+            symbol: menuSymbol(entry),
+            group: SHORTCUTS,
+          }),
+        ),
       ]
     : tenantId
       ? [
           { label: "Overview", href: base, symbol: <Icon name="overview" /> },
-          ...(me?.is_platform_staff
+          ...(me?.is_platform_staff || caps.manage_bots
             ? [
                 {
                   label: "Bots",
@@ -349,14 +354,14 @@ export function AppShell({
     link.group
       ? link.group
       : platform
-      ? link.href === "/app"
-        ? "Shortcuts"
-        : "Administration"
-      : link.href === "/platform"
-        ? "Staff"
-        : ORGANIZATION_LINKS.has(link.label)
-          ? "Organization"
-          : "Workspace";
+        ? link.href === "/app"
+          ? "Shortcuts"
+          : "Administration"
+        : link.href === "/platform"
+          ? "Staff"
+          : ORGANIZATION_LINKS.has(link.label)
+            ? "Organization"
+            : "Workspace";
   const sidebarLinks = destinations.filter((link) => !link.paletteOnly);
   const sections = [...new Set(sidebarLinks.map(sectionFor))];
   /** Sidebar and mobile drawer share this; ids and test hooks only on the sidebar copy. */
@@ -370,7 +375,9 @@ export function AppShell({
             </span>
             <span className="brand-text">
               Business Mind
-              <small>{platform ? "Platform console" : "Chatbot and channels"}</small>
+              <small>
+                {platform ? "Platform console" : "Chatbot and channels"}
+              </small>
             </span>
           </Link>
           {place === "sidebar" && (
@@ -429,16 +436,22 @@ export function AppShell({
                 </Link>
               ));
             if (platform && section === SHORTCUTS) {
-              const inside = sidebarLinks.some(
-                (link) =>
-                  sectionFor(link) === SHORTCUTS && pathname === link.href,
-              ) || /^\/platform\/(members|bots|change-requests|channels|channels-overview|leads|messages|logs|instagram)/.test(pathname);
+              const inside =
+                sidebarLinks.some(
+                  (link) =>
+                    sectionFor(link) === SHORTCUTS && pathname === link.href,
+                ) ||
+                /^\/platform\/(members|bots|change-requests|channels|channels-overview|leads|messages|logs|instagram)/.test(
+                  pathname,
+                );
               return (
                 <details
                   className="nav-section nav-shortcuts"
                   key={section}
                   open={inside}
-                  data-testid={place === "sidebar" ? "platform-shortcuts" : undefined}
+                  data-testid={
+                    place === "sidebar" ? "platform-shortcuts" : undefined
+                  }
                 >
                   <summary className="nav-caption">{section}</summary>
                   {items}
@@ -551,9 +564,14 @@ export function AppShell({
           <BillingBanner tenantId={tenantId} status={billing} />
         )}
         {!platform && tenantId && me?.is_platform_staff && !membership && (
-          <p className="support-banner" role="status" data-testid="support-banner">
-            <strong>Support view.</strong> You are inside {organizationName ?? "a client organization"} as
-            platform staff. Everything you do here is logged as you.
+          <p
+            className="support-banner"
+            role="status"
+            data-testid="support-banner"
+          >
+            <strong>Support view.</strong> You are inside{" "}
+            {organizationName ?? "a client organization"} as platform staff.
+            Everything you do here is logged as you.
           </p>
         )}
         <div id="workspace-content" className="workspace-content" tabIndex={-1}>
