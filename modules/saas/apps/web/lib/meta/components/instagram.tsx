@@ -667,6 +667,7 @@ type CallbackState =
   | { kind: "working" }
   | { kind: "off" }
   | { kind: "failed"; text: string; returnTo: string | null }
+  | { kind: "choose"; accounts: SharedAccount[]; tenantId: string; returnTo: string }
   | {
       kind: "done";
       result: InstagramConnectResult;
@@ -678,6 +679,71 @@ type CallbackState =
  * organization this tab started the connect for, posts `code` and `state` once, and says
  * what happened: accounts connected, accounts owned by another organization, or why not.
  */
+type SharedAccount = { ig_user_id: string; username: string };
+
+/** The accounts a refused login shared, when the server listed them. */
+function sharedAccounts(caught: unknown): SharedAccount[] {
+  if (!(caught instanceof MetaError) || caught.code !== "TOO_MANY_ACCOUNTS_SHARED")
+    return [];
+  const rows = caught.details?.accounts;
+  return Array.isArray(rows)
+    ? (rows as SharedAccount[]).filter((row) => typeof row?.ig_user_id === "string")
+    : [];
+}
+
+/** One button per shared account; each starts a new login limited to that account. */
+function AccountChooser({
+  accounts,
+  tenantId,
+  returnTo,
+}: {
+  accounts: SharedAccount[];
+  tenantId: string;
+  returnTo: string;
+}) {
+  const [busy, setBusy] = useState<string | null>(null);
+  const [failure, setFailure] = useState<string | null>(null);
+
+  async function choose(igUserId: string) {
+    setBusy(igUserId);
+    setFailure(null);
+    try {
+      // Only Unified Login can share several accounts at once.
+      await startInstagramConnect(tenantId, { login: "unified", igUserId, returnTo });
+    } catch (caught) {
+      setFailure(
+        instagramErrorText(
+          caught,
+          META_COPY.connect.failed(META_COPY.platform.instagram),
+        ),
+      );
+      setBusy(null);
+    }
+  }
+
+  return (
+    <div data-testid="meta-ig-callback-choose">
+      <p>{COPY.callback.chooseHelp}</p>
+      {failure && <Notice message={failure} tone="error" scope="item" />}
+      <ul>
+        {accounts.map((account) => (
+          <li key={account.ig_user_id}>
+            <Button
+              onClick={() => void choose(account.ig_user_id)}
+              disabled={busy !== null}
+              data-testid={`meta-ig-choose-${account.ig_user_id}`}
+            >
+              {COPY.callback.chooseOne(
+                account.username ? `@${account.username}` : account.ig_user_id,
+              )}
+            </Button>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
 export function InstagramConnectCallback({
   code,
   state,
@@ -717,6 +783,14 @@ export function InstagramConnectCallback({
         );
         return { kind: "done", result: answer, returnTo: pending.returnTo };
       } catch (caught) {
+        const accounts = sharedAccounts(caught);
+        if (accounts.length > 0)
+          return {
+            kind: "choose",
+            accounts,
+            tenantId: pending.tenantId,
+            returnTo: pending.returnTo,
+          };
         return {
           kind: "failed",
           text: instagramErrorText(
@@ -738,6 +812,8 @@ export function InstagramConnectCallback({
       <h1>
         {result.kind === "working"
           ? COPY.callback.title
+          : result.kind === "choose"
+          ? COPY.callback.choose
           : result.kind === "done"
             ? COPY.callback.done
             : COPY.callback.failed}
@@ -747,6 +823,13 @@ export function InstagramConnectCallback({
         <div data-testid="meta-ig-callback-error">
           <Notice message={result.text} tone="error" scope="item" />
         </div>
+      )}
+      {result.kind === "choose" && (
+        <AccountChooser
+          accounts={result.accounts}
+          tenantId={result.tenantId}
+          returnTo={result.returnTo}
+        />
       )}
       {result.kind === "done" && (
         <>
