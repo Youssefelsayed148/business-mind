@@ -387,6 +387,7 @@ def dry_run_campaign(
     """Who would receive it now, who never will and why, without sending anything."""
     campaign = _campaign(context, campaign_id)
     account = _account(context, campaign.account_id)
+    engine.apply_local_template(context.db, campaign, account.connection_id)
     mapping = (
         payload.variable_mapping
         if payload is not None and payload.variable_mapping is not None
@@ -433,6 +434,7 @@ def dry_run_campaign(
     if cap_blocked:
         deferrable["daily_cap_reached"] += cap_blocked
     days = math.ceil((sendable_total + used) / health.outreach_daily_cap) if sendable_total else 0
+    context.db.commit()
     return DryRunOut(
         eligible=eligible - cap_blocked,
         terminal_skips=ReasonCount(count=sum(terminal.values()), reasons=dict(terminal)),
@@ -456,6 +458,7 @@ def start_campaign(
     if campaign.status not in {"draft", "scheduled"}:
         raise _conflict("illegal_campaign_transition")
     account = _account(context, campaign.account_id)
+    engine.apply_local_template(context.db, campaign, account.connection_id)
     if campaign.template_status != "approved":
         raise _conflict("template_not_approved", "The template is not approved by Meta yet.")
     if campaign.template_category == "authentication":

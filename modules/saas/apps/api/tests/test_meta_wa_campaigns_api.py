@@ -19,6 +19,7 @@ from app.meta.graph.testing import MockGraphTransport
 from app.meta.registry import load_meta_engine
 from app.meta.whatsapp_campaigns import engine, policy
 from app.meta.whatsapp_campaigns.models import WhatsappCampaign
+from app.meta.whatsapp_outreach.models import WhatsappTemplate
 from tests.test_meta_wa_campaigns_engine import (
     BODY,
     MAPPING,
@@ -349,3 +350,52 @@ def test_phone_quality_event_pauses_running_campaign(
     assert (campaign.status, campaign.paused_reason) == ("paused", "account_health")
     row = db.get(MetaChannelAccount, account.id)
     assert row is not None and policy.account_health(row).outreach_paused
+
+
+def test_health_poll_with_a_dead_token_asks_for_a_reconnect(
+    app: Any, db: Session, graph: MockGraphTransport, settings: Settings
+) -> None:
+    _, connection, account = native_whatsapp(app, db, prefix="waa-dead", settings=settings)
+    engine.enqueue_once(
+        db,
+        settings,
+        tenant_id=account.tenant_id,
+        job_type=engine.HEALTH_JOB,
+        key="account_id",
+        value=account.id,
+    )
+    db.commit()
+    graph.reply({"error": {"message": "expired", "code": 190}}, status_code=401)
+    drain(db, settings)
+    db.refresh(account)
+    db.refresh(connection)
+    assert (account.status, connection.health_status, connection.health_reason) == (
+        "needs_reauth",
+        "degraded",
+        "token_expired",
+    )
+
+
+def test_a_newer_template_sync_counts_for_an_existing_campaign(
+    app: Any, db: Session, settings: Settings
+) -> None:
+    users, connection, account = native_whatsapp(app, db, prefix="waa-tpl", settings=settings)
+    campaign = create(users, account)
+    root = base(users.tenant_id) + f"/campaigns/{campaign['id']}"
+    db.add(
+        WhatsappTemplate(
+            tenant_id=account.tenant_id,
+            connection_id=connection.id,
+            name="spring_offer",
+            language="en_US",
+            category="marketing",
+            status="approved",
+            components=BODY,
+            last_synced_at=datetime.now(UTC),
+        )
+    )
+    db.commit()
+    assert users.call("admin", "POST", root + "/dry-run", json={}).status_code == 200
+    assert users.call("viewer", "GET", root).json()["template_status"] == "approved"
+    response = users.call("admin", "POST", root + "/start")
+    assert response.json()["error"]["code"] == "HEALTH_UNKNOWN"  # past the template check

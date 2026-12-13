@@ -1,5 +1,7 @@
 # Meta App Review preparation - R17 / B4
 
+> Superseded for the Business Mind app by [APP-REVIEW.md](APP-REVIEW.md).
+
 Draft prepared against local R1 commit `f3a7de0`. This describes source behavior,
 not a deployed rehearsal, Meta approval or successful permission recording.
 All dashboard settings, granted scopes, public URLs and live flows below are

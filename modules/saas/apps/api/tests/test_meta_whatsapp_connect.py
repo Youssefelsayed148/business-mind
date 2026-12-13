@@ -24,6 +24,7 @@ from app.db.models import (
     User,
 )
 from app.meta.credentials import read_credential
+from app.meta.graph import GraphResponse
 from app.meta.graph.testing import MockGraphTransport
 from scripts.connect_whatsapp_test_number import connect as connect_test_number
 from tests.helpers import TenantUsers, audit_actions, make_bot, seeded_tenant
@@ -444,3 +445,32 @@ def test_test_number_script_connects_with_a_typed_token(
         key_value=settings.meta_token_encryption_keys,
     )
     assert stored == LONG_TOKEN and graph.pending == 0
+
+
+def test_test_number_script_keeps_a_never_expiring_token_open_ended(
+    app: Any, db: Session, graph: MockGraphTransport
+) -> None:
+    settings = meta_settings()
+    users = tenant(app, db, "wa-testperm", settings)
+    queue_signup(graph)
+    graph._queue.popleft()
+    graph._queue.popleft()
+    permanent = graph._queue.popleft()
+    assert isinstance(permanent, GraphResponse)
+    permanent.body["data"]["expires_at"] = 0
+    graph._queue.appendleft(permanent)
+    actor = db.scalar(select(User).order_by(User.created_at.desc()))
+    assert actor is not None
+    connect_test_number(
+        db,
+        settings,
+        tenant_id=users.tenant_id,
+        actor_email=actor.email,
+        waba_id=WABA,
+        phone_number_id=PHONE,
+        token=LONG_TOKEN,
+    )
+    credential = db.scalar(
+        select(ChannelCredential).where(ChannelCredential.tenant_id == users.tenant_id)
+    )
+    assert credential is not None and credential.expires_at is None

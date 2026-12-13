@@ -56,12 +56,14 @@ def connect(
     if actor is None:
         raise ValueError("No user has that email.")
     debug, metadata = verify_assets(settings, token, waba_id, phone_number_id)
+    # Meta answers 0 for a token that never expires (a permanent system-user token).
     expires = debug.get("expires_at")
-    expires_at = (
-        datetime.fromtimestamp(expires, UTC)
-        if isinstance(expires, int) and expires > 0
-        else datetime.now(UTC) + timedelta(hours=TEMPORARY_TOKEN_HOURS)
-    )
+    if expires == 0:
+        expires_at = None
+    elif isinstance(expires, int) and expires > 0:
+        expires_at = datetime.fromtimestamp(expires, UTC)
+    else:
+        expires_at = datetime.now(UTC) + timedelta(hours=TEMPORARY_TOKEN_HOURS)
     context = TenantContext(db=db, user=actor, tenant=tenant, membership=None, settings=settings)
     return save_connection(
         context,
