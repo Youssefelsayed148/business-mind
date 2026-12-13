@@ -23,8 +23,9 @@ export class MetaError extends ApiError {
     message: string,
     requestId?: string,
     fieldErrors: FieldError[] = [],
+    details?: Record<string, unknown>,
   ) {
-    super(code, status, message, requestId, fieldErrors);
+    super(code, status, message, requestId, fieldErrors, details);
     this.name = "MetaError";
     this.failure = failure;
   }
@@ -87,6 +88,7 @@ export async function metaFetch<T>(
         caught.message,
         caught.requestId,
         caught.fieldErrors,
+        caught.details,
       );
     }
     // fetch() rejects only when the request never got an answer.

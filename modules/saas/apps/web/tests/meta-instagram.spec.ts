@@ -548,3 +548,35 @@ test("flag off: staff Instagram pages keep the Many proxy", async ({ page }) => 
   await expect.poll(() => calls.some((call) => call.includes("many/"))).toBe(true);
   expect(calls.filter((call) => call.includes("/meta/"))).toEqual([]);
 });
+
+test("a login that shares too many accounts lets you pick one", async ({ page }) => {
+  const bodies: Record<string, unknown> = {};
+  await setup(page, {
+    bodies,
+    callback: {
+      status: 429,
+      body: {
+        error: {
+          code: "TOO_MANY_ACCOUNTS_SHARED",
+          message: "This login shared more Instagram accounts than the plan allows.",
+          request_id: "req-mock",
+          details: {
+            accounts: [
+              { ig_user_id: "17841000000000001", username: "shop_one" },
+              { ig_user_id: "17841000000000002", username: "shop_two" },
+            ],
+          },
+        },
+      },
+    },
+  });
+  await pendingConnect(page, "state-1");
+  await page.goto("/connect/instagram?code=code-abc&state=state-1");
+  await expect(page.getByTestId("meta-ig-callback-choose")).toContainText(
+    "Connect @shop_one",
+  );
+  await page.getByTestId("meta-ig-choose-17841000000000002").click();
+  await expect
+    .poll(() => Object.keys(bodies))
+    .toContain("START ?login=unified&ig_user_id=17841000000000002");
+});
