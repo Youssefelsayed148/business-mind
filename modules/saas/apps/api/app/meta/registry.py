@@ -15,6 +15,7 @@ _MODULES: tuple[str, ...] = (
     "app.meta.whatsapp_campaigns",
     "app.meta.automations",
     "app.meta.instagram",
+    "app.meta.instagram.comment_poll",
 )
 
 _loaded = False

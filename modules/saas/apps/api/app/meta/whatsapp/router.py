@@ -336,7 +336,7 @@ def save_connection(
     waba_id: str,
     bot_id: UUID | None,
     token: str,
-    expires_at: datetime,
+    expires_at: datetime | None,
     debug: dict[str, Any],
     metadata: dict[str, Any],
 ) -> AccountOut:

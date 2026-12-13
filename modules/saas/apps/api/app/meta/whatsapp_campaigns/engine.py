@@ -29,12 +29,14 @@ from sqlalchemy.orm import Session as OrmSession
 from app.core.config import Settings
 from app.db.models import ChannelConnection, ChannelEvent, Job, MetaChannelAccount
 from app.meta.credentials import CredentialMissing, read_credential
+from app.meta.facebook.sender import mark_auth_expired
 from app.meta.graph import (
     GraphSendResult,
     WhatsappCloudClient,
     WhatsappManagementClient,
     WhatsappPhoneNumberHealth,
 )
+from app.meta.graph.errors import AUTH_EXPIRED_CODES
 from app.meta.jobs import enqueue_meta_job, register_job
 from app.meta.scheduling import Schedule, register
 from app.meta.whatsapp import client as graph_client
@@ -46,6 +48,7 @@ from app.meta.whatsapp_campaigns.models import (
     WhatsappCampaignRecipient,
     WhatsappOutreachBucket,
 )
+from app.meta.whatsapp_outreach.models import WhatsappTemplate
 
 logger = logging.getLogger(__name__)
 
@@ -938,6 +941,23 @@ def _connected_account(db: OrmSession, job: Job) -> MetaChannelAccount | None:
     return account if connection is not None else None
 
 
+def _flag_expired_token(
+    db: OrmSession, account: MetaChannelAccount, meta_error_code: int | None
+) -> None:
+    """Meta refused the token itself: ask for a reconnect instead of still showing healthy."""
+    if meta_error_code not in AUTH_EXPIRED_CODES:
+        return
+    connection = db.scalar(
+        select(ChannelConnection).where(
+            ChannelConnection.tenant_id == account.tenant_id,
+            ChannelConnection.id == account.connection_id,
+        )
+    )
+    if connection is not None:
+        mark_auth_expired(account, connection)
+        db.commit()
+
+
 def run_health_poll(db: OrmSession, job: Job, settings: Settings) -> str | None:
     """One account's phone quality and tier (Many `poll_whatsapp_account_health`)."""
     db.expire_all()
@@ -954,6 +974,7 @@ def run_health_poll(db: OrmSession, job: Job, settings: Settings) -> str | None:
         )
     if not result.success:
         logger.warning("WhatsApp health poll failed for account %s", account.id)
+        _flag_expired_token(db, account, result.meta_error_code)
         return None
     rows: list[WhatsappPhoneNumberHealth] = list(result.data or [])
     row = next((item for item in rows if item.id == account.external_id), None)
@@ -1016,6 +1037,31 @@ def sync_campaign_templates(
     return len(campaigns)
 
 
+def apply_local_template(db: OrmSession, campaign: WhatsappCampaign, connection_id: UUID) -> None:
+    """Take the campaign's template from the account's own template list when that was synced
+    after the campaign's copy, so "Sync Meta" or a status webhook counts at once instead of at
+    the next hourly run."""
+    row = db.scalar(
+        select(WhatsappTemplate).where(
+            WhatsappTemplate.tenant_id == campaign.tenant_id,
+            WhatsappTemplate.connection_id == connection_id,
+            WhatsappTemplate.name == campaign.template_name,
+            WhatsappTemplate.language == campaign.template_language,
+        )
+    )
+    if row is None or row.status not in _TEMPLATE_STATUSES:
+        return
+    synced = row.last_synced_at
+    if synced is None or (campaign.template_synced_at and synced <= campaign.template_synced_at):
+        return
+    campaign.template_status = row.status
+    if row.category in _TEMPLATE_CATEGORIES:
+        campaign.template_category = row.category
+    campaign.template_components = list(row.components or [])
+    campaign.template_synced_at = synced
+    campaign.updated_at = _now()
+
+
 def run_template_sync(db: OrmSession, job: Job, settings: Settings) -> str | None:
     db.expire_all()
     account = _connected_account(db, job)
@@ -1031,6 +1077,7 @@ def run_template_sync(db: OrmSession, job: Job, settings: Settings) -> str | Non
         )
     if not result.success:
         logger.warning("WhatsApp template sync failed for account %s", account.id)
+        _flag_expired_token(db, account, result.meta_error_code)
         return None
     templates = [row for row in (result.data or []) if isinstance(row, dict)]
     sync_campaign_templates(db, account, templates, _now())
