@@ -384,6 +384,8 @@ export const META_COPY = {
       BOT_REQUIRED: "Create a bot before connecting Instagram.",
       QUOTA_EXCEEDED:
         "Your plan's Instagram account limit is reached. Disconnect the connected one first.",
+      TOO_MANY_ACCOUNTS_SHARED:
+        "This login shared more Instagram accounts than your plan allows. Start again and select only the account you want to connect. To replace a connected account, disconnect it first.",
       INSTAGRAM_LOGIN_NOT_CONFIGURED:
         "Instagram login is not set up on this server yet.",
       META_CONNECT_FAILED:
