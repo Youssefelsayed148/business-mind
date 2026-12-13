@@ -515,6 +515,13 @@ def instagram_connect_callback(
         if account is None or account.status == "disconnected":
             if channel_limit_reached(db, tenant, "instagram"):
                 db.rollback()
+                if len(grant.accounts) > 1:
+                    # Nothing may be connected yet: the login itself shared too many.
+                    raise ApiError(
+                        429,
+                        "TOO_MANY_ACCOUNTS_SHARED",
+                        "This login shared more Instagram accounts than the plan allows.",
+                    )
                 raise channel_limit_error()
         if account is None:
             bot = bot or _choose_bot(context, payload.bot_id)

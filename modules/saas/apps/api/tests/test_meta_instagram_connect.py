@@ -29,6 +29,7 @@ from app.db.models import (
     ChannelCredential,
     MetaChannelAccount,
     OAuthState,
+    Tenant,
 )
 from app.meta.compliance.models import MetaGrant
 from app.meta.credentials import read_credential
@@ -435,3 +436,24 @@ def test_reconnect_after_disconnect_in_same_tenant_reuses_the_connection(
     assert item["id"] == first["id"] and item["connection_id"] == first["connection_id"]
     assert db.scalar(select(func.count(ChannelConnection.id))) == 1
     assert db.scalar(select(func.count(ChannelCredential.id))) == 1
+
+
+def test_login_sharing_more_accounts_than_the_plan_allows_connects_nothing(
+    app: Any, db: Session, graph: IgGraph
+) -> None:
+    users = tenant(app, db, "ig-many")
+    row = db.get(Tenant, users.tenant_id)
+    assert row is not None
+    row.plan_label = "starter"  # one Instagram account
+    db.commit()
+
+    response = connect_unified(users, graph, (IG_1, IG_2), subscribe=0)
+    assert response.status_code == 429, response.text
+    assert response.json()["error"]["code"] == "TOO_MANY_ACCOUNTS_SHARED"
+    db.expire_all()
+    assert db.scalars(select(MetaChannelAccount)).all() == []
+
+    assert connect_unified(users, graph, (IG_1,)).status_code == 200
+    # One shared account over the limit keeps the ordinary quota answer.
+    over = connect_unified(users, graph, (IG_2,), subscribe=0)
+    assert over.json()["error"]["code"] == "QUOTA_EXCEEDED"
