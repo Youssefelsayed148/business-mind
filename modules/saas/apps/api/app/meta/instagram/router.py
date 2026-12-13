@@ -44,7 +44,7 @@ from app.identity.locations import location_filter
 from app.meta.compliance import save_grant
 from app.meta.compliance.signed_request import PROVIDER_ID
 from app.meta.credentials import CredentialMissing, read_credential, store_credential
-from app.meta.graph import GraphError
+from app.meta.graph import GraphConfig, GraphError, GraphTransport
 from app.meta.instagram import client as graph_client
 from app.meta.instagram import graph as ig_graph
 from app.meta.oauth_state import InvalidOAuthState, consume_state, issue_state
@@ -412,6 +412,10 @@ def _live_account(db: Any, ig_user_id: str, *, lock: bool = False) -> MetaChanne
     return cast(MetaChannelAccount | None, db.scalar(statement))
 
 
+def _log_refusal(message: str, exc: GraphError) -> None:
+    logger.warning(message, extra={"status_code": exc.status_code, "meta_code": exc.meta_code})
+
+
 def _subscribe(settings: Settings, token: str, accounts: list[dict[str, str]]) -> None:
     """Subscribe each Unified Login account to webhooks; a refusal is logged only (as in
     Many: the account stays connected)."""
@@ -421,10 +425,30 @@ def _subscribe(settings: Settings, token: str, accounts: list[dict[str, str]]) -
             try:
                 ig_graph.subscribe_account(transport, config, token, item["ig_user_id"])
             except GraphError as exc:
-                logger.warning(
-                    "Instagram webhook subscription failed",
-                    extra={"status_code": exc.status_code, "meta_code": exc.meta_code},
-                )
+                _log_refusal("Instagram webhook subscription failed", exc)
+        _subscribe_pages(transport, config, token, {item["ig_user_id"] for item in accounts})
+
+
+def _subscribe_pages(
+    transport: GraphTransport, config: GraphConfig, token: str, ig_user_ids: set[str]
+) -> None:
+    """Also subscribe each account's linked Facebook Page, or Meta sends no DMs."""
+    try:
+        pages = ig_graph.fetch_linked_pages(transport, config, token)
+    except GraphError as exc:
+        _log_refusal("Instagram linked Page lookup failed", exc)
+        return
+    pages = [p for p in pages if p["ig_user_id"] in ig_user_ids]
+    for page in pages:
+        if not PROVIDER_ID.fullmatch(page["page_id"]):
+            continue
+        try:
+            ig_graph.subscribe_linked_page(transport, config, page["token"], page["page_id"])
+        except GraphError as exc:
+            _log_refusal("Instagram linked Page subscription failed", exc)
+    missing = ig_user_ids - {p["ig_user_id"] for p in pages}
+    if missing:
+        logger.warning("Instagram account has no granted linked Page: DMs will not arrive")
 
 
 @router.post(

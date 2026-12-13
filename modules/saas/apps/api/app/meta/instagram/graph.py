@@ -247,6 +247,67 @@ def subscribe_account(
         )
 
 
+def fetch_linked_pages(
+    transport: GraphTransport, config: GraphConfig, access_token: str
+) -> list[dict[str, str]]:
+    """`GET /me/accounts`: the granted Pages that have a linked Instagram account, each with
+    its own Page token."""
+    response = transport.request(
+        "GET",
+        "/me/accounts",
+        params={"fields": "id,access_token,instagram_business_account", "limit": 100},
+        token=access_token,
+        token_location="query",
+    )
+    data = _ok(response, "Could not list the granted Pages", config, access_token)
+    rows = data.get("data")
+    pages: list[dict[str, str]] = []
+    for item in rows if isinstance(rows, list) else []:
+        if not isinstance(item, dict):
+            continue
+        linked = item.get("instagram_business_account")
+        if item.get("id") and item.get("access_token") and isinstance(linked, dict):
+            pages.append(
+                {
+                    "page_id": str(item["id"]),
+                    "token": str(item["access_token"]),
+                    "ig_user_id": str(linked.get("id") or ""),
+                }
+            )
+    return pages
+
+
+def subscribe_linked_page(
+    transport: GraphTransport, config: GraphConfig, page_token: str, page_id: str
+) -> None:
+    """Subscribe the app to the linked Page with `messages`. Meta sends Instagram DMs only
+    then. The POST replaces the Page's field list, so fields already there are kept (a
+    Facebook connection of the same Page needs `feed`)."""
+    path = f"/{page_id}/subscribed_apps"
+    response = transport.request("GET", path, token=page_token, token_location="query")
+    data = _ok(response, "Could not read the Page subscription", config, page_token)
+    rows = data.get("data")
+    fields = {"messages"}
+    for row in rows if isinstance(rows, list) else []:
+        if isinstance(row, dict) and str(row.get("id")) == str(config.app_id):
+            fields.update(str(name) for name in row.get("subscribed_fields") or [])
+    logger.info("Subscribing the linked Page for Instagram messaging")
+    response = transport.request(
+        "POST",
+        path,
+        params={"subscribed_fields": ",".join(sorted(fields))},
+        token=page_token,
+        token_location="query",
+    )
+    data = _ok(response, "Page subscription failed", config, page_token)
+    if data.get("success") is False:
+        raise GraphOAuthError(
+            "Page subscription was refused",
+            status_code=response.status_code,
+            response_body=data,
+        )
+
+
 # --- Media picker (both modes) --------------------------------------------------------------
 
 

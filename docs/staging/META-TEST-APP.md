@@ -69,6 +69,10 @@ Permissions the native code uses (development mode needs no App Review; role hol
   "Manage everything on your Page" use case provides both).
 - Instagram Unified (the only setup the staging app has): `instagram_basic`, `instagram_manage_messages`,
   `instagram_manage_comments`. The Instagram Login names `instagram_business_*` apply only if that setup is added later.
+  For direct messages the same configuration also needs `pages_show_list`, `pages_manage_metadata`,
+  `pages_messaging`, `pages_read_engagement` and the **Pages** asset: connect subscribes the account's linked
+  Facebook Page with `messages`, and Meta sent no Instagram DM webhook until the Page was subscribed with a
+  token that carried these (seen 2026-12-13). Accounts connected earlier must be reconnected.
 
 Order:
 1. Deploy main with every flag off (`scripts/staging/preflight.sh`, then `scripts/staging/deploy.sh`).

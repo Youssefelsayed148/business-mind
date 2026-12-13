@@ -116,8 +116,11 @@ def queue_unified(
     mock.reply({"access_token": SYSTEM_TOKEN, "token_type": "bearer"})
     mock.reply({"client_business_id": BUSINESS, "id": "5550001"})
     mock.reply({"data": [{"id": ig, "username": f"shop_{ig[-1]}"} for ig in accounts]})
-    for _ in range(len(accounts) if subscribe is None else subscribe):
+    subscriptions = len(accounts) if subscribe is None else subscribe
+    for _ in range(subscriptions):
         mock.reply({"success": True})
+    if subscriptions:
+        mock.reply({"data": []})  # no linked Page
 
 
 def queue_instagram(mock: MockGraphTransport, ig_user_id: str = IG_1) -> None:
@@ -219,6 +222,7 @@ def test_unified_callback_connects_every_shared_account(
         "/me/assigned_instagram_accounts",
         f"/{IG_1}/subscribed_apps",
         f"/{IG_2}/subscribed_apps",
+        "/me/accounts",
     ]
     assert graph.hosts == ["facebook", "facebook"]
     assert all(config.app_id == "app-123" for config in graph.configs)
@@ -264,10 +268,77 @@ def test_unified_subscribe_failure_still_connects(app: Any, db: Session, graph: 
     state = start(users).json()["state"]
     queue_unified(graph.mock, subscribe=0)
     graph.mock.reply({"error": {"code": 200, "message": "nope"}}, status_code=403)
+    graph.mock.reply({"error": {"code": 200, "message": "no pages"}}, status_code=403)
     response = callback(users, state)
     assert response.status_code == 200, response.text
     assert response.json()["connected"][0]["status"] == "connected"
     assert db.scalar(select(func.count(MetaChannelAccount.id))) == 1
+
+
+def linked_page(page_id: str, ig_user_id: str) -> dict[str, Any]:
+    return {
+        "id": page_id,
+        "access_token": f"page-token-{page_id}",
+        "instagram_business_account": {"id": ig_user_id},
+    }
+
+
+@pytest.mark.parametrize(
+    ("existing", "expected"),
+    [
+        ([], "messages"),
+        # A Facebook connection of the same Page keeps its fields.
+        (
+            [{"id": "app-123", "subscribed_fields": ["feed", "messaging_postbacks"]}],
+            "feed,messages,messaging_postbacks",
+        ),
+        ([{"id": "another-app", "subscribed_fields": ["feed"]}], "messages"),
+    ],
+)
+def test_unified_connect_subscribes_only_the_linked_page(
+    app: Any, db: Session, graph: IgGraph, existing: list[Any], expected: str
+) -> None:
+    users = tenant(app, db, "ig-page")
+    state = start(users).json()["state"]
+    queue_unified(graph.mock, subscribe=0)
+    graph.mock.reply({"success": True})
+    # One Page is linked to the connected account, one to another, one to none.
+    graph.mock.reply(
+        {
+            "data": [
+                linked_page("7001", IG_2),
+                linked_page("7002", IG_1),
+                {"id": "7003", "access_token": "page-token-7003"},
+            ]
+        }
+    )
+    graph.mock.reply({"data": existing})
+    graph.mock.reply({"success": True})
+    response = callback(users, state)
+    assert response.status_code == 200, response.text
+    assert "page-token" not in response.text
+    assert graph.paths[-2:] == ["/7002/subscribed_apps", "/7002/subscribed_apps"]
+    read, write = graph.mock.calls[-2:]
+    assert read.method == "GET" and write.method == "POST"
+    assert read.token == write.token == "page-token-7002"
+    assert write.params["subscribed_fields"] == expected
+    assert graph.mock.pending == 0
+
+
+def test_unified_page_subscription_refusal_still_connects(
+    app: Any, db: Session, graph: IgGraph
+) -> None:
+    users = tenant(app, db, "ig-page-no")
+    state = start(users).json()["state"]
+    queue_unified(graph.mock, subscribe=0)
+    graph.mock.reply({"success": True})
+    graph.mock.reply({"data": [linked_page("7002", IG_1)]})
+    graph.mock.reply({"data": []})
+    graph.mock.reply({"error": {"code": 200, "message": "nope"}}, status_code=403)
+    response = callback(users, state)
+    assert response.status_code == 200, response.text
+    assert response.json()["connected"][0]["status"] == "connected"
+    assert graph.mock.pending == 0
 
 
 def test_instagram_login_callback_uses_the_three_instagram_hosts(
@@ -386,7 +457,7 @@ def test_account_live_in_tenant_a_is_refused_for_tenant_b(
     assert mixed.status_code == 200, mixed.text
     assert [item["ig_user_id"] for item in mixed.json()["connected"]] == [IG_2]
     assert mixed.json()["conflicts"] == [{"ig_user_id": IG_1, "username": "shop_1"}]
-    assert graph.paths[-1] == f"/{IG_2}/subscribed_apps"
+    assert graph.paths[-2:] == [f"/{IG_2}/subscribed_apps", "/me/accounts"]
     owners = {row.external_id: row.tenant_id for row in db.scalars(select(MetaChannelAccount))}
     assert owners == {IG_1: a.tenant_id, IG_2: b.tenant_id}
 
