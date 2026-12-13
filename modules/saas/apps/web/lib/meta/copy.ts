@@ -371,8 +371,14 @@ export const META_COPY = {
         "This connection was started in another browser tab or has expired. Start it again from Channels.",
       back: "Back to Instagram accounts",
       channels: "Go to your workspaces",
+      choose: "Choose an Instagram account",
+      chooseHelp:
+        "This login shared more accounts than your plan allows. Pick the one to connect. Instagram asks you to continue once more. To replace a connected account, disconnect it first.",
+      chooseOne: (name: string) => `Connect ${name}`,
     },
     errors: {
+      ACCOUNT_NOT_SHARED:
+        "This login did not share the account you chose. Start again and keep it selected.",
       RECONNECT_MISMATCH:
         "This login does not cover the account you are reconnecting. Log in with that same Instagram account.",
       INVALID_STATE:
@@ -384,6 +390,8 @@ export const META_COPY = {
       BOT_REQUIRED: "Create a bot before connecting Instagram.",
       QUOTA_EXCEEDED:
         "Your plan's Instagram account limit is reached. Disconnect the connected one first.",
+      TOO_MANY_ACCOUNTS_SHARED:
+        "This login shared more Instagram accounts than your plan allows. Start again and select only the account you want to connect. To replace a connected account, disconnect it first.",
       INSTAGRAM_LOGIN_NOT_CONFIGURED:
         "Instagram login is not set up on this server yet.",
       META_CONNECT_FAILED:

@@ -165,6 +165,8 @@ export async function startInstagramConnect(
   options: {
     login?: InstagramLoginMode;
     accountId?: string;
+    /** Connect only this one of the accounts the login shares. */
+    igUserId?: string;
     returnTo?: string;
     /** Test seam: where to send the browser (default: window.location.assign). */
     navigate?: (url: string) => void;
@@ -173,6 +175,7 @@ export async function startInstagramConnect(
   const query = new URLSearchParams();
   if (options.login) query.set("login", options.login);
   if (options.accountId) query.set("account_id", options.accountId);
+  if (options.igUserId) query.set("ig_user_id", options.igUserId);
   const suffix = query.toString() ? `?${query.toString()}` : "";
   const start = await metaFetch<InstagramConnectStart>(
     path(tenantId, `connect/start${suffix}`),

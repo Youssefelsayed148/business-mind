@@ -21,6 +21,8 @@ export class ApiError extends Error {
   readonly requestId: string | undefined;
   /** 422 field details, when the API sent them; empty otherwise. */
   readonly fieldErrors: FieldError[];
+  /** Extra data some errors carry in `error.details`; undefined otherwise. */
+  readonly details: Record<string, unknown> | undefined;
 
   constructor(
     code: string,
@@ -28,6 +30,7 @@ export class ApiError extends Error {
     message: string,
     requestId?: string,
     fieldErrors: FieldError[] = [],
+    details?: Record<string, unknown>,
   ) {
     super(message);
     this.name = "ApiError";
@@ -35,6 +38,7 @@ export class ApiError extends Error {
     this.status = status;
     this.requestId = requestId;
     this.fieldErrors = fieldErrors;
+    this.details = details;
   }
 }
 
@@ -1191,7 +1195,7 @@ export async function api<T>(
           code?: string;
           message?: string;
           request_id?: string;
-          details?: { fields?: FieldError[] };
+          details?: { fields?: FieldError[] } & Record<string, unknown>;
         };
       }
     )?.error;
@@ -1210,6 +1214,7 @@ export async function api<T>(
       error?.message ?? `Request failed (${response.status}).`,
       error?.request_id,
       error?.details?.fields ?? [],
+      error?.details,
     );
   }
   return payload as T;

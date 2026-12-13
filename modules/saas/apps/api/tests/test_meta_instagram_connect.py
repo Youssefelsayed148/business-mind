@@ -29,6 +29,7 @@ from app.db.models import (
     ChannelCredential,
     MetaChannelAccount,
     OAuthState,
+    Tenant,
 )
 from app.meta.compliance.models import MetaGrant
 from app.meta.credentials import read_credential
@@ -435,3 +436,82 @@ def test_reconnect_after_disconnect_in_same_tenant_reuses_the_connection(
     assert item["id"] == first["id"] and item["connection_id"] == first["connection_id"]
     assert db.scalar(select(func.count(ChannelConnection.id))) == 1
     assert db.scalar(select(func.count(ChannelCredential.id))) == 1
+
+
+def test_login_sharing_more_accounts_than_the_plan_allows_connects_nothing(
+    app: Any, db: Session, graph: IgGraph
+) -> None:
+    users = tenant(app, db, "ig-many")
+    row = db.get(Tenant, users.tenant_id)
+    assert row is not None
+    row.plan_label = "starter"  # one Instagram account
+    db.commit()
+
+    response = connect_unified(users, graph, (IG_1, IG_2), subscribe=0)
+    assert response.status_code == 429, response.text
+    assert response.json()["error"]["code"] == "TOO_MANY_ACCOUNTS_SHARED"
+    db.expire_all()
+    assert db.scalars(select(MetaChannelAccount)).all() == []
+
+    assert connect_unified(users, graph, (IG_1,)).status_code == 200
+    # One shared account over the limit keeps the ordinary quota answer.
+    over = connect_unified(users, graph, (IG_2,), subscribe=0)
+    assert over.json()["error"]["code"] == "QUOTA_EXCEEDED"
+
+
+def test_one_of_the_shared_accounts_can_be_chosen_and_swapped(
+    app: Any, db: Session, graph: IgGraph
+) -> None:
+    users = tenant(app, db, "ig-pick")
+    row = db.get(Tenant, users.tenant_id)
+    assert row is not None
+    row.plan_label = "starter"  # one Instagram account
+    db.commit()
+
+    refused = connect_unified(users, graph, (IG_1, IG_2), subscribe=0)
+    assert refused.json()["error"]["details"]["accounts"] == [
+        {"ig_user_id": IG_1, "username": "shop_1"},
+        {"ig_user_id": IG_2, "username": "shop_2"},
+    ]
+
+    def pick(choice: str, shared: tuple[str, ...], subscribe: int) -> Any:
+        state = start(users, ig_user_id=choice).json()["state"]
+        queue_unified(graph.mock, shared, subscribe=subscribe)
+        return callback(users, state)
+
+    chosen = pick(IG_2, (IG_1, IG_2), 1)
+    assert chosen.status_code == 200, chosen.text
+    assert [a["ig_user_id"] for a in chosen.json()["connected"]] == [IG_2]
+
+    # Swapping: disconnect, then pick the other one although Meta still shares both.
+    account_id = chosen.json()["connected"][0]["id"]
+    removed = users.call(
+        "admin", "DELETE", BASE.format(tid=users.tenant_id) + f"/accounts/{account_id}"
+    )
+    assert removed.status_code in (200, 204), removed.text
+    swapped = pick(IG_1, (IG_1, IG_2), 1)
+    assert swapped.status_code == 200, swapped.text
+    assert [a["ig_user_id"] for a in swapped.json()["connected"]] == [IG_1]
+
+    missing = pick(IG_2, (IG_1,), 0)
+    assert missing.status_code == 409
+    assert missing.json()["error"]["code"] == "ACCOUNT_NOT_SHARED"
+    assert start(users, ig_user_id="not-an-id").status_code == 422
+
+
+def test_choosing_an_account_of_another_organization_is_refused(
+    app: Any, db: Session, graph: IgGraph
+) -> None:
+    first = tenant(app, db, "ig-owner")
+    assert connect_unified(first, graph, (IG_1,)).status_code == 200
+    second = tenant(app, db, "ig-other")
+    state = start(second, ig_user_id=IG_1).json()["state"]
+    queue_unified(graph.mock, (IG_1, IG_2), subscribe=0)
+
+    response = callback(second, state)
+
+    assert response.status_code == 409
+    assert response.json()["error"]["code"] == "ASSET_ALREADY_CONNECTED"
+    db.expire_all()
+    owners = db.scalars(select(MetaChannelAccount.tenant_id)).all()
+    assert owners == [first.tenant_id]

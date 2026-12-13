@@ -251,9 +251,11 @@ def instagram_connect_start(
     settings: CurrentSettings,
     login: LoginMode | None = None,
     account_id: UUID | None = None,
+    ig_user_id: str | None = None,
 ) -> ConnectStartOut:
     """The Meta login URL and a single-use state. `login` picks the flow (default: Unified
-    Login when configured); `account_id` starts a reconnect of that account only."""
+    Login when configured); `account_id` starts a reconnect of that account only, and
+    `ig_user_id` connects only that one of the accounts the login shares."""
     modes = _available(settings)
     mode = login or (modes[0] if modes else None)
     if mode is None or mode not in modes:
@@ -262,6 +264,11 @@ def instagram_connect_start(
     if account_id is not None:
         account, _connection = _account(context, account_id)
         state_context["account_id"] = str(account.id)
+    elif ig_user_id is not None:
+        if not PROVIDER_ID.fullmatch(ig_user_id):
+            raise ApiError(422, "VALIDATION_ERROR", "Invalid Instagram account id.")
+        # Only narrows what Meta grants: the callback still takes the id from the grant.
+        state_context["ig_user_id"] = ig_user_id
     redirect_uri = settings.instagram_oauth_redirect_uri.strip()
     state_context["redirect_uri"] = redirect_uri
     state = issue_state(
@@ -469,6 +476,13 @@ def instagram_connect_callback(
         raise ApiError(
             400, "NO_ACCOUNTS_GRANTED", "No Instagram account was granted in this connection."
         )
+    choice = state_context.get("ig_user_id")
+    if isinstance(choice, str):
+        grant.accounts = [item for item in grant.accounts if item["ig_user_id"] == choice]
+        if not grant.accounts:
+            raise ApiError(
+                409, "ACCOUNT_NOT_SHARED", "This login did not share the chosen account."
+            )
 
     tenant = lock_tenant(db, context.tenant_id)
     reconnect: MetaChannelAccount | None = None
@@ -515,6 +529,15 @@ def instagram_connect_callback(
         if account is None or account.status == "disconnected":
             if channel_limit_reached(db, tenant, "instagram"):
                 db.rollback()
+                if reconnect is None and len(grant.accounts) > 1:
+                    # Nothing may be connected yet: the login itself shared too many.
+                    # The list is this login's own grant, so the person can pick one.
+                    raise ApiError(
+                        429,
+                        "TOO_MANY_ACCOUNTS_SHARED",
+                        "This login shared more Instagram accounts than the plan allows.",
+                        details={"accounts": grant.accounts},
+                    )
                 raise channel_limit_error()
         if account is None:
             bot = bot or _choose_bot(context, payload.bot_id)
