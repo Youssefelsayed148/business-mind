@@ -69,6 +69,9 @@ async function fixture(page: Page, role: Role | "staff", hasBot = true) {
         tenants: [{ id: tenant, name: "Visibility org", status: "active" }],
         total: 1,
       });
+    // Setup wizard off: the API answers 404 and the Overview shows no setup card.
+    if (path === `onboarding/${tenant}`)
+      return route.fulfill({ status: 404, json: {} });
     const suffix = path.replace(`tenants/${tenant}`, "");
     if (suffix === "/bots")
       return respond(
@@ -308,7 +311,7 @@ for (const role of ["admin", "editor", "viewer", "staff"] as const) {
       page.getByRole("link", { name: "Export CSV", exact: true }),
     ).toHaveCount(admin ? 1 : 0);
     await expect(
-      page.getByRole("button", { name: "Create contact", exact: true }),
+      page.getByRole("button", { name: "Add contact", exact: true }),
     ).toHaveCount(edit ? 1 : 0);
     await checkText();
     await page.goto(`${base}/contacts/${contact.id}`);

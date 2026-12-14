@@ -189,6 +189,8 @@ test("titles update on navigation; change requests use an SVG; contact dropdown 
     await expect(page).toHaveTitle(`${title} · Business Mind`);
     await expect(page.locator("head title")).toHaveCount(1);
   }
+  // The staff "Shortcuts" menu section starts closed outside its own pages.
+  await page.getByTestId("platform-shortcuts").locator("summary").click();
   const change = page
     .getByRole("link", { name: "Change requests", exact: true })
     .first();

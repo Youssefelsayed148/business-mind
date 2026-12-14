@@ -24,22 +24,6 @@
 .contacts-page .page-header .page-purpose {
   margin-block-end: 0;
 }
-.contacts-export {
-  display: inline-flex;
-  align-items: center;
-  min-block-size: var(--control-height);
-  padding-inline: var(--space-4);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  background: var(--surface);
-  color: var(--text);
-  font-weight: 550;
-  text-decoration: none;
-}
-.contacts-export:hover {
-  background: var(--surface-hover);
-}
-.contacts-export:focus-visible,
 .contacts-page a:focus-visible {
   outline: 2px solid var(--focus);
   outline-offset: 2px;
@@ -564,6 +548,26 @@
 }
 .app-shell .contacts-card-tools select {
   inline-size: 11rem;
+}
+/* Narrow screens: the filters wrap under the title instead of running off the card. */
+.app-shell .contacts-card-tools {
+  flex-wrap: wrap;
+}
+@media (max-width: 40rem) {
+  .app-shell .contacts-card-tools {
+    inline-size: 100%;
+  }
+  .app-shell .contacts-card-tools .field {
+    flex: 1 1 100%;
+  }
+  .app-shell .contacts-card-tools .field > label {
+    min-inline-size: 4rem;
+  }
+  .app-shell .contacts-card-tools select {
+    flex: 1;
+    inline-size: auto;
+    min-inline-size: 0;
+  }
 }
 /* Add contact: the three fields share the row, the button takes only what it needs. */
 .app-shell .contacts-page > .form-section .contacts-form,

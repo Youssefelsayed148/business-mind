@@ -63,7 +63,7 @@ test("staff navigation leads with supervision; shortcuts are collapsed but reach
   await expect(nav.getByRole("link", { name: "Members" })).toBeHidden();
   await nav.getByText("Shortcuts").click();
   for (const name of ["Create an organization", "Members", "Bots", "Change requests", "Channels"])
-    await expect(nav.getByRole("link", { name })).toBeVisible();
+    await expect(nav.getByRole("link", { name, exact: true })).toBeVisible();
 });
 
 test("create form is tucked away on the landing page", async ({ page }) => {

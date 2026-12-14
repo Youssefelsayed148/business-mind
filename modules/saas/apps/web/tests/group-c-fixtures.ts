@@ -99,6 +99,16 @@ export async function safetyFixture(page: Page, platform = false) {
       if (path.endsWith(`/bots/${botId}`)) return reply(bot);
       return reply({});
     }
+    if (path === "auth/config") return reply({ self_serve_signup: false });
+    // Plan limits and the assistant are switched off here: the API answers 404.
+    if (
+      suffix === "/entitlements" ||
+      path === `assistant/${tenant}/status`
+    )
+      return route.fulfill({
+        status: 404,
+        json: { error: { code: "NOT_FOUND", message: "Not found." } },
+      });
     if (path === "auth/me")
       return reply({
         id: "fixture-user",

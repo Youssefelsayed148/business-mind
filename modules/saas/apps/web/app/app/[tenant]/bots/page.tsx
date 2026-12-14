@@ -3,6 +3,7 @@
 import { useParams, useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 
+import { BotCard } from "@/components/app/bot-card";
 import * as api from "@/lib/api";
 import { useCapabilities } from "@/lib/capabilities";
 import { CLIENT_BOTS_TEXT } from "@/lib/client-bots-copy";
@@ -18,7 +19,6 @@ import {
   Meter,
   Notice,
   PageHeader,
-  StatusBadge,
 } from "@/lib/ui";
 import type { Bot } from "@/lib/api";
 import "@/app/bots-list.css";
@@ -204,19 +204,8 @@ export default function BotsListPage() {
       {bots && bots.length > 0 && (
         <ul className="bots-grid" aria-label="Bots">
           {bots.map((bot) => (
-            <li key={bot.id} className="bot-card" data-testid="bot-card">
-              <h2 className="bot-card-name">{bot.name}</h2>
-              <StatusBadge value={bot.status} data-status={bot.status}>
-                {humanLabel(bot.status)}
-              </StatusBadge>
-              <LinkButton
-                variant="primary"
-                size="sm"
-                href={`/app/${tenantId}/bots/${bot.id}/settings`}
-                aria-label={`Open ${bot.name}`}
-              >
-                Open
-              </LinkButton>
+            <li key={bot.id} data-testid="bot-card">
+              <BotCard tenantId={tenantId} bot={bot} />
             </li>
           ))}
         </ul>

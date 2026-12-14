@@ -7,6 +7,7 @@ test("admin creates, edits, and reviews a contact profile", async ({
   const { tenantId } = await registerAdmin(page, "CRM");
   await page.goto(`/app/${tenantId}/contacts`);
   await expect(page.getByRole("heading", { name: "Contacts" })).toBeVisible();
+  await page.getByRole("button", { name: "Add contact" }).click();
   await page.getByLabel("Name", { exact: true }).fill("Ada Lovelace");
   await page.getByLabel("Email", { exact: true }).fill("ada.crm@example.com");
   await page.getByRole("button", { name: "Create contact" }).click();

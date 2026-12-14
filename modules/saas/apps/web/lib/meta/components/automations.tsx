@@ -1,11 +1,24 @@
 "use client";
 
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
+import { X } from "lucide-react";
 
 import {
-  Button,
+  AutomationGrid,
+  type AutomationFilters,
+} from "@/components/app/automations/automation-grid";
+import { BackLink } from "@/components/app/automations/back-link";
+import {
+  PLATFORM_LABEL,
+  PlatformIcon,
+} from "@/components/app/automations/platform-tag";
+import { Button as ShadcnButton } from "@/components/ui/button";
+import { Card as ShadcnCard, CardContent } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+
+import { commentTriggerSummary } from "../../automation-message";
+import {
   Card,
   ConfirmAction,
   DataTable,
@@ -20,7 +33,6 @@ import {
   automationConflicts,
   automationLog,
   cloneAutomation,
-  createAutomation,
   deleteAutomation,
   getAutomation,
   listAutomations,
@@ -33,19 +45,12 @@ import {
   type AutomationLogEntry,
   type AutomationSimulation,
 } from "../automations";
-import { listMetaAccounts } from "../client";
 import { useMetaResource } from "../hooks";
-import type { MetaAccount } from "../types";
 import {
   AutomationCommentOutcomes,
   InstagramAutomationSettings,
 } from "./instagram-automation";
 import { MetaStateView } from "./states";
-
-const PLATFORM_LABEL: Record<string, string> = {
-  facebook: "Facebook",
-  instagram: "Instagram",
-};
 
 function errorText(caught: unknown): string {
   return caught instanceof Error && caught.message
@@ -56,12 +61,12 @@ function errorText(caught: unknown): string {
 interface ListData {
   automations: Automation[];
   conflicts: AutomationConflict[];
-  accounts: MetaAccount[];
 }
 
 /**
- * Native comment-to-DM automations of a tenant (D4a): one list for Facebook and Instagram,
- * with conflicts and, for Managers and up, a short create form. Each row opens its page.
+ * Native comment-to-DM automations of a tenant (D4a): cards for Facebook and Instagram, with
+ * conflicts, search and filters. Managers and up switch them on or off, copy them and start a
+ * new one on its own page. Each card opens its automation.
  */
 export function NativeAutomationsList({
   tenantId,
@@ -70,55 +75,46 @@ export function NativeAutomationsList({
 }: {
   tenantId: string;
   canManage: boolean;
-  /** Platform tab shown first (D5c: the Instagram pages open on Instagram). */
+  /** Platform filter shown first (D5c: the Instagram pages open on Instagram). */
   initialPlatform?: "all" | "facebook" | "instagram";
 }) {
   const router = useRouter();
-  const [platform, setPlatform] = useState<"all" | "facebook" | "instagram">(
-    initialPlatform,
-  );
   const [error, setError] = useState<string | null>(null);
-  const [creating, setCreating] = useState(false);
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const [filters, setFilters] = useState<AutomationFilters>({
+    platform: initialPlatform,
+    state: "any",
+    query: "",
+  });
   const { state, reload } = useMetaResource<ListData>(async () => {
-    const [automations, conflicts, accounts] = await Promise.all([
+    const [automations, conflicts] = await Promise.all([
       listAutomations(tenantId),
       automationConflicts(tenantId),
-      canManage ? listMetaAccounts(tenantId) : Promise.resolve([]),
     ]);
-    return { automations, conflicts, accounts };
-  }, `${tenantId}:${canManage}`);
+    return { automations, conflicts };
+  }, tenantId);
   const home = `/app/${tenantId}`;
 
   async function toggle(row: Automation) {
     setError(null);
+    setBusyId(row.id);
     try {
       await setAutomationEnabled(tenantId, row.id, !row.enabled);
       reload();
     } catch (caught) {
       setError(errorText(caught));
+    } finally {
+      setBusyId(null);
     }
   }
 
-  async function create(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const form = new FormData(event.currentTarget);
+  async function copy(row: Automation) {
     setError(null);
-    setCreating(true);
     try {
-      const created = await createAutomation(tenantId, {
-        account_id: String(form.get("account_id") ?? ""),
-        name: String(form.get("name") ?? "").trim(),
-        message_template: String(form.get("message_template") ?? ""),
-        keywords: String(form.get("keywords") ?? "")
-          .split(",")
-          .map((value) => value.trim())
-          .filter(Boolean),
-      });
-      router.push(`/app/${tenantId}/automations/${created.id}`);
+      const created = await cloneAutomation(tenantId, row.id);
+      router.push(`${home}/automations/${created.id}`);
     } catch (caught) {
       setError(errorText(caught));
-    } finally {
-      setCreating(false);
     }
   }
 
@@ -126,166 +122,40 @@ export function NativeAutomationsList({
     <div data-testid="native-automations">
       {error && <Notice message={error} tone="error" scope="item" />}
       <MetaStateView state={state} onRetry={reload} homeHref={home}>
-        {(data) => {
-          const rows = data.automations.filter(
-            (row) => platform === "all" || row.platform === platform,
-          );
-          const accounts = data.accounts.filter(
-            (account) =>
-              account.platform === "facebook" ||
-              account.platform === "instagram",
-          );
-          return (
-            <>
-              {data.conflicts.length > 0 && (
-                <div data-testid="automation-conflicts">
-                  <Notice
-                    message={`${data.conflicts.length} automation pair(s) share keywords on the same account. Only the older one answers a matching comment.`}
-                    scope="item"
-                  />
-                  <ul>
-                    {data.conflicts.map((conflict) => (
-                      <li key={conflict.automations.map((a) => a.id).join(":")}>
-                        <span dir="auto">
-                          {conflict.automations
-                            .map((a) => a.name)
-                            .join(" and ")}
-                        </span>
-                        : {conflict.keywords.join(", ")}
-                        {conflict.live ? " (both on)" : ""}
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              )}
-              <div className="section-tabs" role="group" aria-label="Platform">
-                {(["all", "facebook", "instagram"] as const).map((value) => (
-                  <Button
-                    key={value}
-                    variant={platform === value ? "primary" : "quiet"}
-                    aria-pressed={platform === value}
-                    onClick={() => setPlatform(value)}
-                  >
-                    {value === "all" ? "All" : PLATFORM_LABEL[value]}
-                  </Button>
-                ))}
+        {(data) => (
+          <>
+            {data.conflicts.length > 0 && (
+              <div data-testid="automation-conflicts">
+                <Notice
+                  message={`${data.conflicts.length} automation pair(s) share keywords on the same account. Only the older one answers a matching comment.`}
+                  scope="item"
+                />
+                <ul>
+                  {data.conflicts.map((conflict) => (
+                    <li key={conflict.automations.map((a) => a.id).join(":")}>
+                      <span dir="auto">
+                        {conflict.automations.map((a) => a.name).join(" and ")}
+                      </span>
+                      : {conflict.keywords.join(", ")}
+                      {conflict.live ? " (both on)" : ""}
+                    </li>
+                  ))}
+                </ul>
               </div>
-              <DataTable
-                caption="Comment automations"
-                data-testid="automation-list"
-                rows={rows}
-                rowKey={(row) => row.id}
-                empty={<p>No comment automations yet.</p>}
-                columns={[
-                  {
-                    key: "name",
-                    header: "Automation",
-                    cell: (row) => (
-                      <Link
-                        href={`/app/${tenantId}/automations/${row.id}`}
-                        dir="auto"
-                      >
-                        {row.name}
-                      </Link>
-                    ),
-                  },
-                  {
-                    key: "platform",
-                    header: "Channel",
-                    cell: (row) => PLATFORM_LABEL[row.platform] ?? row.platform,
-                  },
-                  {
-                    key: "account",
-                    header: "Page or account",
-                    cell: (row) => <span dir="auto">{row.account_name}</span>,
-                  },
-                  {
-                    key: "keywords",
-                    header: "Keywords",
-                    cell: (row) =>
-                      row.keywords.map((k) => k.keyword).join(", ") || "None",
-                  },
-                  {
-                    key: "sent",
-                    header: "Sent",
-                    cell: (row) => `${row.stats.sent} / ${row.stats.triggers}`,
-                  },
-                  {
-                    key: "status",
-                    header: "Status",
-                    cell: (row) => <StatusBadge value={row.status} />,
-                  },
-                  ...(canManage
-                    ? [
-                        {
-                          key: "toggle",
-                          header: "On or off",
-                          cell: (row: Automation) => (
-                            <Button
-                              variant="quiet"
-                              data-testid={`automation-toggle-${row.id}`}
-                              onClick={() => toggle(row)}
-                            >
-                              {row.enabled ? "Turn off" : "Turn on"}
-                            </Button>
-                          ),
-                        },
-                      ]
-                    : []),
-                ]}
-              />
-              {canManage && accounts.length > 0 && (
-                <Card title="New comment automation">
-                  <form onSubmit={create} data-testid="automation-create">
-                    <Field label="Page or account" required>
-                      {(control) => (
-                        <select name="account_id" {...control}>
-                          {accounts.map((account) => (
-                            <option key={account.id} value={account.id}>
-                              {PLATFORM_LABEL[account.platform]}:{" "}
-                              {account.display_name}
-                            </option>
-                          ))}
-                        </select>
-                      )}
-                    </Field>
-                    <Field label="Name" required>
-                      {(control) => (
-                        <input
-                          name="name"
-                          required
-                          maxLength={255}
-                          {...control}
-                        />
-                      )}
-                    </Field>
-                    <Field
-                      label="Keywords"
-                      hint="Separate keywords with commas, for example: price, menu"
-                    >
-                      {(control) => <input name="keywords" {...control} />}
-                    </Field>
-                    <Field
-                      label="Private message"
-                      hint="You can use {{username}}, {{keyword}} and {{link}}."
-                    >
-                      {(control) => (
-                        <textarea
-                          name="message_template"
-                          maxLength={1000}
-                          {...control}
-                        />
-                      )}
-                    </Field>
-                    <Button type="submit" disabled={creating}>
-                      Create as draft
-                    </Button>
-                  </form>
-                </Card>
-              )}
-            </>
-          );
-        }}
+            )}
+            <AutomationGrid
+              tenantId={tenantId}
+              automations={data.automations}
+              initialPlatform={initialPlatform}
+              filters={filters}
+              onFiltersChange={setFilters}
+              canManage={canManage}
+              busyId={busyId}
+              onToggle={toggle}
+              onCopy={copy}
+            />
+          </>
+        )}
       </MetaStateView>
     </div>
   );
@@ -358,91 +228,257 @@ export function AutomationDetailView({
   }
 
   return (
-    <div data-testid="automation-detail">
-      <p>
-        <Link href={list}>Back to automations</Link>
-      </p>
+    <div data-testid="automation-detail" className="flex flex-col gap-4">
+      <BackLink href={list} />
       {error && <Notice message={error} tone="error" scope="item" />}
       <MetaStateView state={state} onRetry={reload} homeHref={list}>
         {({ automation, log }) => (
-          <>
-            <header className="section-heading">
-              <h2 dir="auto">{automation.name}</h2>
-              <StatusBadge value={automation.status} />
-            </header>
-            <p>
-              {PLATFORM_LABEL[automation.platform]} ·{" "}
-              <span dir="auto">{automation.account_name}</span> ·{" "}
-              {automation.target_scope === "any_post"
-                ? "Any post"
-                : `Post ${automation.target_post_label || automation.target_post_id}`}
-            </p>
-            <div className="stat-grid" data-testid="automation-stats">
+          <div className="flex flex-col gap-4">
+            <ShadcnCard>
+              <CardContent className="flex flex-wrap items-start gap-3">
+                <PlatformIcon platform={automation.platform} />
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h2
+                      data-slot="detail-name"
+                      dir="auto"
+                      className="m-0 text-lg font-semibold [overflow-wrap:anywhere]"
+                    >
+                      {automation.name}
+                    </h2>
+                    <StatusBadge value={automation.status} />
+                  </div>
+                  <p
+                    data-slot="detail-where"
+                    className="m-0 text-xs text-muted-foreground"
+                  >
+                    {PLATFORM_LABEL[automation.platform]} ·{" "}
+                    <bdi>{automation.account_name}</bdi> ·{" "}
+                    {automation.target_scope === "any_post"
+                      ? "Any post"
+                      : `Post ${automation.target_post_label || automation.target_post_id}`}
+                  </p>
+                  <p data-slot="detail-summary" className="m-0 mt-2">
+                    {commentTriggerSummary(
+                      automation.match_type,
+                      automation.keywords.map((item) => item.keyword),
+                    )}
+                  </p>
+                </div>
+                {canManage && (
+                  <div className="flex flex-wrap items-center gap-2">
+                    <ShadcnButton
+                      type="button"
+                      data-testid="automation-enable"
+                      variant={automation.enabled ? "outline" : "default"}
+                      onClick={() =>
+                        run(() =>
+                          setAutomationEnabled(
+                            tenantId,
+                            automationId,
+                            !automation.enabled,
+                          ),
+                        )
+                      }
+                    >
+                      {automation.enabled ? "Turn off" : "Turn on"}
+                    </ShadcnButton>
+                    <ShadcnButton
+                      type="button"
+                      variant="ghost"
+                      onClick={async () => {
+                        setError(null);
+                        try {
+                          const copy = await cloneAutomation(
+                            tenantId,
+                            automationId,
+                          );
+                          router.push(`${list}/${copy.id}`);
+                        } catch (caught) {
+                          setError(errorText(caught));
+                        }
+                      }}
+                    >
+                      Make a copy
+                    </ShadcnButton>
+                    {canDelete && (
+                      <ConfirmAction
+                        title="Delete this automation?"
+                        description="Its keywords go too. Received comments and the run log stay."
+                        confirmLabel="Delete"
+                        onConfirm={async () => {
+                          setError(null);
+                          try {
+                            await deleteAutomation(tenantId, automationId);
+                            router.push(list);
+                          } catch (caught) {
+                            setError(errorText(caught));
+                          }
+                        }}
+                      >
+                        Delete
+                      </ConfirmAction>
+                    )}
+                  </div>
+                )}
+              </CardContent>
+            </ShadcnCard>
+            <div
+              className="stat-grid my-0!"
+              data-testid="automation-stats"
+            >
               <StatCard
                 label="Comments matched"
                 value={automation.stats.triggers}
+                hint="All time."
               />
-              <StatCard label="Messages sent" value={automation.stats.sent} />
-              <StatCard label="Failed" value={automation.stats.failed} />
+              <StatCard
+                label="Messages sent"
+                value={automation.stats.sent}
+                hint="Private messages, all time."
+              />
+              <StatCard
+                label="Failed"
+                value={automation.stats.failed}
+                hint="Could not be sent, all time."
+              />
               <StatCard
                 label="In cooldown"
                 value={automation.comments.cooldown ?? 0}
+                hint="Repeat comments held back."
               />
             </div>
-            {canManage && (
-              <div className="action-row">
-                <Button
-                  data-testid="automation-enable"
-                  onClick={() =>
-                    run(() =>
-                      setAutomationEnabled(
-                        tenantId,
-                        automationId,
-                        !automation.enabled,
-                      ),
-                    )
-                  }
-                >
-                  {automation.enabled ? "Turn off" : "Turn on"}
-                </Button>
-                <Button
-                  variant="quiet"
-                  onClick={async () => {
-                    setError(null);
-                    try {
-                      const copy = await cloneAutomation(
-                        tenantId,
-                        automationId,
-                      );
-                      router.push(`${list}/${copy.id}`);
-                    } catch (caught) {
-                      setError(errorText(caught));
-                    }
-                  }}
-                >
-                  Make a copy
-                </Button>
-                {canDelete && (
-                  <ConfirmAction
-                    title="Delete this automation?"
-                    description="Its keywords go too. Received comments and the run log stay."
-                    confirmLabel="Delete"
-                    onConfirm={async () => {
-                      setError(null);
-                      try {
-                        await deleteAutomation(tenantId, automationId);
-                        router.push(list);
-                      } catch (caught) {
-                        setError(errorText(caught));
-                      }
-                    }}
+            <div className="grid items-start gap-4 lg:grid-cols-2">
+              <div className="flex min-w-0 flex-col gap-4">
+                <Card title="Private message">
+                  <p
+                    dir="auto"
+                    data-slot="detail-message"
+                    data-testid="automation-template"
+                    className="m-0 rounded-2xl bg-[var(--accent-soft)] px-3 py-2 whitespace-pre-wrap [overflow-wrap:anywhere]"
                   >
-                    Delete
-                  </ConfirmAction>
-                )}
+                    {automation.message_template || "No message yet."}
+                  </p>
+                </Card>
+                <Card title="Keywords">
+                  <ul
+                    data-testid="automation-keywords"
+                    data-slot="detail-keywords"
+                    className="m-0 mb-3 flex list-none flex-wrap gap-2 p-0"
+                  >
+                    {automation.keywords.map((keyword) => (
+                      <li
+                        key={keyword.id}
+                        data-slot="detail-keyword"
+                        className="m-0 inline-flex items-center gap-1 rounded-full border border-border py-0.5 ps-3 pe-1"
+                      >
+                        <span dir="auto">{keyword.keyword}</span>
+                        {canManage ? (
+                          <ShadcnButton
+                            type="button"
+                            variant="ghost"
+                            size="icon-xs"
+                            aria-label={`Remove ${keyword.keyword}`}
+                            onClick={() =>
+                              run(() =>
+                                removeAutomationKeyword(
+                                  tenantId,
+                                  automationId,
+                                  keyword.id,
+                                ),
+                              )
+                            }
+                          >
+                            <X />
+                          </ShadcnButton>
+                        ) : (
+                          <span className="pe-2" />
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                  {canManage && (
+                    <form
+                      onSubmit={addKeyword}
+                      data-testid="automation-keyword-add"
+                      className="flex-row! flex-wrap items-end gap-2!"
+                    >
+                      <Field label="New keyword" className="min-w-40 flex-1">
+                        {(control) => (
+                          <Input name="keyword" maxLength={255} {...control} />
+                        )}
+                      </Field>
+                      <ShadcnButton type="submit" variant="outline">
+                        Add keyword
+                      </ShadcnButton>
+                    </form>
+                  )}
+                </Card>
               </div>
-            )}
-            <AutomationCommentOutcomes comments={automation.comments ?? {}} />
+              <div className="flex min-w-0 flex-col gap-4">
+                <Card title="Test a comment">
+                  <p>Nothing is sent: this only shows what would happen.</p>
+                  <form
+                    onSubmit={simulate}
+                    data-testid="automation-simulate"
+                    className="flex flex-col gap-2"
+                  >
+                    <Field label="Comment" required>
+                      {(control) => (
+                        <Input
+                          name="comment_text"
+                          required
+                          maxLength={2000}
+                          {...control}
+                        />
+                      )}
+                    </Field>
+                    <Field label="Commenter name">
+                      {(control) => (
+                        <Input name="username" maxLength={120} {...control} />
+                      )}
+                    </Field>
+                    <ShadcnButton
+                      type="submit"
+                      variant="outline"
+                      className="self-start"
+                    >
+                      Test
+                    </ShadcnButton>
+                  </form>
+                  {simulation && (
+                    <div data-testid="automation-simulation" role="status">
+                      {simulation.matched ? (
+                        <p>
+                          Matches keyword{" "}
+                          <strong dir="auto">
+                            {simulation.matched_keyword}
+                          </strong>
+                          .
+                        </p>
+                      ) : (
+                        <p>No keyword matches.</p>
+                      )}
+                      {simulation.rendered_message && (
+                        <blockquote dir="auto">
+                          {simulation.rendered_message}
+                        </blockquote>
+                      )}
+                      {simulation.blocked_by
+                        .filter((reason) => reason !== "no_keyword_match")
+                        .map((reason) => (
+                          <p key={reason}>
+                            {SIMULATION_BLOCKERS[reason] ?? reason}
+                          </p>
+                        ))}
+                    </div>
+                  )}
+                </Card>
+                <AutomationCommentOutcomes
+                  comments={automation.comments ?? {}}
+                />
+              </div>
+            </div>
             {automation.platform === "instagram" && (
               <InstagramAutomationSettings
                 tenantId={tenantId}
@@ -451,95 +487,6 @@ export function AutomationDetailView({
                 onSaved={reload}
               />
             )}
-            <Card title="Private message">
-              <p dir="auto" data-testid="automation-template">
-                {automation.message_template || "No message yet."}
-              </p>
-            </Card>
-            <Card title="Keywords">
-              <ul data-testid="automation-keywords">
-                {automation.keywords.map((keyword) => (
-                  <li key={keyword.id}>
-                    <span dir="auto">{keyword.keyword}</span>
-                    {canManage && (
-                      <Button
-                        variant="quiet"
-                        aria-label={`Remove ${keyword.keyword}`}
-                        onClick={() =>
-                          run(() =>
-                            removeAutomationKeyword(
-                              tenantId,
-                              automationId,
-                              keyword.id,
-                            ),
-                          )
-                        }
-                      >
-                        Remove
-                      </Button>
-                    )}
-                  </li>
-                ))}
-              </ul>
-              {canManage && (
-                <form
-                  onSubmit={addKeyword}
-                  data-testid="automation-keyword-add"
-                >
-                  <Field label="New keyword">
-                    {(control) => (
-                      <input name="keyword" maxLength={255} {...control} />
-                    )}
-                  </Field>
-                  <Button type="submit">Add keyword</Button>
-                </form>
-              )}
-            </Card>
-            <Card title="Test a comment">
-              <p>Nothing is sent: this only shows what would happen.</p>
-              <form onSubmit={simulate} data-testid="automation-simulate">
-                <Field label="Comment" required>
-                  {(control) => (
-                    <input
-                      name="comment_text"
-                      required
-                      maxLength={2000}
-                      {...control}
-                    />
-                  )}
-                </Field>
-                <Field label="Commenter name">
-                  {(control) => (
-                    <input name="username" maxLength={120} {...control} />
-                  )}
-                </Field>
-                <Button type="submit">Test</Button>
-              </form>
-              {simulation && (
-                <div data-testid="automation-simulation" role="status">
-                  {simulation.matched ? (
-                    <p>
-                      Matches keyword{" "}
-                      <strong dir="auto">{simulation.matched_keyword}</strong>.
-                    </p>
-                  ) : (
-                    <p>No keyword matches.</p>
-                  )}
-                  {simulation.rendered_message && (
-                    <blockquote dir="auto">
-                      {simulation.rendered_message}
-                    </blockquote>
-                  )}
-                  {simulation.blocked_by
-                    .filter((reason) => reason !== "no_keyword_match")
-                    .map((reason) => (
-                      <p key={reason}>
-                        {SIMULATION_BLOCKERS[reason] ?? reason}
-                      </p>
-                    ))}
-                </div>
-              )}
-            </Card>
             <Card title="Run log">
               <DataTable
                 caption="Run log"
@@ -561,7 +508,7 @@ export function AutomationDetailView({
                 ]}
               />
             </Card>
-          </>
+          </div>
         )}
       </MetaStateView>
     </div>

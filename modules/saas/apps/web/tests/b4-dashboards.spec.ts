@@ -52,6 +52,9 @@ async function mock(page: Page, options: Options = {}) {
       });
     if (path === "auth/config") return respond({ self_serve_signup: false });
     if (path === "platform/tenants") return respond({ tenants: [], total: 0 });
+    // Setup wizard off: the API answers 404 and the Overview shows no setup card.
+    if (path === `onboarding/${tenant}`)
+      return route.fulfill({ status: 404, json: {} });
     const suffix = path.replace(`tenants/${tenant}`, "");
     if (suffix === "/bots")
       return respond([
