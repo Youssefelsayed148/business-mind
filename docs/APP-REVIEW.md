@@ -99,8 +99,8 @@ Instagram account and one WhatsApp number, and run these steps once exactly as w
 
 - Instagram direct messages arriving on staging (none were stored up to 2026-12-13). Check the message
   access setting and that the sender has an app role.
-- Whether Meta returns a comment author's ID for accounts without an app role before Advanced Access.
-  The worker logs "have no author and were left out" if it does not.
+- Comment automations: on 2026-12-13 the owner reported the private reply arriving (message requests)
+  for an account without an app role too. One observation; do not rely on it for reviewers.
 - Facebook Page messages and comments end to end.
 - Choosing one Page when a grant holds several is not built; share exactly one Page.
 - Database backups do not cover Business Mind on the shared machine. Fix before real customer data.
