@@ -464,3 +464,7 @@ Fixed tests only, none removed: group-c fixture answers auth/config, entitlement
 Rerun with b6-settings and c-bot-settings: 63 passed. typecheck and lint pass.
 Found, not changed: after Sign out the login address keeps `?next=<last page>` (`lib/session.tsx`).
 Server images (saas-api `runtime` target and saas-web) then built locally with temporary tags: both passed. Owner approved PR, merge and staging deploy.
+
+### Merged and deployed to staging (2026-12-14)
+PR 104 merged (`de38dcb`). No GitHub checks ran (Actions paused). Server: images tagged `pre-pr104` for rollback, fast-forward pull, saas-api and saas-web rebuilt, saas-api, saas-worker and saas-web recreated, nginx restarted. No migration, no backup (code only). api, web and nginx healthy, 0 error lines in the first minutes, check_outside 17 passed, 0 failed.
+Not checked: signed-in screens on staging (owner to test).
