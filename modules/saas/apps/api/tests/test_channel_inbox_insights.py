@@ -280,6 +280,10 @@ def test_insights_campaign_counts_and_channel_filter(
 ) -> None:
     users_a = mixed_channel_data["users_a"]
     data = _insights(users_a).json()
+    # "All channels" counts website and channel conversations together.
+    assert data["total_conversations"] == 3
+    assert data["conversations_by_channel"] == {"instagram": 1, "website": 1, "whatsapp": 1}
+    assert data["resolved_vs_open"] == {"resolved": 1, "open": 2}
     assert data["conversations_by_campaign"] == {"Spring": 1}
     # Filtering by a channel narrows every measured section.
     filtered = _insights(users_a, "?channel=whatsapp").json()

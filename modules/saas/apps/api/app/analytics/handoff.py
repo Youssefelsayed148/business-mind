@@ -28,12 +28,12 @@ def _window(from_iso: str | None, to_iso: str | None) -> tuple[datetime, datetim
 def _channel_filter(channel: str | None) -> tuple[str, dict[str, Any]]:
     """Where fragment for the conversation scope of this request (authored).
 
-    Default (no channel) keeps the accepted P5 website-only window. A channel
-    value filters by `conversations.channel` and widens the source to include
-    delegated-channel conversations (P6-05b insights by channel).
+    Default (no channel) is every real conversation: website and channel ones
+    (playground threads never count). A channel value narrows by
+    `conversations.channel`.
     """
     if channel is None:
-        return "source = 'website'", {}
+        return "source IN ('website', 'channel')", {}
     if channel not in CHANNELS:
         raise ApiError(
             422,
@@ -150,7 +150,7 @@ def _totals(
 ) -> dict[str, Any]:
     """Conversation totals and mean first human reply for one window.
 
-    Default (no channel) is website-only; a channel widens to delegated channels.
+    Default (no channel) counts all channels; a channel narrows to that one.
     """
     channel_filter, channel_params = _channel_filter(channel)
     alias_filter, _ = _channel_filter_aliased("c.", channel)
