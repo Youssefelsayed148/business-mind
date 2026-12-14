@@ -309,7 +309,7 @@ def conversation_timeseries(
     from_iso: Annotated[str | None, Query(alias="from")] = None,
     to_iso: Annotated[str | None, Query(alias="to")] = None,
 ) -> dict[str, Any]:
-    """Per-day website conversations, handoffs and resolved, zero-filled over the window."""
+    """Per-day conversations (all channels), handoffs and resolved, zero-filled."""
     context.require_role("viewer")
     start, end = _window(from_iso, to_iso)
     if (end.date() - start.date()).days >= MAX_TIMESERIES_DAYS:
@@ -329,7 +329,7 @@ def conversation_timeseries(
                 CAST(:start_day AS date), CAST(:end_day AS date), INTERVAL '1 day'
             ) AS d(day)
             LEFT JOIN conversations c
-              ON c.tenant_id = :tenant_id AND c.source = 'website'
+              ON c.tenant_id = :tenant_id AND c.source IN ('website', 'channel')
              AND c.created_at >= :start AND c.created_at <= :end
              AND (c.created_at AT TIME ZONE 'UTC')::date = d.day::date<<LOC>>
             GROUP BY d.day ORDER BY d.day"""
