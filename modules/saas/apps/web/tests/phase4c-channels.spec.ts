@@ -159,8 +159,9 @@ test("channels page lists Facebook Pages and WhatsApp numbers with their status"
   );
   expect(many.count("GET", "facebook/accounts")).toBe(1);
   expect(many.count("GET", "whatsapp/accounts")).toBe(1);
-  // No Instagram on this page.
-  await expect(page.getByText(/instagram/i)).toHaveCount(0);
+  // No Instagram list here (the page description names all three channels).
+  await expect(page.getByTestId("section-instagram")).toHaveCount(0);
+  await expect(page.getByTestId("connect-instagram")).toHaveCount(0);
 });
 
 test("channels page: both lists empty shows one sentence and a connect action for an admin", async ({

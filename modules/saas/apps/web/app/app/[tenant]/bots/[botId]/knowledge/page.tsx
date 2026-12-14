@@ -679,7 +679,7 @@ export default function KnowledgePage() {
                         {" · "}
                         <button
                           type="button"
-                          className="link-button"
+                          className="knowledge-inline-link"
                           onClick={() => setTab("revisions")}
                         >
                           See revisions

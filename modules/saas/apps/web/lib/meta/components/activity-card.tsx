@@ -1,5 +1,6 @@
 "use client";
 
+import { CardMeta } from "../../../components/app/card-meta";
 import { Card, DataTable, StatCard } from "../../ui";
 import { useMetaNative, useMetaResource } from "../hooks";
 import {
@@ -37,6 +38,12 @@ export function MetaActivityCard({
     return null;
   return (
     <Card title={`Channel activity (${days} days)`}>
+      <CardMeta
+        scope="WhatsApp, Messenger, Instagram"
+        period={`Last ${days} days`}
+      >
+        Website chat is not included here.
+      </CardMeta>
       <div data-testid="meta-activity-card">
         <MetaStateView state={state} onRetry={reload}>
           {(data) => (
@@ -44,24 +51,28 @@ export function MetaActivityCard({
               <div className="overview-kpis" aria-label="Channel activity">
                 <StatCard
                   label="Messages received"
+                  hint="Sent to you by people."
                   icon="message-dot"
                   iconTone="sky"
                   value={data.totals.messages_in}
                 />
                 <StatCard
                   label="Messages sent"
+                  hint="Replies from your side."
                   icon="send"
                   iconTone="success"
                   value={data.totals.messages_out}
                 />
                 <StatCard
                   label="Active conversations"
+                  hint="Had a message in this period."
                   icon="messages"
                   iconTone="indigo"
                   value={data.totals.active_conversations}
                 />
                 <StatCard
                   label="New channel leads"
+                  hint="New people on these channels."
                   icon="user-check"
                   iconTone="teal"
                   value={data.totals.new_leads}
@@ -73,11 +84,12 @@ export function MetaActivityCard({
                   hint={
                     data.accounts.needs_reauth
                       ? `${data.accounts.needs_reauth} need to reconnect`
-                      : undefined
+                      : "Meta accounts, right now."
                   }
                 />
                 <StatCard
                   label="Failed sends"
+                  hint="Messages that did not go out."
                   icon="alert"
                   iconTone={data.totals.failed_sends ? "warning" : "accent"}
                   value={data.totals.failed_sends}

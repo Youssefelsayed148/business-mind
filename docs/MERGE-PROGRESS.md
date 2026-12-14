@@ -437,3 +437,30 @@ Not done / open:
 Main and staging synced at `14b936a` before this entry. Next sessions: (1) owner UI/UX comments, (2) free and paid plans.
 Open before launch: Meta App Review; free AI models fail at times (paid model or paid fallback); backups do not cover Business Mind; monitoring and alerts not verified; production host decision (staging is a shared VM); sign-up and password-reset emails not verified; legal pages wording not re-checked; old Meta token, webhook secret and verify token to revoke or rotate; unfixed code review findings; WhatsApp reply took about 90 s once; a fresh Instagram account connect not proven; test data and personal support contact to clean up. PR 84 (retire the old Many app) stays parked.
 Automation ideas, not designed or approved: team alert on handoff; away message outside business hours; keyword auto-replies without AI; welcome menu buttons; Instagram story reply to DM (Instagram code needs owner OK); follow-up to a quiet lead inside the 24 h window; rating request after resolve.
+
+## UI/UX step 1: Tailwind and shadcn foundation (2026-12-14)
+Owner sent UI/UX comments and approved `docs/UIUX-PLAN.md`. Step 1 was in the working tree only when written (now on branch `claude/uiux-automations-2026-12-14` with steps 2-4). No Instagram code, backend or database touched.
+Checks in `modules/saas/apps/web`: typecheck, lint, check:logical-css, 101/101 unit tests, build passed. check:logical-css already failed before this change (`auth-screen.css` honeypot); fixed with a `physical-ok` comment.
+Built CSS compared before/after: old rules are unchanged apart from colour-mix fallbacks and one selector merge added by the new CSS tooling. New components checked on a temporary page (removed) in dark and light.
+Not run: Playwright specs (Docker not running), Docker image build, signed-in screens, mobile width.
+
+## UI/UX steps 2-4 (2026-12-14)
+Buttons and contacts, bot cards, Overview and Insights, and automations are built (see `docs/UIUX-PLAN.md`). Committed on branch `claude/uiux-automations-2026-12-14`. No Instagram receive/dispatch/send code touched.
+Checks in `modules/saas/apps/web`: typecheck, lint, check:logical-css, 105/105 unit tests, build passed. Screenshots with sample data in dark, light and mobile; automations click-through without page errors.
+Playwright, sample data only (no API, no database): see "Old browser tests" below.
+Real-API specs and backend pytest were run later the same day: see "Real-server tests" below.
+
+### Old browser tests (2026-12-14)
+The first wide run (175 passed, 155 failed) used a temporary config without the `/platform` guard stub and with no API, so most failures came from the setup, not the tests.
+Fixed: `onboarding/{tenant}` answer added to the b4-dashboards and group-b-client-visibility mocks; exact link names in w7-console; `playwright.meta.config.ts` and `playwright.w7.config.ts` now start on Windows (`env` instead of a `VAR=value` prefix; sandbox Chromium path only when it exists). No test removed.
+Passed: `-c playwright.meta.config.ts meta-instagram meta-leads-staff` 22; `-c playwright.w7.config.ts` 8; b4-dashboards and group-b-client-visibility three times each, 36.
+w1-w4, w6 and pb configs still default to the sandbox Chromium path.
+
+### Real-server tests (2026-12-14)
+Throwaway pgvector pg17 container (127.0.0.1:55432, `_test` databases, `APP_ENV=test`), removed afterwards.
+Backend: pytest test_ui_polish_b3, test_analytics, test_handoff, test_channel_inbox_insights, test_followups_analytics: 30 passed.
+Web, default config, 11 spec files: 71 passed, 11 failed (dashboard, group-c-polish, phase4c-channels). The same 11 failed on a clean HEAD copy, so they were stale tests.
+Fixed tests only, none removed: group-c fixture answers auth/config, entitlements and assistant status; the staff Shortcuts menu is opened first; sign-out accepts `/login?next=`; the Channels check looks for an Instagram section, not the word.
+Rerun with b6-settings and c-bot-settings: 63 passed. typecheck and lint pass.
+Found, not changed: after Sign out the login address keeps `?next=<last page>` (`lib/session.tsx`).
+Server images (saas-api `runtime` target and saas-web) then built locally with temporary tags: both passed. Owner approved PR, merge and staging deploy.

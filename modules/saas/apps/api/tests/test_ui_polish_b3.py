@@ -104,6 +104,9 @@ def test_timeseries_is_zero_filled_scoped_and_counts_every_channel(
             (0, 0, 0),  # playground thread on this day never counts
             (2, 0, 0),  # website and social conversations together
         ]
+        for row in days:
+            assert set(row["by_channel"]) == {"website", "whatsapp", "messenger", "instagram"}
+            assert sum(row["by_channel"].values()) == row["conversations"]
         other_days = other.call(
             "viewer", "GET", f"/api/v1/tenants/{other.tenant_id}/analytics/timeseries"
         ).json()["days"]

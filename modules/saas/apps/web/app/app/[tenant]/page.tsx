@@ -2,12 +2,17 @@
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
+import { CardMeta } from "@/components/app/card-meta";
+import { ConversationTrendCard } from "@/components/app/conversation-trend-card";
+import { InsightList } from "@/components/app/insight-list";
+import { channelInsights } from "@/lib/insights";
 import "@/app/overview-screen.css";
 import {
+  OUTCOME_CHART_COLOR,
   StackedBar,
-  TrendChart,
   countDelta,
   formatCount,
+  formatDuration,
   formatPercent,
   formatRelativeTime,
   hasChartData,
@@ -201,6 +206,10 @@ export default function TenantOverview() {
   const showTrend = hasChartData(days.map((day) => day.conversations));
   const showOutcomes = hasChartData([resolved, open]);
   const totalOutcomes = resolved + open;
+  const insights = channelInsights(
+    analytics?.channel_breakdown ?? [],
+    formatDuration,
+  );
   const resolutionRate = totalOutcomes > 0 ? resolved / totalOutcomes : 0;
   const visibleKeys = (keys: string[] | undefined) =>
     (Array.isArray(keys) ? keys : []).filter(
@@ -249,23 +258,27 @@ export default function TenantOverview() {
           <div className="overview-kpis" aria-label="Inbox counts">
             <StatCard
               label="Waiting for a reply"
+              hint="Asked for a person. All channels, now."
               icon="clock"
               iconTone={data.counts.waiting_human ? "warning" : "accent"}
               value={formatCount(data.counts.waiting_human)}
             />
             <StatCard
               label="Assigned to me"
+              hint="Yours to answer. All channels, now."
               icon="user-check"
               value={formatCount(data.counts.assigned_to_me)}
             />
             <StatCard
               label="Unread conversations"
+              hint="Threads with new messages. All channels, now."
               icon="message-dot"
               iconTone="sky"
               value={formatCount(data.counts.unread_conversations)}
             />
             <StatCard
               label="Unread messages"
+              hint="Not read yet. All channels, now."
               icon="mail"
               iconTone="teal"
               value={formatCount(data.counts.unread_messages)}
@@ -274,6 +287,7 @@ export default function TenantOverview() {
               <>
                 <StatCard
                   label="Conversations (30 days)"
+                  hint="Newly started. All channels incl. website."
                   icon="messages"
                   iconTone="indigo"
                   value={formatCount(analytics.total_conversations)}
@@ -285,6 +299,7 @@ export default function TenantOverview() {
                 />
                 <StatCard
                   label="Handoff rate"
+                  hint="Share passed to a person. All channels, 30 days."
                   icon="handoff"
                   iconTone="human"
                   value={formatPercent(analytics.handoff_rate)}
@@ -359,23 +374,12 @@ export default function TenantOverview() {
           )}
           {(showTrend || showOutcomes) && (
             <div className="overview-row overview-charts">
-              {showTrend && (
-                <Card title="Conversations over time">
-                  <TrendChart
-                    label="Conversations per day"
-                    data={days.map((day) => ({ ...day }))}
-                    xKey="day"
-                    variant="area"
-                    height={220}
-                    series={[
-                      { key: "conversations", label: "Conversations" },
-                      { key: "handoffs", label: "Handoffs" },
-                    ]}
-                  />
-                </Card>
-              )}
+              {showTrend && <ConversationTrendCard days={days} />}
               {showOutcomes && (
                 <Card title="Outcomes">
+                  <CardMeta period="Last 30 days">
+                    Resolved and still open.
+                  </CardMeta>
                   <div className="outcomes-summary-card">
                     <div className="outcomes-metric-header">
                       <div className="outcomes-rate">
@@ -403,13 +407,13 @@ export default function TenantOverview() {
                             key: "resolved",
                             label: "Resolved",
                             value: resolved,
-                            color: 2,
+                            color: OUTCOME_CHART_COLOR.resolved,
                           },
                           {
                             key: "open",
                             label: "Open",
                             value: open,
-                            color: 1,
+                            color: OUTCOME_CHART_COLOR.open,
                           },
                         ]}
                       />
@@ -418,6 +422,14 @@ export default function TenantOverview() {
                 </Card>
               )}
             </div>
+          )}
+          {insights.length > 0 && (
+            <Card title="What stands out">
+              <CardMeta period="Last 30 days">
+                Worked out from your numbers, by channel.
+              </CardMeta>
+              <InsightList lines={insights} />
+            </Card>
           )}
           <Card
             title="Recent conversations"
@@ -432,6 +444,7 @@ export default function TenantOverview() {
               </LinkButton>
             }
           >
+            <CardMeta>The five latest, newest first.</CardMeta>
             {!data.recent.conversations.length ? (
               <Empty>
                 No conversations yet. New visitor conversations will appear

@@ -20,6 +20,7 @@ const PATHS = {
   info: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 11v5M12 8h.01",
   plus: "M12 5v14M5 12h14",
   minus: "M5 12h14",
+  download: "M12 3v12M7 10l5 5 5-5M5 21h14",
   alert: "M12 3l10 18H2L12 3zM12 10v5M12 18h.01",
   eye: "M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z",
   "eye-off":

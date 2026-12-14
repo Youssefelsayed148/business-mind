@@ -111,12 +111,14 @@ export interface HandoffAnalyticsPrevious {
   average_first_human_reply_seconds: number | null;
 }
 
-/** One UTC day, zero-filled by the API (B3 BE-1). Website conversations only. */
+/** One UTC day, zero-filled by the API (B3 BE-1). Website and channel conversations. */
 export interface ConversationTimeseriesDay {
   day: string;
   conversations: number;
   handoffs: number;
   resolved: number;
+  /** Conversations per channel. Optional: older API builds omit it. */
+  by_channel?: Record<string, number>;
 }
 export interface ConversationTimeseries {
   from: string;

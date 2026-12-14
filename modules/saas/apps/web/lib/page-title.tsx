@@ -29,6 +29,7 @@ const ROUTES: [RegExp, string][] = [
   [/\/app\/[^/]+\/instagram\/accounts$/, "Instagram accounts"],
   [/\/app\/[^/]+\/instagram\/automations$/, "Instagram automations"],
   [/^\/connect\/instagram$/, "Connecting Instagram"],
+  [/\/automations\/new$/, "New automation"],
   [/\/automations$/, "Automations"],
   [/\/assistant$/, "Assistant"],
   [/^\/opt-in\/[^/]+$/, "Confirm WhatsApp messages"],

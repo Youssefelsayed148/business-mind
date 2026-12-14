@@ -92,3 +92,38 @@ test("campaign rows sort by conversations then name", () => {
 test("sorting an empty campaign map is an empty list", () => {
   assert.deepEqual(sortedCampaigns({}), []);
 });
+
+test("channelInsights: states only what the numbers support", () => {
+  const { channelInsights } = mod.exports;
+  const row = (channel, conversations, handoff_count, seconds, unanswered) => ({
+    channel,
+    conversations,
+    handoff_count,
+    handoff_rate: conversations ? handoff_count / conversations : null,
+    unanswered_questions: unanswered,
+    median_first_response_seconds: seconds,
+  });
+  const format = (seconds) => `${seconds}s`;
+
+  assert.deepEqual(channelInsights([], format), []);
+  assert.deepEqual(channelInsights([row("website", 0, 0, null, 0)], format), []);
+  assert.deepEqual(channelInsights([row("website", 3, 0, 5, 0)], format), [
+    "All 3 conversations came from Website.",
+  ]);
+
+  const lines = channelInsights(
+    [
+      row("whatsapp", 30, 3, 40, 2),
+      row("instagram", 10, 4, 90, 0),
+      // Too few conversations to compare rates, despite 100%.
+      row("messenger", 2, 2, null, 0),
+    ],
+    format,
+  );
+  assert.deepEqual(lines, [
+    "WhatsApp brought the most conversations: 30 of 42 (71%).",
+    "Instagram needs a person most often: 4 of 10 (40%).",
+    "Instagram has the slowest first reply: 90s (median).",
+    "WhatsApp has the most unanswered questions: 2.",
+  ]);
+});

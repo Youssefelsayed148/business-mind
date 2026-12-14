@@ -3,12 +3,17 @@
 import { useParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 
+import { CardMeta } from "@/components/app/card-meta";
+import { ChannelSummaryCards } from "@/components/app/channel-summary-cards";
+import { InsightList } from "@/components/app/insight-list";
 import * as api from "@/lib/api";
 import type { HandoffAnalytics } from "@/lib/api";
 import {
   BarList,
   DonutChart,
+  OUTCOME_CHART_COLOR,
   StackedBar,
+  channelChartColor,
   countDelta,
   durationDelta,
   formatCount,
@@ -28,13 +33,20 @@ import {
   PageHeader,
   StatCard,
 } from "@/lib/ui";
-import { channelOptions, sortedCampaigns } from "@/lib/insights";
+import {
+  channelInsights,
+  channelOptions,
+  sortedCampaigns,
+} from "@/lib/insights";
 import { useSession } from "@/lib/session";
 import RagOperatorPanel from "@/lib/rag-operator-panel";
 
 import "@/app/insights-screen.css";
 
 const PERIODS = [7, 30, 90] as const;
+
+/** Sentiment keeps colours that no channel uses. */
+const SENTIMENT_COLOR = { positive: 7, neutral: 8, negative: 6 } as const;
 
 function toItems(counts: Record<string, number> | undefined, label: boolean) {
   return Object.entries(counts ?? {})
@@ -98,7 +110,9 @@ export default function HandoffAnalyticsPage() {
   const previous = data?.previous;
   const compare = `vs previous ${days} days`;
 
-  const channels = toItems(data?.conversations_by_channel, true);
+  const channels = toItems(data?.conversations_by_channel, true).map(
+    (item) => ({ ...item, color: channelChartColor(item.key) }),
+  );
   const breakdown = (data?.channel_breakdown ?? []).filter(
     (row) => row.conversations > 0,
   );
@@ -107,7 +121,23 @@ export default function HandoffAnalyticsPage() {
     (row) => row.channel !== "website",
   );
   const workload = toItems(data?.agent_workload, false);
-  const sentiment = toItems(data?.sentiment_distribution, true);
+  const sentiment = toItems(data?.sentiment_distribution, true).map((item) => ({
+    ...item,
+    color: SENTIMENT_COLOR[item.key as keyof typeof SENTIMENT_COLOR] ?? 8,
+  }));
+  // The per-channel breakdown ignores the channel filter, so narrow it here.
+  const shownBreakdown = channel
+    ? breakdown.filter((row) => row.channel === channel)
+    : breakdown;
+  const allChannelsTotal = breakdown.reduce(
+    (sum, row) => sum + row.conversations,
+    0,
+  );
+  const insights = channelInsights(breakdown, formatDuration);
+  const scope = {
+    channel: channel || undefined,
+    period: `Last ${days} days`,
+  };
   const resolved = data?.resolved_vs_open?.resolved ?? 0;
   const open = data?.resolved_vs_open?.open ?? 0;
 
@@ -163,6 +193,9 @@ export default function HandoffAnalyticsPage() {
       ) : (
         <div className="insights-grid">
           <Card title="Conversation outcomes" className="insights-wide">
+            <CardMeta {...scope}>
+              Volume, handoffs and how fast a person replied.
+            </CardMeta>
             <div className="insights-kpis">
               <StatCard
                 label="Conversations"
@@ -218,14 +251,34 @@ export default function HandoffAnalyticsPage() {
               />
             </div>
           </Card>
+          {insights.length > 0 && (
+            <Card title="What stands out" className="insights-wide">
+              <CardMeta period={`Last ${days} days`}>
+                Compares all channels. Worked out from your numbers.
+              </CardMeta>
+              <InsightList lines={insights} />
+            </Card>
+          )}
+          <ChannelSummaryCards rows={shownBreakdown} total={allChannelsTotal} />
           <div className="insights-row insights-row-3">
             {hasChartData([resolved, open]) && (
               <Card title="Resolution">
+                <CardMeta {...scope}>Resolved and still open.</CardMeta>
                 <DonutChart
                   label="Resolved and open conversations"
                   slices={[
-                    { key: "resolved", label: "Resolved", value: resolved },
-                    { key: "open", label: "Open", value: open },
+                    {
+                      key: "resolved",
+                      label: "Resolved",
+                      value: resolved,
+                      color: OUTCOME_CHART_COLOR.resolved,
+                    },
+                    {
+                      key: "open",
+                      label: "Open",
+                      value: open,
+                      color: OUTCOME_CHART_COLOR.open,
+                    },
                   ]}
                   center={{
                     value: formatCount(total),
@@ -236,6 +289,7 @@ export default function HandoffAnalyticsPage() {
             )}
             {channels.length > 0 && (
               <Card title="Conversations by channel">
+                <CardMeta {...scope}>Where conversations started.</CardMeta>
                 <BarList
                   label="Conversations by channel"
                   items={channels}
@@ -245,6 +299,7 @@ export default function HandoffAnalyticsPage() {
             )}
             {sentiment.length > 0 && (
               <Card title="Sentiment">
+                <CardMeta {...scope}>How visitors sounded.</CardMeta>
                 <StackedBar
                   label="Conversation sentiment"
                   segments={sentiment}
@@ -259,6 +314,9 @@ export default function HandoffAnalyticsPage() {
               className="insights-wide"
               data-testid="channel-performance"
             >
+              <CardMeta period={`Last ${days} days`}>
+                Every channel side by side, whatever the filter says.
+              </CardMeta>
               <DataTable
                 data-testid="insights-channel-table"
                 caption="Channel performance"
@@ -311,12 +369,16 @@ export default function HandoffAnalyticsPage() {
                 title="Conversations by campaign"
                 data-testid="insights-campaign-list"
               >
+                <CardMeta {...scope}>
+                  Conversations started by each campaign.
+                </CardMeta>
                 <BarList
                   label="Conversations by campaign"
                   items={campaigns.map((row) => ({
                     key: row.campaign,
                     label: row.campaign,
                     value: row.conversations,
+                    color: OUTCOME_CHART_COLOR.total,
                   }))}
                   formatValue={formatCount}
                 />
@@ -324,9 +386,15 @@ export default function HandoffAnalyticsPage() {
             )}
             {workload.length > 0 && (
               <Card title="Agent workload">
+                <CardMeta {...scope}>
+                  Unresolved conversations per team member.
+                </CardMeta>
                 <BarList
                   label="Open assignments by team member"
-                  items={workload}
+                  items={workload.map((item) => ({
+                    ...item,
+                    color: OUTCOME_CHART_COLOR.total,
+                  }))}
                   formatValue={(n) => `${n}`}
                 />
               </Card>

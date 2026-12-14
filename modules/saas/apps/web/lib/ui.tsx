@@ -11,6 +11,7 @@ import {
   type ReactNode,
 } from "react";
 import Link from "next/link";
+import { linkButtonClass } from "@/components/app/link-button-class";
 import { Icon, type IconName } from "./icons";
 
 function cx(...parts: (string | false | null | undefined)[]) {
@@ -651,7 +652,8 @@ export function LinkButton({
     </>
   );
   const props = {
-    className: cx("link-button", className),
+    className: cx("link-button", linkButtonClass(variant, size), className),
+    "data-slot": "button",
     "data-variant": variant,
     "data-size": size,
     ...rest,

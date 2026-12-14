@@ -8,8 +8,9 @@ import type { ReactNode } from "react";
  * hasChartData() from ./format. All client components. prefers-reduced-motion
  * turns animation off. Logical CSS properties only (RTL-safe). */
 
-/** Palette slot 1..6 -> var(--chart-1..6). Default: assigned in series order. */
-export type ChartColor = 1 | 2 | 3 | 4 | 5 | 6;
+/** Palette slot -> var(--chart-N). 1..6 are assigned in series order by default;
+ * 7 and 8 are only used on request (outcomes and totals, never a channel). */
+export type ChartColor = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8;
 
 export type TrendSeries = {
   /** Key of the numeric field in each data row. */

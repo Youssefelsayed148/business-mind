@@ -317,11 +317,16 @@ def conversation_timeseries(
             422, "VALIDATION_ERROR", f"The window must not exceed {MAX_TIMESERIES_DAYS} days."
         )
     loc_sql, loc_params = conversation_location_sql("c", context.location_ids)
+    # CHANNELS is a fixed tuple of this module, never request input.
+    per_channel = ",\n                ".join(
+        f"count(c.id) FILTER (WHERE c.channel = '{name}') AS channel_{name}" for name in CHANNELS
+    )
     rows = (
         context.db.execute(
             text(
                 (
                     """SELECT d.day::date AS day,
+                <<CHANNELS>>,
                 count(c.id) AS conversations,
                 count(c.id) FILTER (WHERE c.handoff_reason IS NOT NULL) AS handoffs,
                 count(c.id) FILTER (WHERE c.status = 'resolved') AS resolved
@@ -333,7 +338,9 @@ def conversation_timeseries(
              AND c.created_at >= :start AND c.created_at <= :end
              AND (c.created_at AT TIME ZONE 'UTC')::date = d.day::date<<LOC>>
             GROUP BY d.day ORDER BY d.day"""
-                ).replace("<<LOC>>", loc_sql)
+                )
+                .replace("<<CHANNELS>>", per_channel)
+                .replace("<<LOC>>", loc_sql)
             ),
             {
                 "tenant_id": context.tenant_id,
@@ -356,6 +363,7 @@ def conversation_timeseries(
                 "conversations": int(row["conversations"]),
                 "handoffs": int(row["handoffs"]),
                 "resolved": int(row["resolved"]),
+                "by_channel": {name: int(row[f"channel_{name}"]) for name in CHANNELS},
             }
             for row in rows
         ],

@@ -235,7 +235,7 @@
 /* A6 sign-up honeypot: off-screen (not display:none, which simple bots skip), never focusable. */
 .signup-hp {
   position: absolute;
-  left: -10000px;
+  left: -10000px; /* physical-ok: off-screen honeypot, direction does not matter */
   top: auto;
   width: 1px;
   height: 1px;

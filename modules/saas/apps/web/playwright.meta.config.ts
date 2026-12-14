@@ -23,7 +23,9 @@ export default defineConfig({
       reuseExistingServer: false,
     },
     {
-      command: `npm run build && PLATFORM_GUARD_ORIGIN=http://127.0.0.1:${GUARD_PORT} npm run start -- --port ${PORT}`,
+      command: `npm run build && npm run start -- --port ${PORT}`,
+      // `env`, not a `VAR=value` prefix: the prefix does not work on Windows.
+      env: { PLATFORM_GUARD_ORIGIN: `http://127.0.0.1:${GUARD_PORT}` },
       url: `http://127.0.0.1:${PORT}`,
       reuseExistingServer: false,
       timeout: 240000,

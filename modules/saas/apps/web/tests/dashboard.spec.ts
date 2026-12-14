@@ -209,7 +209,8 @@ test("expired session sends the user back to login", async ({ page }) => {
   // possible, so the sign-out mutation is exercised: after logout the protected
   // page redirects to /login (server-side revocation path).
   await page.getByRole("button", { name: "Sign out" }).click();
-  await page.waitForURL("/login");
+  // The sign-in address may carry `?next=` (the page to return to).
+  await page.waitForURL((url) => url.pathname === "/login");
   await page.goto("/app");
-  await page.waitForURL("/login");
+  await page.waitForURL((url) => url.pathname === "/login");
 });
