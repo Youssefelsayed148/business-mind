@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Test shop (staging widget test)</title>
+  <style>
+    :root { color-scheme: light dark; }
+    body { font-family: system-ui, sans-serif; line-height: 1.6; max-width: 40rem; margin: 0 auto; padding: 2rem 1rem 8rem; }
+    li { margin-block: 0.25rem; }
+    .note { opacity: 0.7; font-size: 0.875rem; }
+  </style>
+</head>
+<body>
+  <h1>Test shop</h1>
+  <p class="note">A made-up website for testing the chat widget against staging. Not a real business.</p>
+
+  <h2>What we offer</h2>
+  <ul>
+    <li>Delivery and pick-up</li>
+    <li>Open every day</li>
+  </ul>
+
+  <h2>Try the assistant</h2>
+  <p>Click the chat button in the corner and send a message. The conversation then appears in Business Mind under Conversations and Insights.</p>
+
+  <!-- The locator is public: it only names the bot (the same value any visitor sees). -->
+  <script
+    src="https://business-mind.theosirislabs.com/widget/v1/loader.js"
+    data-locator="w59b6d207a96cc63c84223f272ade8075"
+  ></script>
+</body>
+</html>
