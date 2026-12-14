@@ -76,7 +76,9 @@ def _iso(value: datetime) -> str:
     return value.date().isoformat()
 
 
-def test_timeseries_is_zero_filled_scoped_and_website_only(app: Any, db: OrmSession) -> None:
+def test_timeseries_is_zero_filled_scoped_and_counts_every_channel(
+    app: Any, db: OrmSession
+) -> None:
     users = seeded_tenant(app, db, prefix="b3-ts-a")
     other = seeded_tenant(app, db, prefix="b3-ts-b")
     try:
@@ -85,6 +87,7 @@ def test_timeseries_is_zero_filled_scoped_and_website_only(app: Any, db: OrmSess
         _conversation(db, users, bot, _day(2))
         _conversation(db, users, bot, _day(2), handoff=True, status="resolved")
         _conversation(db, users, bot, _day(0))
+        _conversation(db, users, bot, _day(0), source="channel")
         _conversation(db, users, bot, _day(1), source="playground")
         _conversation(db, other, other_bot, _day(2))
 
@@ -99,7 +102,7 @@ def test_timeseries_is_zero_filled_scoped_and_website_only(app: Any, db: OrmSess
             (0, 0, 0),
             (2, 1, 1),
             (0, 0, 0),  # playground thread on this day never counts
-            (1, 0, 0),
+            (2, 0, 0),  # website and social conversations together
         ]
         other_days = other.call(
             "viewer", "GET", f"/api/v1/tenants/{other.tenant_id}/analytics/timeseries"
