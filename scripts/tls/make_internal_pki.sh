@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# Private CA and two service certificates for the internal network (Phase 6A, decision D2).
+# Private CA and the service certificate for the internal network (Phase 6A, decision D2).
 #   scripts/tls/make_internal_pki.sh <output-dir>
-# Writes ca.pem, many-api.pem/.key, saas-api.pem/.key and ca-bundle.pem (system roots + this CA,
-# so outbound calls to Meta and OpenAI still verify when SSL_CERT_FILE points at it).
+# Writes ca.pem, saas-api.pem/.key and ca-bundle.pem (system roots + this CA, so outbound calls to
+# Meta and OpenAI still verify when SSL_CERT_FILE points at it). D8: no many-api certificate any more.
 # Keep <output-dir> on the server only, never in git. Refuses to overwrite an existing CA.
 # Needs only openssl. Certificates: ECDSA P-256, 397 days; the CA 5 years.
 set -euo pipefail
@@ -28,7 +28,6 @@ issue() { # name
     -extfile "$name.ext" -out "$name.pem" 2>/dev/null
   rm -f "$name.csr" "$name.ext"
 }
-issue many-api
 issue saas-api
 rm -f ca.srl ca-private/*.srl
 
@@ -39,6 +38,6 @@ cat "$system_roots" ca.pem > ca-bundle.pem
 # Containers run as non-root users and read the service keys through a bind mount, so those files
 # are world-readable on the host: protect the host directory itself (owner-only parent), as for any
 # mounted secret. The CA key lives in ca-private/ (mode 700), is never mounted and should be moved offline.
-chmod 644 ca.pem ca-bundle.pem many-api.pem saas-api.pem many-api.key saas-api.key
+chmod 644 ca.pem ca-bundle.pem saas-api.pem saas-api.key
 chmod 700 ca-private; chmod 600 ca-private/ca.key
-echo "wrote $out: ca.pem ca-bundle.pem many-api.{pem,key} saas-api.{pem,key}; CA key in $out/ca-private (move it offline)"
+echo "wrote $out: ca.pem ca-bundle.pem saas-api.{pem,key}; CA key in $out/ca-private (move it offline)"

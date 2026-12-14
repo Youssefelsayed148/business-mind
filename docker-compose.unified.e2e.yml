@@ -4,25 +4,15 @@
 # - Both networks become internal:true: no container can reach the internet.
 # - mock-meta answers as graph.facebook.com / graph.instagram.com with a throwaway CA.
 # - Per-run random fake secrets come from the pki one-shot via e2e/phase2/with_env.py.
-# - The driver talks to nginx only (http://nginx, Host header selects the vhost).
-# scripts/dev-up.sh test runs this end to end.
+# - nginx-checks talks to nginx only (http://nginx, Host header selects the vhost).
+# - D8: Many's services, its seed and the Many webhook driver (run_cases.py) are removed; the
+#   helper containers run on the Business Mind API image (it has `cryptography`).
+#   scripts/dev-up.sh test runs only nginx-checks (e2e/phase2/check_nginx.py, retired Many host).
 name: unified-e2e
 
 x-e2e-volumes: &e2e-volumes
   - pki:/pki:ro
   - ./e2e/phase2:/e2e:ro
-
-x-many-e2e-env: &many-e2e-env
-  OPENAI_API_KEY: fake-openai-key-not-real
-  META_WEBHOOK_SECRET: ""
-  FACEBOOK_APP_SECRET: ""
-  HTTP_PROXY: ""
-  HTTPS_PROXY: ""
-  ALL_PROXY: ""
-  http_proxy: ""
-  https_proxy: ""
-  all_proxy: ""
-  PYTHONDONTWRITEBYTECODE: "1"
 
 x-saas-e2e-env: &saas-e2e-env
   EMBEDDING_TEST_STUB: "true"
@@ -49,7 +39,7 @@ services:
     ports: !reset []
 
   pki:
-    image: unified-many:local
+    image: unified-saas:local
     networks: [internal]
     command: ["python", "/e2e/make_pki.py", "/pki"]
     volumes:
@@ -58,7 +48,7 @@ services:
     restart: "no"
 
   mock-meta:
-    image: unified-many:local
+    image: unified-saas:local
     networks:
       internal:
         aliases: [graph.facebook.com, graph.instagram.com]
@@ -66,33 +56,6 @@ services:
     volumes: *e2e-volumes
     depends_on:
       pki: {condition: service_completed_successfully}
-
-  many-migrate:
-    command: ["python", "/e2e/with_env.py", "alembic", "upgrade", "head"]
-    environment: *many-e2e-env
-    volumes: *e2e-volumes
-    depends_on:
-      pki: {condition: service_completed_successfully}
-
-  many-api:
-    command: ["python", "/e2e/with_env.py", "uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
-    environment: *many-e2e-env
-    volumes: *e2e-volumes
-    depends_on:
-      mock-meta: {condition: service_started}
-
-  many-worker:
-    command: ["python", "/e2e/with_env.py", "celery", "-A", "app.workers.celery_app", "worker", "--loglevel=info", "--concurrency=2"]
-    environment: *many-e2e-env
-    volumes: *e2e-volumes
-    depends_on:
-      saas-api: {condition: service_healthy}
-      mock-meta: {condition: service_started}
-
-  many-beat:
-    command: ["python", "/e2e/with_env.py", "celery", "-A", "app.workers.celery_app", "beat", "--loglevel=info"]
-    environment: *many-e2e-env
-    volumes: *e2e-volumes
 
   saas-migrate:
     command: ["python", "/e2e/with_env.py", "alembic", "upgrade", "head"]
@@ -136,46 +99,8 @@ services:
     depends_on:
       saas-seed: {condition: service_completed_successfully}
 
-  many-seed:
-    image: unified-many:local
-    networks: [internal]
-    command: ["python", "/e2e/with_env.py", "python", "/e2e/seed_many.py"]
-    environment:
-      APP_ENV: ${MANY_APP_ENV:-development}
-      DATABASE_URL: postgresql+psycopg://many:${MANY_DB_PASSWORD}@pg15:5432/many
-      REDIS_URL: redis://redis:6379/0
-      CHANNEL_INTERNAL_ALLOWED_HOSTS: saas-api
-      SENTRY_DSN: ""
-      <<: *many-e2e-env
-    volumes: *e2e-volumes
-    restart: "no"
-    depends_on:
-      many-migrate: {condition: service_completed_successfully}
-      saas-api: {condition: service_healthy}
-
-  driver:
-    image: unified-many:local
-    profiles: ["drive"]
-    networks: [edge, internal]
-    command: ["python", "/e2e/with_env.py", "python", "/e2e/run_cases.py"]
-    restart: "no"
-    volumes: *e2e-volumes
-    environment:
-      <<: *many-e2e-env
-      APP_ENV: ${MANY_APP_ENV:-development}
-      DATABASE_URL: postgresql+psycopg://many:${MANY_DB_PASSWORD}@pg15:5432/many
-      REDIS_URL: redis://redis:6379/0
-      SAAS_DATABASE_URL: postgresql://saas:${SAAS_DB_PASSWORD}@pg17:5432/saas
-      # Webhooks enter THROUGH nginx (default vhost = Many).
-      MANY_API_URL: http://nginx
-      # Ignore beat-driven channel.status health events when counting SaaS events.
-      SAAS_EVENT_TYPE_LIKE: "message.%"
-    depends_on:
-      nginx: {condition: service_healthy}
-      many-seed: {condition: service_completed_successfully}
-
   nginx-checks:
-    image: unified-many:local
+    image: unified-saas:local
     profiles: ["drive"]
     networks: [edge]
     command: ["python", "/e2e/check_nginx.py"]

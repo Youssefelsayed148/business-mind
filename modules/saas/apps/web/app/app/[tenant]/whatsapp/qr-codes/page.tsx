@@ -5,7 +5,7 @@ import { useState } from "react";
 
 import { PageState } from "@/lib/page-state";
 import { safeHttpUrl } from "@/lib/safe-url";
-import { useManyData } from "@/lib/use-many";
+import { usePageData } from "@/lib/use-page-data";
 import {
   Button,
   Card,
@@ -32,25 +32,22 @@ export default function WhatsappQrCodesPage() {
   const {
     tenantId,
     account,
-    health,
     outreachDisabled,
     notify,
-    native,
     outreach,
   } = useWhatsapp();
-  const base = `/app/${tenantId}/whatsapp`;
-  // Native numbers carry their keywords (set on Channels); Many sends them with the health.
-  const keywords = native ? account.opt_in_keywords : health?.opt_in_keywords;
+  // Native numbers carry their keywords (set on Channels).
+  const keywords = account.opt_in_keywords;
   const hasOptInKeywords = (keywords ?? []).length > 0;
-  const keywordsHref = native ? `/app/${tenantId}/channels` : `${base}/health`;
+  const keywordsHref = `/app/${tenantId}/channels`;
   const [label, setLabel] = useState("");
   const [tag, setTag] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const { data, status, reload } = useManyData<WhatsappQrCode[]>(
+  const { data, status, reload } = usePageData<WhatsappQrCode[]>(
     () => outreach.listQrCodes(account.id),
-    `${native ? "native" : "many"}:${account.id}`,
+    account.id,
     {
       isEmpty: (rows) => rows.length === 0,
       emptyMessage: "No QR codes yet.",
@@ -131,7 +128,7 @@ export default function WhatsappQrCodesPage() {
             />
             <p>
               <Link href={keywordsHref}>
-                {native ? "Open Channels" : "Open the Health tab"}
+                Open Channels
               </Link>
             </p>
           </div>

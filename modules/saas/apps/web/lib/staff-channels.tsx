@@ -10,7 +10,6 @@ import {
   ConfirmAction,
   DataTable,
   Field,
-  FormSection,
   LinkButton,
   Loading,
   Notice,
@@ -20,12 +19,11 @@ import {
 } from "@/lib/ui";
 import "@/app/channels-screen.css";
 
-/** Staff Channels (P6, docs/17): connections of ONE organization (create with
- * a copy-once secret, pause/resume/revoke, AI toggle, rotate, check now) and
- * the staff overview list across all organizations. Many URLs, refs and
- * secrets never reach client roles. */
-
-const CHANNELS = ["whatsapp", "messenger", "instagram"];
+/** Staff Channels (P6, docs/17): connections of ONE organization
+ * (pause/resume/revoke, AI toggle) and the staff overview list across all
+ * organizations. D8: creating a Many connection, rotating its secret, the
+ * Many health pull and "Connect to SaaS" are gone with the Many bridge;
+ * native connections are made by the organization on its Channels page. */
 
 const HEALTH_TONE: Record<string, StatusTone> = {
   healthy: "success",
@@ -76,16 +74,10 @@ function ConnectionActions({
   connection,
   busy,
   onAction,
-  onRotate,
-  onCheck,
-  onConnect,
 }: {
   connection: api.PlatformChannelConnection;
   busy: boolean;
   onAction: (id: string, action: "pause" | "resume" | "revoke") => void;
-  onRotate: (id: string) => void;
-  onCheck: (id: string) => void;
-  onConnect: (id: string) => void;
 }) {
   if (connection.status === "revoked") {
     return <span className="muted">No actions</span>;
@@ -110,33 +102,6 @@ function ConnectionActions({
           Resume
         </Button>
       )}
-      <Button
-        variant="quiet"
-        disabled={busy}
-        onClick={() => onCheck(connection.id)}
-      >
-        Check now
-      </Button>
-      {connection.channel !== "instagram" && (
-        <ConfirmAction
-          title="Connect this channel to the SaaS?"
-          description="The SaaS bot will answer this channel instead of Many's own AI. A new secret is created and sent to Many by the server; you never see it. The previous secret works for 24 hours."
-          confirmLabel="Connect"
-          disabled={busy}
-          onConfirm={() => onConnect(connection.id)}
-        >
-          Connect to SaaS
-        </ConfirmAction>
-      )}
-      <ConfirmAction
-        title="Rotate the connection secret?"
-        description="Many keeps accepting the previous secret for 24 hours. The new secret is shown once and must be stored in Many."
-        confirmLabel="Rotate"
-        disabled={busy}
-        onConfirm={() => onRotate(connection.id)}
-      >
-        Rotate secret
-      </ConfirmAction>
       <ConfirmAction
         title="Revoke this connection?"
         description="A revoked connection stops processing events permanently and cannot be resumed."
@@ -173,189 +138,6 @@ function CopyId({ id }: { id: string }) {
   );
 }
 
-function SecretReveal({
-  secret,
-  connectionId,
-  onDone,
-}: {
-  secret: string;
-  connectionId: string | null;
-  onDone: () => void;
-}) {
-  const [copied, setCopied] = useState(false);
-  return (
-    <Card title="Signing secret" data-testid="channel-secret-reveal">
-      {connectionId && (
-        <p>
-          Connection ID to enter in Many: <CopyId id={connectionId} />
-        </p>
-      )}
-      <p>
-        Copy this secret into Many now. It is shown <strong>only once</strong>.
-      </p>
-      <code dir="ltr" data-testid="channel-secret" className="mono">
-        {secret}
-      </code>
-      <div className="action-row">
-        <Button
-          onClick={() => {
-            navigator.clipboard
-              .writeText(secret)
-              .then(() => setCopied(true))
-              .catch(() => setCopied(false));
-          }}
-        >
-          {copied ? "Copied" : "Copy secret"}
-        </Button>
-        <Button variant="quiet" onClick={onDone}>
-          I saved the secret
-        </Button>
-      </div>
-      {!copied && (
-        <small className="muted">
-          Copying needs browser permission; selecting the text works too.
-        </small>
-      )}
-    </Card>
-  );
-}
-
-function CreateConnection({
-  tenantId,
-  bots,
-  busy,
-  onCreate,
-}: {
-  tenantId: string;
-  bots: { id: string; name: string; status?: string }[];
-  busy: boolean;
-  onCreate: (
-    payload: Parameters<typeof api.createChannelConnection>[0],
-  ) => void;
-}) {
-  const [bot, setBot] = useState("");
-  const [channel, setChannel] = useState("whatsapp");
-  const [name, setName] = useState("");
-  const [url, setUrl] = useState("");
-  const [ref, setRef] = useState("");
-  const [startPaused, setStartPaused] = useState(true);
-  const usable = bots.filter((item) => item.status !== "archived");
-  return (
-    <FormSection
-      title="Create a channel connection"
-      description="Connect one assistant to one Many channel. The signing secret is shown once after creation."
-      data-testid="channels-create"
-    >
-      <form
-        className="stack"
-        onSubmit={(event) => {
-          event.preventDefault();
-          if (!bot) return;
-          onCreate({
-            tenant_id: tenantId,
-            bot_id: bot,
-            channel,
-            display_name: name.trim(),
-            many_base_url: url.trim(),
-            many_channel_ref: ref.trim() || undefined,
-            start_paused: startPaused,
-          });
-          setName("");
-          setUrl("");
-          setRef("");
-        }}
-      >
-        <Field label="Assistant" required>
-          {(control) => (
-            <select
-              {...control}
-              required
-              value={bot}
-              onChange={(event) => setBot(event.target.value)}
-            >
-              <option value="">Select an assistant</option>
-              {usable.map((item) => (
-                <option key={item.id} value={item.id}>
-                  {item.name}
-                </option>
-              ))}
-            </select>
-          )}
-        </Field>
-        <Field label="Channel">
-          {(control) => (
-            <select
-              {...control}
-              value={channel}
-              onChange={(event) => setChannel(event.target.value)}
-            >
-              {CHANNELS.map((value) => (
-                <option key={value} value={value}>
-                  {humanLabel(value)}
-                </option>
-              ))}
-            </select>
-          )}
-        </Field>
-        <Field label="Connection name" required>
-          {(control) => (
-            <input
-              {...control}
-              required
-              dir="auto"
-              maxLength={120}
-              value={name}
-              placeholder="Support WhatsApp"
-              onChange={(event) => setName(event.target.value)}
-            />
-          )}
-        </Field>
-        <Field label="Many base URL" required>
-          {(control) => (
-            <input
-              {...control}
-              required
-              dir="ltr"
-              type="url"
-              maxLength={500}
-              value={url}
-              placeholder="https://chat.example.com"
-              onChange={(event) => setUrl(event.target.value)}
-            />
-          )}
-        </Field>
-        <Field
-          label="Many channel reference"
-          hint="Optional. One live connection per channel reference."
-        >
-          {(control) => (
-            <input
-              {...control}
-              dir="ltr"
-              maxLength={128}
-              value={ref}
-              onChange={(event) => setRef(event.target.value)}
-            />
-          )}
-        </Field>
-        <label className="action-row">
-          <input
-            type="checkbox"
-            checked={startPaused}
-            onChange={(event) => setStartPaused(event.target.checked)}
-          />
-          Start paused (resume after Many and SaaS settings match)
-        </label>
-        <div>
-          <Button type="submit" disabled={busy || !bot}>
-            Create connection
-          </Button>
-        </div>
-      </form>
-    </FormSection>
-  );
-}
-
 /** The Channels tab of one organization workspace. */
 export function OrganizationChannels({
   tenantId,
@@ -367,10 +149,6 @@ export function OrganizationChannels({
   const [connections, setConnections] = useState<
     api.PlatformChannelConnection[] | null
   >(null);
-  const [secret, setSecret] = useState<string | null>(null);
-  const [secretConnectionId, setSecretConnectionId] = useState<string | null>(
-    null,
-  );
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -416,16 +194,6 @@ export function OrganizationChannels({
         <Notice message={error} tone="error" onRetry={() => void load()} />
       )}
       {notice && <Notice message={notice} />}
-      {secret && (
-        <SecretReveal
-          secret={secret}
-          connectionId={secretConnectionId}
-          onDone={() => {
-            setSecret(null);
-            setSecretConnectionId(null);
-          }}
-        />
-      )}
       <Card title="Connections" data-testid="channels-list">
         {connections === null ? (
           !error && <Loading label="Loading channels…" />
@@ -480,15 +248,6 @@ export function OrganizationChannels({
                     Health: {when(connection.health_updated_at, "none yet")}
                     <br />
                     Last event: {when(connection.last_event_at, "none yet")}
-                    <br />
-                    <span dir="ltr">{connection.many_base_url}</span>
-                    {connection.many_channel_ref && (
-                      <>
-                        {" "}
-                        · ref{" "}
-                        <span dir="ltr">{connection.many_channel_ref}</span>
-                      </>
-                    )}
                   </small>
                 ),
               },
@@ -530,25 +289,6 @@ export function OrganizationChannels({
                             : "Connection revoked.",
                       )
                     }
-                    onRotate={(id) =>
-                      void run(async () => {
-                        const rotated = await api.rotateChannelSecret(id);
-                        setSecret(rotated.secret);
-                        setSecretConnectionId(id);
-                      }, "Secret rotated; store it in Many now.")
-                    }
-                    onCheck={(id) =>
-                      void run(
-                        () => api.checkChannelHealth(id),
-                        "Health check completed.",
-                      )
-                    }
-                    onConnect={(id) =>
-                      void run(
-                        () => api.connectChannelDelegation(id),
-                        "Connected: the SaaS bot now answers this channel.",
-                      )
-                    }
                   />
                 ),
               },
@@ -556,18 +296,6 @@ export function OrganizationChannels({
           />
         )}
       </Card>
-      <CreateConnection
-        tenantId={tenantId}
-        bots={bots}
-        busy={busy}
-        onCreate={(payload) =>
-          void run(async () => {
-            const created = await api.createChannelConnection(payload);
-            setSecret(created.secret);
-            setSecretConnectionId(created.id);
-          }, "Connection created; store the secret in Many now.")
-        }
-      />
     </div>
   );
 }

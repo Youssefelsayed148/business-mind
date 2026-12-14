@@ -1,4 +1,4 @@
-/* Phase 4C unit tests: the /accounts return target and the keyword parser. */
+/* Phase 4C unit tests: the /accounts return target. (D8: the Many keyword parser is gone.) */
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -25,7 +25,6 @@ function load(relative) {
 const { accountsReturnTarget, accountsLoginTarget } = load(
   "../lib/accounts-return.ts",
 );
-const { parseKeywords } = load("../lib/many-facebook/types.ts");
 
 test("platform staff go to the staff Instagram accounts page, query kept", () => {
   assert.equal(
@@ -109,14 +108,4 @@ test("signed out: sign in, then back to /accounts with its query", () => {
     accountsLoginTarget(""),
     `/login?next=${encodeURIComponent("/accounts")}`,
   );
-});
-
-test("keywords: split on commas, trim, lower-case, drop empties", () => {
-  assert.deepEqual(parseKeywords(" Promo, DISCOUNT ,, price "), [
-    "promo",
-    "discount",
-    "price",
-  ]);
-  assert.deepEqual(parseKeywords(""), []);
-  assert.deepEqual(parseKeywords(" , "), []);
 });

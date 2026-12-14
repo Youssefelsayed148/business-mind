@@ -1,8 +1,9 @@
 /**
  * D2b WhatsApp outreach with a MOCKED API (tests/meta-fixtures.ts): with `meta_native` on,
  * the contacts, templates and QR code pages and the public opt-in page call Business Mind's
- * native routes and never Many; with it off they keep calling Many. It does not prove the
- * API routes (tests/test_meta_wa_outreach_*.py do).
+ * native routes and never Many; with it off they say they are not available and still never
+ * call Many (Many is switched off, D8). It does not prove the API routes
+ * (tests/test_meta_wa_outreach_*.py do).
  */
 import { expect, test, type Page, type Route } from "@playwright/test";
 
@@ -118,11 +119,6 @@ async function setup(
           seen.uploads.push(request.postData() ?? "");
         else seen.bodies[key] = request.postDataJSON();
       }
-      if (path.startsWith("many/")) {
-        // Flag off: Many serves an empty account list.
-        await route.fulfill(json([]));
-        return true;
-      }
       const routes: Record<string, () => unknown> = {
         [`GET ${BASE}/accounts`]: () => ({ items: [ACCOUNT] }),
         [`GET ${BASE}/health`]: () => ({
@@ -214,7 +210,7 @@ async function setup(
 }
 
 function noMany(seen: Seen) {
-  expect(seen.calls.filter((call) => call.includes("many/"))).toEqual([]);
+  expect(seen.calls.filter((call) => call.includes(" many"))).toEqual([]);
 }
 
 test.afterEach(async ({ page }) => {
@@ -350,18 +346,13 @@ test("a paused number shows the native banner that links to native campaigns", a
   noMany(seen);
 });
 
-test("flag off keeps the Many pages and makes no native outreach call", async ({
+test("flag off: outreach pages say they are not available, and no Many call", async ({
   page,
 }) => {
   const seen = await setup(page, false);
   await page.goto(`${WA_URL}/contacts`);
-  await expect(
-    page.getByText("No WhatsApp number is connected."),
-  ).toBeVisible();
-  expect(seen.calls.some((call) => call.startsWith("GET many/"))).toBe(true);
-  expect(seen.calls.filter((call) => call.includes("/meta/whatsapp"))).toEqual(
-    [],
-  );
+  await expect(page.getByTestId("page-not_available")).toBeVisible();
+  noMany(seen);
 });
 
 test("public opt-in: a Business Mind link posts to the native endpoint without cookies", async ({
@@ -371,8 +362,9 @@ test("public opt-in: a Business Mind link posts to the native endpoint without c
   let body: unknown = null;
   let cookies = "unset";
   let manyCalls = 0;
-  await page.route("**/api/v1/many/**", (route) => {
-    manyCalls += 1;
+  await page.route("**/api/v1/**", (route) => {
+    if (new URL(route.request().url()).pathname.startsWith("/api/v1/many"))
+      manyCalls += 1;
     return route.fulfill(json({}, 404));
   });
   await page.route(`**/api/meta/whatsapp/opt-in/${token}`, async (route) => {

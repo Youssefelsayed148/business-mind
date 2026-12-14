@@ -1,13 +1,10 @@
-"""Encrypted storage for per-connection Many signing secrets."""
+"""Fernet helpers for CHANNEL_SECRET_ENCRYPTION_KEYS (used by MFA secrets and startup checks).
 
-from datetime import UTC, datetime
-from typing import TYPE_CHECKING
+D8: the per-connection Many signing-secret reader is gone; stored ciphertexts on historic
+delegated rows are left in place (no destructive migration).
+"""
 
 from cryptography.fernet import Fernet, InvalidToken, MultiFernet
-
-if TYPE_CHECKING:
-    from app.core.config import Settings
-    from app.db.models import ChannelConnection
 
 
 def _key_value(value: object | None) -> str:
@@ -49,23 +46,3 @@ def decrypt_secret(ciphertext: str, key_value: object | None) -> str:
         return plain.decode("utf-8")
     except (InvalidToken, UnicodeDecodeError, UnicodeEncodeError) as exc:
         raise ValueError("Stored channel secret cannot be decrypted with configured keys.") from exc
-
-
-def signing_secrets(
-    connection: "ChannelConnection",
-    settings: "Settings",
-    *,
-    now: datetime | None = None,
-) -> tuple[str, ...]:
-    """Return the current secret and an unexpired previous secret, if present."""
-    current = decrypt_secret(connection.secret_ciphertext, settings.channel_secret_encryption_keys)
-    values = [current]
-    effective_now = now or datetime.now(UTC)
-    expires_at = connection.prev_secret_expires_at
-    if connection.prev_secret_ciphertext and expires_at and expires_at > effective_now:
-        values.append(
-            decrypt_secret(
-                connection.prev_secret_ciphertext, settings.channel_secret_encryption_keys
-            )
-        )
-    return tuple(values)

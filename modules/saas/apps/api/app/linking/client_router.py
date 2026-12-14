@@ -2,7 +2,7 @@
 
 A client sees the people Many and the SaaS know in this organization, across WhatsApp, Instagram
 and Facebook (owner decision 2026-11-28). The data is the SaaS ``customer_links`` table, filled
-by the staff sync: the browser never reaches Many's global routes. Whole-organization data, so a
+by the staff sync (retired in D8; the rows stay as history). Whole-organization data, so a
 location-limited access is refused. Every route answers 404 while the flag is off.
 """
 

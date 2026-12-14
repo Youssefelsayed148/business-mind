@@ -13,6 +13,7 @@ from sqlalchemy.orm import Session
 import app.channels.erasure as erasure
 import app.channels.inbound as inbound
 import app.channels.outbound as outbound
+import app.meta.delivery as meta_delivery
 from app.contacts.router import merge_contact
 from app.core.audit import record_audit
 from app.core.tenancy import TenantContext
@@ -91,15 +92,13 @@ def test_erasure_rejects_malformed_identity_without_effects(
     assert db.scalar(select(func.count(ChannelErasureFence.identity_digest))) == 0
 
 
-def test_erasure_auth_header_match_paused_acceptance_and_revocation(
+def test_erasure_match_paused_acceptance_and_revocation(
     client: Any,
     app: Any,
     db: Session,
 ) -> None:
     conn, secret = _connection(app, db, status="paused")
     body = _erase_payload(conn)
-    raw = json.dumps(body).encode()
-    assert _post(client, conn, secret, raw, signature="sha256=bad").status_code == 401
     assert _send(client, conn, secret, {**body, "connection_id": str(uuid4())}).status_code == 422
     assert _send(client, conn, secret, body).json() == {"status": "accepted"}
     event = db.scalar(select(ChannelEvent).where(ChannelEvent.connection_id == conn))
@@ -116,10 +115,6 @@ def test_erasure_auth_header_match_paused_acceptance_and_revocation(
     db.commit()
     # Revoking after acceptance cannot silently abandon a durable erasure.
     assert _run_event(db, str(body["event_id"])).status == "processed"
-    revoked, key = _connection(app, db, status="revoked")
-    response = _send(client, revoked, key, _erase_payload(revoked))
-    assert response.status_code == 401
-    assert response.json()["error"]["code"] == "UNAUTHORIZED"
 
 
 def test_erasure_is_tenant_and_connection_scoped_and_cancels_pending_content(
@@ -168,8 +163,8 @@ def test_erasure_is_tenant_and_connection_scoped_and_cancels_pending_content(
         lambda *args, **kwargs: pytest.fail("AI called during erasure"),
     )
     monkeypatch.setattr(
-        outbound,
-        "post_message",
+        meta_delivery,
+        "get_sender",
         lambda *args, **kwargs: pytest.fail("external send during erasure"),
     )
     tenant_b = db.scalar(select(ChannelConnection.tenant_id).where(ChannelConnection.id == b))
@@ -464,7 +459,9 @@ def test_claimed_send_revalidates_after_erasure_before_http(
             yield
 
     monkeypatch.setattr(erasure, "channel_work_lock", erase_before_sender_takes_lock)
-    monkeypatch.setattr(outbound, "post_message", lambda *a, **k: pytest.fail("HTTP after erase"))
+    monkeypatch.setattr(
+        meta_delivery, "get_sender", lambda *a, **k: pytest.fail("send after erase")
+    )
     assert outbound.run_channel_send(db, job, build_test_settings()) is None
     assert triggered and db.scalar(select(func.count(Message.id))) == 0
 
@@ -624,7 +621,7 @@ def test_same_connection_merged_identities_keep_each_conversation_recipient(
         external_message_id="second-message",
     )
     # The first send_context has disabled AI; both conversations remain local/human.
-    assert _send(client, connection.id, fake.secret, payload).status_code == 202
+    assert _send(client, connection.id, "", payload).status_code == 202
     _run_event(db, "second-recipient-event")
     second = db.scalar(
         select(Conversation).where(
@@ -718,17 +715,6 @@ def test_mismatched_conversation_identity_is_rejected_or_quarantined_without_pro
     assert _run_event(db, "earlier-other-identity").error_code == "conversation_recipient_mismatch"
     assert db.scalar(select(func.count(Contact.id))) == 1
     assert db.scalar(select(func.count(Message.id))) == 1
-    # Once the recipient is bound, a signed mismatch is rejected at intake.
-    wrong["event_id"] = "mismatch-at-intake"
-    assert _send(client, conn, secret, wrong).status_code == 422
-    assert (
-        db.scalar(
-            select(ChannelEvent).where(
-                ChannelEvent.connection_id == conn, ChannelEvent.event_id == "mismatch-at-intake"
-            )
-        )
-        is None
-    )
 
 
 def test_erasure_schema_recipient_column_and_fence_round_trip(db: Session, engine: Any) -> None:

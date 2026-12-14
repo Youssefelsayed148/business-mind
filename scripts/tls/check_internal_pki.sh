@@ -6,7 +6,7 @@ set -uo pipefail
 dir="${1:-}"; days="${2:-30}"
 [ -d "$dir" ] || { echo "usage: $0 <pki-dir> [min-days]" >&2; exit 2; }
 bad=0
-for name in many-api saas-api; do
+for name in saas-api; do  # D8: many-api is switched off; a left-over many-api.pem is ignored
   openssl verify -CAfile "$dir/ca.pem" -verify_hostname "$name" "$dir/$name.pem" >/dev/null 2>&1 \
     || { echo "FAIL $name: does not verify against ca.pem for host $name"; bad=1; }
   openssl x509 -in "$dir/$name.pem" -noout -checkend $((days*86400)) >/dev/null \

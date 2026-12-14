@@ -2,15 +2,16 @@
 
 import { useCallback, useEffect, useState } from "react";
 
-import { manyFailureKind, type ManyFailure } from "./many";
 import type { PageStatus } from "./page-state";
+import { pageFailureKind, type PageFailure } from "./page-failure";
 
 /**
- * Load one thing from Many and expose it as a PageStatus for `PageState`.
+ * Load one thing and expose it as a PageStatus for `PageState`.
  * `key` re-runs the load when it changes (an organization, a filter, a page number).
  * `isEmpty` turns a successful empty answer into the empty state.
+ * D8: the loader the removed Many proxy pages used, kept (renamed) for the native pages.
  */
-export function useManyData<T>(
+export function usePageData<T>(
   load: () => Promise<T>,
   key: string,
   options: { isEmpty?: (data: T) => boolean; emptyMessage?: string } = {},
@@ -18,10 +19,10 @@ export function useManyData<T>(
   data: T | null;
   status: PageStatus;
   reload: () => void;
-  failure: ManyFailure | null;
+  failure: PageFailure | null;
 } {
   const [data, setData] = useState<T | null>(null);
-  const [failure, setFailure] = useState<ManyFailure | null>(null);
+  const [failure, setFailure] = useState<PageFailure | null>(null);
   const [tick, setTick] = useState(0);
   const reload = useCallback(() => setTick((value) => value + 1), []);
 
@@ -37,7 +38,7 @@ export function useManyData<T>(
         (caught: unknown) => {
           if (!cancelled) {
             setData(null);
-            setFailure(manyFailureKind(caught));
+            setFailure(pageFailureKind(caught));
           }
         },
       );

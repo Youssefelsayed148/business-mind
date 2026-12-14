@@ -1,8 +1,9 @@
 /**
  * D3a Facebook Pages with a MOCKED API (tests/meta-fixtures.ts) and a stubbed Facebook SDK
  * (window.FB): connect runs start, login and callback; a Page owned elsewhere is named;
- * disconnect asks first; a viewer only reads; the flag off keeps the Many view and makes
- * no native call. It does not prove the API routes (tests/test_meta_facebook_*.py do).
+ * disconnect asks first; a viewer only reads; with the flag off the page says it is not
+ * available (D8: no Many view any more). It does not prove the API routes
+ * (tests/test_meta_facebook_*.py do).
  */
 import { expect, test, type Page, type Route } from "@playwright/test";
 
@@ -168,7 +169,7 @@ test("a viewer reads the Pages without any action", async ({ page }) => {
   await expect(page.getByTestId("meta-connect-facebook")).toHaveCount(0);
 });
 
-test("flag off keeps the Many view and makes no native Facebook call", async ({
+test("flag off: the page says it is not available and makes no Many call", async ({
   page,
 }) => {
   const calls: string[] = [];
@@ -177,6 +178,6 @@ test("flag off keeps the Many view and makes no native Facebook call", async ({
   await expect(
     page.getByRole("heading", { name: "Facebook Pages" }),
   ).toBeVisible();
-  await expect(page.getByTestId("meta-facebook-pages")).toHaveCount(0);
-  expect(calls.filter((call) => call.includes("/meta/facebook/"))).toEqual([]);
+  await expect(page.getByTestId("meta-state-not_available")).toBeVisible();
+  expect(calls.filter((call) => call.includes(" many"))).toEqual([]);
 });

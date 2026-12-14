@@ -28,7 +28,7 @@ from tests.test_channel_events import (
 STUB = build_test_settings(chat_stub_model=True)
 
 
-def test_pushed_channel_status_in_the_future_does_not_shadow_a_later_pull(
+def test_pushed_channel_status_in_the_future_does_not_shadow_a_later_signal(
     client: Any, app: Any, db: Session
 ) -> None:
     connection_id, secret = _connection(app, db)
@@ -193,119 +193,19 @@ def test_origin_field_caps_are_validated(
     assert response.status_code == (202 if ok else 422), response.text
 
 
-def test_event_database_work_runs_off_the_event_loop(
-    client: Any, app: Any, db: Session, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    import asyncio
-
-    import app.channels.events as events_module
-
-    connection_id, secret = _connection(app, db)
-    original = events_module._ingest
-    seen: list[bool] = []
-
-    def spy(*args: Any, **kwargs: Any) -> Any:
-        try:
-            asyncio.get_running_loop()
-            seen.append(True)  # would block the loop
-        except RuntimeError:
-            seen.append(False)
-        return original(*args, **kwargs)
-
-    monkeypatch.setattr(events_module, "_ingest", spy)
-    body = _payload(connection_id, event_id="evt-loop")
-    assert _post(client, connection_id, secret, json.dumps(body).encode()).status_code == 202
-    assert seen == [False]
-
-
-def test_health_polls_cover_more_connections_than_one_batch(app: Any, db: Session) -> None:
-    from pydantic import SecretStr
-    from sqlalchemy import select as sa_select
-
-    from app.channels.health import schedule_health_polls
-    from app.db.models import Job
-    from tests.test_channel_health import _direct_connection
-
-    connections = [_direct_connection(db, app) for _ in range(5)]
-    settings = build_test_settings(
-        channel_secret_encryption_keys=SecretStr(app.state.channel_test_key),
-        chat_stub_model=True,
-        environment="test",
-        channel_health_poll_batch=2,
-        channel_health_poll_jitter_seconds=1,
-    )
-    polled: set[str] = set()
-    for _cycle in range(3):
-        assert schedule_health_polls(db, settings) == 2
-        db.commit()
-        for job in db.scalars(sa_select(Job).where(Job.type == "channel_health_poll")):
-            polled.add(str(job.payload["connection_id"]))
-            job.status = "succeeded"
-        db.commit()
-    assert polled == {str(connection.id) for connection in connections}
-
-
-def test_health_pull_stops_reading_at_the_size_cap(
-    app: Any, db: Session, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    import socket
-
-    import httpx
-    from pydantic import SecretStr
-
-    import app.channels.health as health
-    from tests.test_channel_health import _direct_connection
-
-    connection = _direct_connection(db, app)
-    monkeypatch.setattr(
-        socket,
-        "getaddrinfo",
-        lambda *_a, **_k: [(socket.AF_INET, socket.SOCK_STREAM, 6, "", ("93.184.216.34", 443))],
-    )
-    served = {"chunks": 0}
-
-    def endless() -> Any:
-        while served["chunks"] < 10_000:
-            served["chunks"] += 1
-            yield b"x" * 4096
-
-    def handler(_request: httpx.Request) -> httpx.Response:
-        return httpx.Response(200, content=endless())
-
-    monkeypatch.setattr(
-        health,
-        "_client",
-        lambda: httpx.Client(transport=httpx.MockTransport(handler), trust_env=False),
-    )
-    settings = build_test_settings(
-        channel_secret_encryption_keys=SecretStr(app.state.channel_test_key),
-        chat_stub_model=True,
-        environment="test",
-    )
-    with pytest.raises(health.HealthPullFailure) as caught:
-        health.pull_health(connection, settings)
-    assert caught.value.code == "many_invalid_response"
-    assert served["chunks"] < 100  # 64 KB cap, not the 40 MB the server offered
-
-
 def test_every_mutating_staff_channel_route_requires_the_csrf_header(app: Any, db: Session) -> None:
     from tests.test_channel_health import _staff_connection
-    from tests.test_channels import _create_payload
 
     users, connection, _secret = _staff_connection(app, db)
     staff = users.as_user("staff")
-    base = "/api/v1/platform/channel-connections"
-    one = f"{base}/{connection.id}"
+    one = f"/api/v1/platform/channel-connections/{connection.id}"
     calls = [
-        ("POST", base, _create_payload(users.tenant_id, str(connection.bot_id))),
         ("PATCH", one, {"display_name": "No CSRF"}),
         ("POST", f"{one}/pause", None),
         ("POST", f"{one}/resume", None),
         ("POST", f"{one}/revoke", None),
-        ("POST", f"{one}/check-health", None),
-        ("POST", f"{one}/rotate-secret", None),
     ]
-    assert len(calls) == 7
+    assert len(calls) == 4  # D8: create, check-health and rotate-secret are gone
     for method, path, body in calls:
         response = staff.request(method, path, json=body)  # no X-CSRF-Token header
         assert response.status_code == 403, (method, path, response.status_code, response.text)
@@ -331,26 +231,3 @@ def test_sanitizer_keeps_arithmetic_and_identifiers_but_strips_emphasis(
     raw: str, plain: str
 ) -> None:
     assert to_plain_text(raw) == plain
-
-
-def test_rotating_twice_inside_the_window_drops_the_oldest_secret(app: Any, db: Session) -> None:
-    """Documented behaviour: only the current and the immediately previous secret
-    verify, so an emergency second rotation cuts off the original at once."""
-    from app.channels.secrets import signing_secrets
-    from app.core.config import get_settings
-    from tests.test_channel_health import _staff_connection
-    from tests.test_channels import _platform_call
-
-    users, connection, first = _staff_connection(app, db)
-    staff = users.as_user("staff")
-    settings = app.dependency_overrides[get_settings]()
-    second = _platform_call(staff, "POST", f"/channel-connections/{connection.id}/rotate-secret")
-    assert second.status_code == 200
-    second_secret = second.json()["secret"]
-    db.refresh(connection)
-    assert set(signing_secrets(connection, settings)) == {second_secret, first}
-    third = _platform_call(staff, "POST", f"/channel-connections/{connection.id}/rotate-secret")
-    third_secret = third.json()["secret"]
-    db.refresh(connection)
-    assert set(signing_secrets(connection, settings)) == {third_secret, second_secret}
-    assert first not in signing_secrets(connection, settings)

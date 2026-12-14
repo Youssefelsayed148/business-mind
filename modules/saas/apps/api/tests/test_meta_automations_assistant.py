@@ -1,7 +1,6 @@
-# ruff: noqa: F811  (the `many` fixture is imported from test_many_proxy)
-"""D4a: the assistant's automation tools use the native automations when META_NATIVE_ENABLED
-is on (Facebook/Instagram listed and turned on or off natively; WhatsApp still via Many), and
-the Many path is unchanged when it is off (covered by tests/test_assistant.py)."""
+"""D4a/D8: the assistant's automation tools use the native automations (Facebook and Instagram
+listed and turned on or off natively). D8: there is no Many path any more; with
+META_NATIVE_ENABLED off the assistant offers no automations."""
 
 import json
 from datetime import UTC, datetime
@@ -17,11 +16,9 @@ from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
 from app.db.models import AuditEvent, Bot, ChannelConnection, MetaChannelAccount
-from app.identity import many_proxy
 from app.meta.automations.models import AutomationLog, CommentCampaign, CommentCampaignKeyword
 from app.meta.credentials import store_credential
-from tests.test_assistant import AUTOMATIONS, ask, model, org, post, settings
-from tests.test_many_proxy import FakeMany, many  # noqa: F401
+from tests.test_assistant import ask, model, org, post, settings
 
 KEY = Fernet.generate_key().decode("ascii")
 
@@ -31,7 +28,7 @@ def native(**o: Any) -> Any:
 
 
 @pytest.fixture
-def ready_native(v2_app: FastAPI, db: Session, many: FakeMany) -> FastAPI:
+def ready_native(v2_app: FastAPI, db: Session) -> FastAPI:
     v2_app.dependency_overrides[get_settings] = lambda: native()
     return v2_app
 
@@ -98,16 +95,12 @@ def comment_automation(db: Session, tenant_id: UUID, *, status: str = "active") 
     return row
 
 
-def test_native_list_and_toggle(
-    ready_native: FastAPI, db: Session, many: FakeMany, monkeypatch
-) -> None:
+def test_native_list_and_toggle(ready_native: FastAPI, db: Session, monkeypatch) -> None:
     o = org(ready_native, db)
     row = comment_automation(db, o.tenant_id)
     p = o.people["admin"]
     status = p.client.get(f"/api/v1/assistant/{o.tenant_id}/status").json()
     assert status["automations"] is True
-    # Many still answers for WhatsApp; its Instagram row is ignored once native is on.
-    many.plan = [many_proxy.ManyResponse(200, {}, json.dumps(AUTOMATIONS).encode())]
     fake = model(
         monkeypatch,
         {"tool": "list_automations", "args": {}},
@@ -118,12 +111,10 @@ def test_native_list_and_toggle(
     prop = response.json()["proposal"]
     assert prop["platform"] == "facebook" and prop["name"] == "Price DM"
     seen = json.dumps(fake.seen[-1])
-    assert "Price DM" in seen and "Outreach" in seen and "Promo" not in seen
+    assert "Price DM" in seen
 
-    forwarded_before = len(many.forwarded)
     confirmed = post(p, o.tenant_id, "confirm", {"token": prop["token"]})
     assert confirmed.status_code == 200, confirmed.text
-    assert len(many.forwarded) == forwarded_before  # turned off natively, not through Many
     db.refresh(row)
     assert row.status == "paused"
     log = db.scalar(select(AutomationLog).where(AutomationLog.campaign_id == row.id))
@@ -132,9 +123,7 @@ def test_native_list_and_toggle(
     assert db.query(AuditEvent).filter(AuditEvent.action == "meta_automation.paused").count() == 1
 
 
-def test_native_without_many_workspace(
-    v2_app: FastAPI, db: Session, many: FakeMany, monkeypatch
-) -> None:
+def test_native_without_many_workspace(v2_app: FastAPI, db: Session, monkeypatch) -> None:
     v2_app.dependency_overrides[get_settings] = lambda: native()
     o = org(v2_app, db)
     db.execute(
@@ -147,4 +136,11 @@ def test_native_without_many_workspace(
     fake = model(monkeypatch, {"tool": "list_automations", "args": {}}, {"answer": "ok"})
     assert ask(p, o.tenant_id).status_code == 200
     assert "Price DM" in json.dumps(fake.seen[-1])
-    assert many.forwarded == []
+
+
+def test_flag_off_offers_no_automations(v2_app: FastAPI, db: Session, monkeypatch) -> None:
+    v2_app.dependency_overrides[get_settings] = lambda: settings(meta_native_enabled=False)
+    o = org(v2_app, db)
+    comment_automation(db, o.tenant_id)
+    p = o.people["admin"]
+    assert p.client.get(f"/api/v1/assistant/{o.tenant_id}/status").json()["automations"] is False

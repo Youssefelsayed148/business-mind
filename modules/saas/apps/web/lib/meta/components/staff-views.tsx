@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useState } from "react";
 
 import { useSession } from "../../session";
 import {
@@ -17,7 +17,7 @@ import {
 } from "../../ui";
 import { metaFailureKind } from "../client";
 import { META_COPY } from "../copy";
-import { useMetaNative, useMetaResource } from "../hooks";
+import { useMetaResource } from "../hooks";
 import {
   getStaffChannelsOverview,
   listStaffLeads,
@@ -29,25 +29,9 @@ import {
   staffLeadsExportUrl,
   type StaffMessage,
 } from "../staff";
-import { MetaLoading, MetaStateView } from "./states";
+import { MetaStateView } from "./states";
 
 import "@/app/staff-many-screen.css";
-
-/**
- * Pick the native staff view while META_NATIVE_ENABLED is on, else keep the Many proxy page
- * (D4b). Waits for the flag answer so the Many page never flashes first.
- */
-export function NativeOrMany({
-  native,
-  many,
-}: {
-  native: () => ReactNode;
-  many: () => ReactNode;
-}) {
-  const flag = useMetaNative();
-  if (flag.loading) return <MetaLoading />;
-  return <>{flag.enabled ? native() : many()}</>;
-}
 
 function when(value: string | null | undefined): string {
   return value ? new Date(value).toLocaleString() : "Not yet";

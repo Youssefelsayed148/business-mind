@@ -2,7 +2,8 @@
  * D4b with a MOCKED API: the Overview channel activity card, the contacts source filter and
  * export link, and the /platform staff pages on native data (Channels overview, leads with a
  * per-organization CSV, messages with retry, logs). With the flag off the card stays hidden
- * and the staff pages keep the Many proxy. It does not prove the API routes
+ * and the staff pages say the channels are not available (Many is switched off, D8). It does
+ * not prove the API routes
  * (tests/test_meta_leads_overview.py and tests/test_meta_platform_staff.py do).
  */
 import { expect, test, type Page, type Route } from "@playwright/test";
@@ -97,6 +98,9 @@ async function mock(page: Page, options: Mock) {
               },
             ],
       });
+    // With the flag off the native routes answer 404, as the API does.
+    if (options.metaNative === false && path.startsWith("platform/meta/"))
+      return json(route, { error: { code: "NOT_FOUND", message: "off" } }, 404);
     if (path.startsWith("platform/tenants"))
       return json(route, {
         tenants: [
@@ -253,19 +257,6 @@ async function mock(page: Page, options: Mock) {
           },
         ],
       });
-    if (path.startsWith("many/"))
-      return json(
-        route,
-        path.endsWith("stats/overview")
-          ? {
-              active_campaigns: 3,
-              triggers_today: 12,
-              messages_sent_today: 9,
-              failed_messages_today: 1,
-              new_leads_today: 4,
-            }
-          : [],
-      );
     return json(route, {});
   });
 }
@@ -329,7 +320,7 @@ test("staff see the native Channels overview and no Many call", async ({
 }) => {
   const mocked = state({ staff: true });
   await mock(page, mocked);
-  await page.goto("/platform/many");
+  await page.goto("/platform/channels-overview");
   await expect(
     page.getByRole("heading", { name: "Channels overview" }),
   ).toBeVisible();
@@ -339,22 +330,17 @@ test("staff see the native Channels overview and no Many call", async ({
   await expect(page.getByTestId("channels-overview-orgs")).toContainText(
     "Acme",
   );
-  expect(mocked.calls.some((call) => call.includes(" many/"))).toBe(false);
+  expect(mocked.calls.some((call) => call.includes(" many"))).toBe(false);
 });
 
-test("with the flag off the staff overview keeps the Many proxy", async ({
+test("with the flag off the staff overview says it is not available, and no Many call", async ({
   page,
 }) => {
   const mocked = state({ staff: true, metaNative: false });
   await mock(page, mocked);
-  await page.goto("/platform/many");
-  await expect(page.getByTestId("many-overview")).toContainText(
-    "Active campaigns",
-  );
-  expect(mocked.calls).toContain("GET many/staff/stats/overview");
-  expect(mocked.calls.some((call) => call.includes("platform/meta"))).toBe(
-    false,
-  );
+  await page.goto("/platform/channels-overview");
+  await expect(page.getByTestId("meta-state-not_available")).toBeVisible();
+  expect(mocked.calls.some((call) => call.includes(" many"))).toBe(false);
 });
 
 test("staff filter native leads and export one organization", async ({

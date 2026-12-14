@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
-# One-command wrapper for the unified Many + SaaS stack (LOCAL ONLY; never deploys).
+# One-command wrapper for the unified Business Mind stack (LOCAL ONLY; never deploys). Many is switched
+# off since D8 (docs/cutover/D8-SWITCH-OFF.md); its old host only redirects and forwards the Meta webhook.
 #   scripts/dev-up.sh up              start the dev stack (needs .env.unified)
-#   scripts/dev-up.sh test            throwaway no-egress stack, six e2e cases + nginx checks, then tear down (KEEP=1 leaves it running; NO_BUILD=1 reuses built images)
+#   scripts/dev-up.sh test            throwaway no-egress stack, nginx edge checks, then tear down (KEEP=1 leaves it running; NO_BUILD=1 reuses built images)
+#                                     (D8: the six Many/SaaS phase-2 webhook cases, the `driver` service, were retired with Many)
 #   scripts/dev-up.sh down [--volumes]  stop both stacks (optionally drop their volumes)
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -38,7 +40,7 @@ case "${1:-}" in
 # address (502, or another service's address), so restart it after every `up -d` (docs/RUNBOOK-DEV.md, F1).
     docker compose "${BASE[@]}" --env-file .env.unified restart nginx
     wait_healthy nginx "${BASE[@]}" --env-file .env.unified
-    echo "Up. Many: http://localhost:${UNIFIED_HTTP_PORT:-8080}  SaaS web: http://saas.localhost:${UNIFIED_HTTP_PORT:-8080}  SaaS API: http://saas-api.localhost:${UNIFIED_HTTP_PORT:-8080}"
+    echo "Up. SaaS web: http://saas.localhost:${UNIFIED_HTTP_PORT:-8080}  SaaS API: http://saas-api.localhost:${UNIFIED_HTTP_PORT:-8080}  (retired Many host http://localhost:${UNIFIED_HTTP_PORT:-8080} redirects to SaaS web)"
     ;;
   test)
     need_docker
@@ -47,7 +49,7 @@ case "${1:-}" in
     docker compose "${E2E[@]}" restart nginx
     wait_healthy nginx "${E2E[@]}"
     rc=0
-    docker compose "${E2E[@]}" run --rm --no-deps driver || rc=1
+    echo "NOTE: the Many/SaaS phase-2 webhook cases (driver) were retired in D8; running the nginx edge checks only."
     docker compose "${E2E[@]}" run --rm --no-deps nginx-checks || rc=1
     if [ "${KEEP:-}" = 1 ]; then echo "KEEP=1: stack left running (scripts/dev-up.sh down --volumes to remove)."; else
       docker compose "${E2E[@]}" down -v --remove-orphans >/dev/null 2>&1 || true

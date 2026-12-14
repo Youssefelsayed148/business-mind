@@ -76,7 +76,6 @@ def _run(job: Job, db: OrmSession, settings: Settings, storage: Storage) -> str 
 
         return run_channel_inbound(db, job, settings)
     if job.type == "channel_health_poll":
-        from app.channels.health import run_channel_health_poll
-
-        return run_channel_health_poll(db, job, settings)
+        # D8: the signed health pull to Many is retired; a job left queued finishes as a no-op.
+        return None
     return f"Unknown job type {job.type!r}."

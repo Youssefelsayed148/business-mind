@@ -3,7 +3,7 @@
  * the connected numbers under `/api/v1/tenants/{tenantId}/meta/whatsapp/...`. Every call
  * goes through `metaFetch`, so CSRF, sign-out on 401 and typed failures are shared.
  */
-import { loadMetaSdk } from "../many-channels/meta-sdk";
+import { loadMetaSdk } from "./meta-sdk";
 import { metaFetch, tenantMetaPath } from "./client";
 import type { MetaAccount, WhatsappNumber } from "./types";
 

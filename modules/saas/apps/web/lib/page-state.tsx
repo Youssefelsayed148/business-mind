@@ -5,8 +5,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 
-import type { ManyFailure } from "./many";
-import { MANY_FAILURE_MESSAGE } from "./many";
+import { PAGE_FAILURE_MESSAGE, type PageFailure } from "./page-failure";
 import { Empty, Loading, Notice } from "./ui";
 
 export type PageStatus =
@@ -14,7 +13,7 @@ export type PageStatus =
   | { kind: "ready" }
   /** Nothing to show yet: one sentence and, when the role may, one action. */
   | { kind: "empty"; message: string; action?: ReactNode }
-  | { kind: "failed"; failure: ManyFailure; onRetry?: () => void };
+  | { kind: "failed"; failure: PageFailure; onRetry?: () => void };
 
 export function PageState({
   status,
@@ -47,11 +46,11 @@ function FailureView({
   onRetry,
   homeHref,
 }: {
-  failure: ManyFailure;
+  failure: PageFailure;
   onRetry?: () => void;
   homeHref: string;
 }) {
-  const message = MANY_FAILURE_MESSAGE[failure];
+  const message = PAGE_FAILURE_MESSAGE[failure];
   // A 403 is a state of the page, not a toast: say why and link home.
   if (failure === "forbidden" || failure === "not_available") {
     return (

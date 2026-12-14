@@ -35,7 +35,6 @@ from tests.helpers import logged_in, seeded_tenant
 
 CHANNEL_PLATFORM_ROUTE_ROLES = {
     ("GET", "/api/v1/platform/channel-connections"): "platform_staff_only",
-    ("POST", "/api/v1/platform/channel-connections"): "platform_staff_only",
     ("GET", "/api/v1/platform/channel-connections/{connection_id}"): "platform_staff_only",
     ("PATCH", "/api/v1/platform/channel-connections/{connection_id}"): "platform_staff_only",
     (
@@ -49,14 +48,6 @@ CHANNEL_PLATFORM_ROUTE_ROLES = {
     (
         "POST",
         "/api/v1/platform/channel-connections/{connection_id}/revoke",
-    ): "platform_staff_only",
-    (
-        "POST",
-        "/api/v1/platform/channel-connections/{connection_id}/rotate-secret",
-    ): "platform_staff_only",
-    (
-        "POST",
-        "/api/v1/platform/channel-connections/{connection_id}/check-health",
     ): "platform_staff_only",
 }
 

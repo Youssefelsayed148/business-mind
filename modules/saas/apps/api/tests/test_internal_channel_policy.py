@@ -161,44 +161,6 @@ def test_public_dns_still_allowed() -> None:
     policy.check_addresses("https://public.example", ["8.8.8.8"])
 
 
-def test_saas_validation_and_pinning(monkeypatch: pytest.MonkeyPatch) -> None:
-    import socket
-
-    from app.channels import outbound
-    from app.core.config import Settings
-
-    settings = Settings(_env_file=None, environment="production")  # type: ignore[call-arg]
-    monkeypatch.setattr(socket, "getaddrinfo", lambda *a, **k: [(2, 1, 6, "", ("172.30.0.4", 443))])
-    url, hostname = outbound.resolve_target("https://many-api", settings)
-    assert url.host == "172.30.0.4" and hostname == "many-api"
-    with pytest.raises(outbound.UnsafeTarget):
-        outbound.resolve_target("https://other-api", settings)
-    monkeypatch.setattr(policy, "HOSTS", frozenset())
-    with pytest.raises(outbound.UnsafeTarget):
-        outbound.resolve_target("https://many-api", settings)
-
-
-def test_redirect_not_followed(monkeypatch: pytest.MonkeyPatch) -> None:
-    import httpx
-
-    from app.channels import outbound
-
-    seen: list[str] = []
-
-    def handler(request: httpx.Request) -> httpx.Response:
-        seen.append(str(request.url))
-        return httpx.Response(302, headers={"Location": "http://other-api/steal"})
-
-    original = httpx.Client
-    monkeypatch.setattr(
-        httpx, "Client", lambda **kwargs: original(transport=httpx.MockTransport(handler), **kwargs)
-    )
-    with outbound._client() as client:
-        response = client.post("http://many-api/start", content=b"fake")
-    assert response.status_code == 302
-    assert seen == ["http://many-api/start"]
-
-
 def test_startup_validation_and_warning() -> None:
     import subprocess
     import sys

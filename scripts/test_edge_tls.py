@@ -57,11 +57,11 @@ class InternalPki(unittest.TestCase):
                 tls.send(b"x")
 
     def test_service_certificate_verifies_for_its_own_name_with_the_private_ca(self) -> None:
-        self._connect(self._serve_once("many-api"), "many-api", self.pki / "ca.pem")
+        self._connect(self._serve_once("saas-api"), "saas-api", self.pki / "ca.pem")
 
     def test_wrong_service_name_is_refused(self) -> None:
         with self.assertRaises(ssl.SSLCertVerificationError):
-            self._connect(self._serve_once("many-api"), "saas-api", self.pki / "ca.pem")
+            self._connect(self._serve_once("saas-api"), "many-api", self.pki / "ca.pem")
 
     def test_without_the_private_ca_it_is_refused(self) -> None:
         with self.assertRaises(ssl.SSLCertVerificationError):
@@ -75,8 +75,14 @@ class InternalPki(unittest.TestCase):
     def test_check_script_catches_a_swapped_certificate(self) -> None:
         check = [str(ROOT / "scripts/tls/check_internal_pki.sh"), str(self.pki)]
         self.assertEqual(subprocess.run(check, capture_output=True).returncode, 0)
-        (self.pki / "many-api.pem").write_bytes((self.pki / "saas-api.pem").read_bytes())
+        # A certificate issued for another name (here the CA itself) in place of saas-api.pem.
+        (self.pki / "saas-api.pem").write_bytes((self.pki / "ca.pem").read_bytes())
         self.assertEqual(subprocess.run(check, capture_output=True).returncode, 1)
+
+    def test_only_the_saas_api_certificate_is_issued(self) -> None:
+        self.assertTrue((self.pki / "saas-api.pem").exists())
+        self.assertFalse((self.pki / "many-api.pem").exists())
+        self.assertFalse((self.pki / "many-api.key").exists())
 
     def test_ca_key_is_not_next_to_the_mounted_files(self) -> None:
         self.assertFalse((self.pki / "ca.key").exists())
@@ -90,7 +96,7 @@ class NginxAcceptsTheTemplate(unittest.TestCase):
         self.addCleanup(shutil.rmtree, tmp, True)
         pki = _pki(tmp)
         (tmp / "le/live/edge").mkdir(parents=True)
-        for src, dst in (("many-api.pem", "fullchain.pem"), ("many-api.key", "privkey.pem")):
+        for src, dst in (("saas-api.pem", "fullchain.pem"), ("saas-api.key", "privkey.pem")):
             shutil.copy(pki / src, tmp / "le/live/edge" / dst)
         https = mode == "https"
         tls_upstream = mode in ("https", "proxied")
@@ -100,7 +106,7 @@ class NginxAcceptsTheTemplate(unittest.TestCase):
         for key, value in HOSTS.items():
             text = text.replace("${" + key + "}", value)
         text = text.replace("${UPSTREAM_SCHEME}", "https" if tls_upstream else "http")
-        for name in ("many-api", "saas-api", "many-dashboard", "saas-web"):
+        for name in ("saas-api", "saas-web"):
             text = text.replace(f"server {name}:", "server 127.0.0.1:")
         confs = [text]
         if https:

@@ -25,8 +25,9 @@ env_names_with_placeholder() { # prints NAMES (never values) whose value still c
 env_defines() { # exit 0 if the file defines NAME (a non-comment NAME= line); prints nothing
   grep -qE "^$2=" "$1"
 }
-# Which product owns each secret. Used to keep Many keys out of SaaS containers and the reverse.
+# Secrets that belonged to Many (switched off in D8). The SaaS API reads none of these names, so one
+# found in .env.saas (or .env.unified) is a leftover copied from Many and is refused. Not listed:
+# META_WEBHOOK_VERIFY_TOKEN, which the native Meta engine reads from .env.saas
+# (modules/saas/apps/api/app/core/config.py, meta_webhook_verify_token).
 MANY_ONLY_NAMES=(JWT_SECRET APP_SECRET_KEY TOKEN_ENCRYPTION_KEY META_APP_SECRET FACEBOOK_APP_SECRET OPENAI_API_KEY SSO_PUBLIC_KEYS)
-# Same name in both products (each reads its own file): checked only against the compose-only file.
-SHARED_NAMES=(META_WEBHOOK_VERIFY_TOKEN)
-SAAS_ONLY_NAMES=(META_APP_SECRETS META_TOKEN_ENCRYPTION_KEYS BILLING_WEBHOOK_SECRET CHANNEL_SECRET_ENCRYPTION_KEYS CHAT_OPENAI_API_KEY CHAT_OPENAI_MODEL SSO_SIGNING_KEY_PEM MFA_SECRET_ENCRYPTION_KEYS DATA_UNIFICATION_ENABLED)
+SAAS_ONLY_NAMES=(META_WEBHOOK_VERIFY_TOKEN META_APP_SECRETS META_TOKEN_ENCRYPTION_KEYS BILLING_WEBHOOK_SECRET CHANNEL_SECRET_ENCRYPTION_KEYS CHAT_OPENAI_API_KEY CHAT_OPENAI_MODEL SSO_SIGNING_KEY_PEM MFA_SECRET_ENCRYPTION_KEYS DATA_UNIFICATION_ENABLED)

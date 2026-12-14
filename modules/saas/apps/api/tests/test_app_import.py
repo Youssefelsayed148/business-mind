@@ -20,7 +20,7 @@ API_ROOT = Path(__file__).resolve().parents[1]
         "app.main",
         "app.channels.router",
         "app.channels.outbound",
-        "app.identity.many_proxy",
+        "app.assistant.automations",
     ],
 )
 def test_module_imports_first_in_a_fresh_process(module: str) -> None:

@@ -1,7 +1,7 @@
 """Reviewed authorization declarations. The tenant dependency enforces this metadata."""
 
 # Phase D2b native WhatsApp outreach: (method, path under .../meta/whatsapp, permission).
-# Like Many (and the Many proxy in app/identity/many_routes.py), reads need Admin too:
+# Like Many did (and its retired SaaS proxy allowlist, removed in D8), reads need Admin too:
 # contact lists carry phone numbers. Legacy minimum role is "admin" for every entry.
 _WA_OUTREACH = "/api/v1/tenants/{tenant_id}/meta/whatsapp"
 _WA_OUTREACH_ROUTES: tuple[tuple[str, str, str], ...] = (

@@ -1,7 +1,8 @@
 /**
  * Phase C client parity fixes from the A2 walk (docs/A2-WALK.md), with a MOCKED API
  * (tests/meta-fixtures.ts) and, for WhatsApp connect, a stubbed Facebook SDK (window.FB):
- * no database, worker, Many or Meta. It does not prove the API routes
+ * no database, worker, Many or Meta (Many is switched off, D8). It does not prove
+ * the API routes
  * (tests/test_meta_whatsapp_*.py and tests/test_pa_exit_demo.py do).
  *
  * Screenshots (scale 1) go to PC_SHOTS_DIR when it is set (docs/ui-screenshots/pc/).
@@ -122,17 +123,6 @@ async function setupWhatsapp(page: Page, options: WaOptions = {}) {
     calls: options.calls,
     extra: async (route, path) => {
       const method = route.request().method();
-      // Many proxy (flag off): empty lists, organization-wide view off.
-      if (path === `many/orgs/${META_TENANT}/org-channels/accounts`) {
-        await route.fulfill(
-          json({ error: { code: "NOT_FOUND", message: "no" } }, 404),
-        );
-        return true;
-      }
-      if (path.startsWith(`many/orgs/${META_TENANT}/`)) {
-        await route.fulfill(json([]));
-        return true;
-      }
       if (path === `${WA}/accounts` && method === "GET") {
         if (failures > 0) {
           failures -= 1;
@@ -215,10 +205,8 @@ test("Channels with the native flag on: WhatsApp numbers with health, no Many ca
   await expect(card.getByTestId(`meta-whatsapp-delete-${NUMBER.id}`)).toBeVisible();
   await expect(page.getByTestId("meta-instagram-accounts")).toBeVisible();
   await expect(page.getByTestId("meta-facebook-pages")).toBeVisible();
-  // The Many proxy section is gone with the native engine on.
-  await expect(page.getByTestId("channels-page")).toHaveCount(0);
   await expect(page.getByText("This page is not available yet.")).toHaveCount(0);
-  expect(calls.filter((call) => call.includes(" many/"))).toEqual([]);
+  expect(calls.filter((call) => call.includes(" many"))).toEqual([]);
   await shot(page, "03-channels-native-whatsapp");
 
   await card.getByTestId(`meta-whatsapp-disconnect-${NUMBER.id}`).click();
@@ -247,16 +235,16 @@ test("Channels WhatsApp: a viewer reads only; a failed load retries", async ({
   ).toHaveCount(0);
 });
 
-test("Channels with the flag off keeps the Many sections and makes no native call", async ({
+test("Channels with the flag off says it is not available and makes no Many call", async ({
   page,
 }) => {
   const calls: string[] = [];
   await setupWhatsapp(page, { metaNative: false, calls });
   await page.goto(URL_CHANNELS);
-  await expect(page.getByTestId("channels-page")).toBeVisible();
-  await expect(page.getByTestId("meta-whatsapp-numbers")).toHaveCount(0);
-  expect(calls.filter((call) => call.includes("/meta/"))).toEqual([]);
-  expect(calls).toContain(`GET many/orgs/${META_TENANT}/whatsapp/accounts`);
+  await expect(page.getByTestId("channels-native")).toBeVisible();
+  await expect(page.getByTestId("meta-state-not_available").first()).toBeVisible();
+  await expect(page.getByTestId(`meta-account-${NUMBER.id}`)).toHaveCount(0);
+  expect(calls.filter((call) => call.includes(" many"))).toEqual([]);
 });
 
 // --- WhatsApp Embedded Signup (stubbed SDK; no script from Meta is loaded) -------------------

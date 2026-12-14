@@ -441,7 +441,7 @@ export function AppShell({
                   (link) =>
                     sectionFor(link) === SHORTCUTS && pathname === link.href,
                 ) ||
-                /^\/platform\/(members|bots|change-requests|channels|many|leads|messages|logs|instagram)/.test(
+                /^\/platform\/(members|bots|change-requests|channels|channels-overview|leads|messages|logs|instagram)/.test(
                   pathname,
                 );
               return (

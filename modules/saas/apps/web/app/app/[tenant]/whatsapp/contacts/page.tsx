@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 
 import { PageState } from "@/lib/page-state";
-import { useManyData } from "@/lib/use-many";
+import { usePageData } from "@/lib/use-page-data";
 import {
   Button,
   ConfirmAction,
@@ -38,7 +38,7 @@ type ImportResult = {
 };
 
 export default function WhatsappContactsPage() {
-  const { tenantId, account, notify, native, outreach } = useWhatsapp();
+  const { tenantId, account, notify, outreach } = useWhatsapp();
   const [searchInput, setSearchInput] = useState("");
   const [search, setSearch] = useState("");
   const [consent, setConsent] = useState("");
@@ -52,11 +52,11 @@ export default function WhatsappContactsPage() {
   }, [searchInput]);
 
   const query = useMemo(
-    () => JSON.stringify([native, account.id, search, consent]),
-    [native, account.id, search, consent],
+    () => JSON.stringify([account.id, search, consent]),
+    [account.id, search, consent],
   );
 
-  const { data, status, reload } = useManyData<{ items: WhatsappContact[] }>(
+  const { data, status, reload } = usePageData<{ items: WhatsappContact[] }>(
     () => outreach.listContacts({ accountId: account.id, search, consent }),
     query,
     {
@@ -213,7 +213,7 @@ function ContactDetail({
   notify: (message: string) => void;
 }) {
   const { tenantId, outreach } = useWhatsapp();
-  const { data, status, reload } = useManyData<WhatsappContactDetail>(
+  const { data, status, reload } = usePageData<WhatsappContactDetail>(
     () => outreach.getContact(id),
     id,
   );

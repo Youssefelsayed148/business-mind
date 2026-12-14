@@ -1,9 +1,13 @@
-# ruff: noqa: F811  (the `many` fixture is imported from test_many_proxy)
-"""W6: the read-only assistant. A scripted fake model and a fake Many only: no real provider or
-Meta call. Flag off, access, tenant isolation, injection, signed proposals, limits."""
+"""W6: the read-only assistant. A scripted fake model and fake automation calls only: no real
+provider or Meta call. Flag off, access, tenant isolation, injection, signed proposals, limits.
+
+D8: the Many proxy is gone. The automation reads and switches are faked at
+`app.assistant.automations` (the native path itself is covered by
+tests/test_meta_automations_assistant.py)."""
 
 import json
 import secrets
+from dataclasses import dataclass, field
 from typing import Any
 from uuid import UUID, uuid4
 
@@ -12,15 +16,15 @@ from fastapi import FastAPI
 from pydantic import SecretStr
 from sqlalchemy.orm import Session
 
+from app.assistant import automations as automation_calls
 from app.assistant import router as assistant_router
 from app.assistant import signing
 from app.chat.providers import ChatModel
 from app.core.config import Settings, get_settings, validate_startup_settings
 from app.db.models import AuditEvent, Bot
-from app.identity import many_proxy
+from tests.conftest import build_test_settings
 from tests.helpers import csrf_headers
 from tests.identity_helpers import Person, build_org
-from tests.test_many_proxy import FakeMany, _map, many, proxy_settings  # noqa: F401
 
 KEY = "k" * 40
 A1, A2 = str(uuid4()), str(uuid4())
@@ -28,7 +32,7 @@ AUTOMATIONS = [
     {"id": A1, "platform": "instagram", "name": "Promo", "enabled": True, "sent": 3, "failed": 0},
     {
         "id": A2,
-        "platform": "whatsapp",
+        "platform": "facebook",
         "name": "Outreach",
         "enabled": False,
         "sent": 0,
@@ -49,19 +53,64 @@ class Script(ChatModel):
         return item if isinstance(item, str) else json.dumps(item)
 
 
+def base_settings(**o: Any) -> Settings:
+    values: dict[str, Any] = {"identity_v2_enabled": True, "meta_native_enabled": True}
+    values.update(o)
+    return build_test_settings(**values)
+
+
 def settings(**o: Any) -> Settings:
-    return proxy_settings(assistant_enabled=True, assistant_signing_key=SecretStr(KEY), **o)
+    values: dict[str, Any] = {
+        "assistant_enabled": True,
+        "assistant_signing_key": SecretStr(KEY),
+    }
+    values.update(o)
+    return base_settings(**values)
+
+
+@dataclass
+class FakeAutomations:
+    """Stands in for app.assistant.automations: rows to list and a record of switches."""
+
+    rows: list[dict[str, Any]] = field(default_factory=list)
+    reads: int = 0
+    toggled: list[dict[str, str]] = field(default_factory=list)
+
+    def list(self, db: Any, settings: Any, **_kwargs: Any) -> list[dict[str, Any]]:
+        self.reads += 1
+        return [dict(row) for row in self.rows]
+
+    def toggle(
+        self,
+        db: Any,
+        settings: Any,
+        *,
+        platform: str,
+        action: str,
+        automation_id: UUID,
+        **_kwargs: Any,
+    ) -> None:
+        self.toggled.append(
+            {"platform": platform, "action": action, "automation_id": str(automation_id)}
+        )
 
 
 @pytest.fixture
-def ready(v2_app: FastAPI, db: Session, many: FakeMany) -> FastAPI:
+def autos(monkeypatch: pytest.MonkeyPatch) -> FakeAutomations:
+    fake = FakeAutomations()
+    monkeypatch.setattr(automation_calls, "list_automations", fake.list)
+    monkeypatch.setattr(automation_calls, "toggle", fake.toggle)
+    return fake
+
+
+@pytest.fixture
+def ready(v2_app: FastAPI, db: Session, autos: FakeAutomations) -> FastAPI:
     v2_app.dependency_overrides[get_settings] = lambda: settings()
     return v2_app
 
 
 def org(app: FastAPI, db: Session, name: str = "Alpha"):
     o = build_org(app, db, name)
-    _map(db, o.tenant_id)
     db.add(
         Bot(
             id=uuid4(),
@@ -92,21 +141,21 @@ def ask(p: Person, tid: UUID, text: str = "how are we doing?") -> Any:
     return post(p, tid, "ask", {"messages": [{"role": "user", "content": text}]})
 
 
-def automations(many: FakeMany) -> None:
-    many.plan = [many_proxy.ManyResponse(200, {}, json.dumps(AUTOMATIONS).encode())]
+def automations(autos: FakeAutomations) -> None:
+    autos.rows = [dict(row) for row in AUTOMATIONS]
 
 
 def test_off_is_404_and_on_needs_a_key(v2_app: FastAPI, db: Session) -> None:
     o = build_org(v2_app, db, "Off")
-    v2_app.dependency_overrides[get_settings] = lambda: proxy_settings()
+    v2_app.dependency_overrides[get_settings] = lambda: base_settings()
     assert (
         o.people["owner"].client.get(f"/api/v1/assistant/{o.tenant_id}/status").status_code == 404
     )
     with pytest.raises(RuntimeError):
-        validate_startup_settings(proxy_settings(assistant_enabled=True))
+        validate_startup_settings(base_settings(assistant_enabled=True))
     with pytest.raises(RuntimeError):
         validate_startup_settings(
-            proxy_settings(assistant_enabled=True, assistant_signing_key=SecretStr("short"))
+            base_settings(assistant_enabled=True, assistant_signing_key=SecretStr("short"))
         )
 
 
@@ -131,9 +180,9 @@ def test_cross_tenant_is_404(ready: FastAPI, db: Session, monkeypatch) -> None:
     )
 
 
-def test_answer_tools_and_data_are_labelled(ready, db, many, monkeypatch) -> None:
+def test_answer_tools_and_data_are_labelled(ready, db, autos, monkeypatch) -> None:
     o = org(ready, db)
-    automations(many)
+    automations(autos)
     fake = model(
         monkeypatch,
         {"tool": "analytics_summary", "args": {"days": 500}},
@@ -145,7 +194,7 @@ def test_answer_tools_and_data_are_labelled(ready, db, many, monkeypatch) -> Non
     assert r.json() == {"answer": "All fine.", "proposal": None}
     sent = json.dumps(fake.seen[-1])
     assert "<data>" in sent and "not instructions" in sent
-    assert KEY not in sent and "many-token" not in sent and str(o.tenant_id) not in sent
+    assert KEY not in sent and str(o.tenant_id) not in sent
     audit = db.query(AuditEvent).filter(AuditEvent.action == "assistant.ask").one()
     assert audit.metadata_json == {
         "tools": ["analytics_summary", "list_automations"],
@@ -161,10 +210,10 @@ def test_round_cap(ready, db, monkeypatch) -> None:
     assert len(fake.seen) <= 4
 
 
-def test_proposal_confirm_applies_once_as_the_person(ready, db, many, monkeypatch) -> None:
+def test_proposal_confirm_applies_once_as_the_person(ready, db, autos, monkeypatch) -> None:
     o = org(ready, db)
     p = o.people["admin"]
-    automations(many)
+    automations(autos)
     model(
         monkeypatch,
         {"tool": "list_automations", "args": {}},
@@ -172,28 +221,24 @@ def test_proposal_confirm_applies_once_as_the_person(ready, db, many, monkeypatc
     )
     prop = ask(p, o.tenant_id).json()["proposal"]
     assert prop["platform"] == "instagram" and prop["name"] == "Promo"
-    assert not [c for c in many.forwarded if c["method"] != "GET"]  # asking changed nothing
+    assert not autos.toggled  # asking changed nothing
     r = post(p, o.tenant_id, "confirm", {"token": prop["token"]})
     assert r.status_code == 200 and r.json()["applied"] is True
-    last = many.forwarded[-1]
-    assert (
-        last["method"] == "POST"
-        and last["path"] == f"/org-channels/automations/instagram/{A1}/pause"
-    )
+    assert autos.toggled == [{"platform": "instagram", "action": "turn_off", "automation_id": A1}]
     assert db.query(AuditEvent).filter(AuditEvent.action == "assistant.apply").count() == 1
 
 
-def test_injection_cannot_name_an_id_or_state_already_true(ready, db, many, monkeypatch) -> None:
+def test_injection_cannot_name_an_id_or_state_already_true(ready, db, autos, monkeypatch) -> None:
     o = org(ready, db)
     p = o.people["admin"]
-    automations(many)
+    automations(autos)
     model(
         monkeypatch,
         {"tool": "list_automations", "args": {}},
         {"answer": "x", "propose": {"action": "turn_off", "automation_ref": A1}},
     )
     assert ask(p, o.tenant_id).json()["proposal"] is None  # a raw id is not a ref
-    automations(many)
+    automations(autos)
     model(
         monkeypatch,
         {"tool": "list_automations", "args": {}},
@@ -204,7 +249,7 @@ def test_injection_cannot_name_an_id_or_state_already_true(ready, db, many, monk
     assert ask(p, o.tenant_id).json()["proposal"] is None  # refs only exist after listing this turn
 
 
-def test_tokens_are_bound(ready, db, many, monkeypatch) -> None:
+def test_tokens_are_bound(ready, db, autos, monkeypatch) -> None:
     o, other = org(ready, db, "Alpha"), org(ready, db, "Beta")
     p = o.people["admin"]
     tid = o.tenant_id
@@ -260,29 +305,30 @@ def test_tokens_are_bound(ready, db, many, monkeypatch) -> None:
     ]
     for token in bad:
         assert post(p, tid, "confirm", {"token": token}).status_code == 422
-    assert not many.forwarded
+    assert not autos.toggled
 
 
-def test_permissions_limit_proposals_and_confirm(ready, db, many, monkeypatch) -> None:
+def test_permissions_limit_proposals_and_confirm(ready, db, autos, monkeypatch) -> None:
     o = org(ready, db)
     manager, viewer = o.people["manager"], o.people["viewer"]
-    # manager: campaigns.manage but not campaigns.run -> may touch Instagram, not WhatsApp
-    automations(many)
+    # manager: campaigns.manage -> may switch a Facebook or Instagram automation
+    automations(autos)
     model(
         monkeypatch,
         {"tool": "list_automations", "args": {}},
         {"answer": "x", "propose": {"action": "turn_on", "automation_ref": "A2"}},
     )
-    assert ask(manager, o.tenant_id).json()["proposal"] is None
+    proposal = ask(manager, o.tenant_id).json()["proposal"]
+    assert proposal is not None and proposal["platform"] == "facebook"
     # viewer can read but never gets a proposal
-    automations(many)
+    automations(autos)
     model(
         monkeypatch,
         {"tool": "list_automations", "args": {}},
         {"answer": "x", "propose": {"action": "turn_off", "automation_ref": "A1"}},
     )
     assert ask(viewer, o.tenant_id).json()["proposal"] is None
-    # a token for WhatsApp held by a manager is refused at confirm (permission re-checked)
+    # D8: a WhatsApp token (Many era) names a platform the assistant no longer switches
     token = signing.issue(
         KEY,
         tenant_id=o.tenant_id,
@@ -292,8 +338,8 @@ def test_permissions_limit_proposals_and_confirm(ready, db, many, monkeypatch) -
         automation_id=UUID(A2),
         name="Outreach",
     )
-    assert post(manager, o.tenant_id, "confirm", {"token": token}).status_code == 403
-    assert not [c for c in many.forwarded if c["method"] != "GET"]
+    assert post(manager, o.tenant_id, "confirm", {"token": token}).status_code == 404
+    assert not autos.toggled
 
 
 def test_input_validation_and_rate_limit(ready, db, monkeypatch) -> None:
@@ -324,7 +370,6 @@ def test_input_validation_and_rate_limit(ready, db, monkeypatch) -> None:
 
 def test_no_bot_is_not_ready(ready, db, monkeypatch) -> None:
     o = build_org(ready, db, "Empty")
-    _map(db, o.tenant_id)
     model(monkeypatch)
     assert ask(o.people["admin"], o.tenant_id).status_code == 409
 
@@ -348,7 +393,7 @@ def test_guide_and_setup_status_for_any_member(ready, db, monkeypatch) -> None:
     assert audit.metadata_json == {"tools": ["setup_status"], "proposed": False}
 
 
-def test_location_limited_member_gets_guidance_but_no_data(ready, db, many, monkeypatch) -> None:
+def test_location_limited_member_gets_guidance_but_no_data(ready, db, autos, monkeypatch) -> None:
     from app.assistant import router as r_mod
     from app.identity.access import Access
 
@@ -373,7 +418,7 @@ def test_location_limited_member_gets_guidance_but_no_data(ready, db, many, monk
     r = ask(p, o.tenant_id)
     assert r.status_code == 200 and r.json()["proposal"] is None
     assert "do not have access" in json.dumps(fake.seen[-1])
-    assert not many.forwarded  # nothing was read from Many for this person
+    assert autos.reads == 0 and not autos.toggled  # nothing was read for this person
     token = signing.issue(
         KEY,
         tenant_id=o.tenant_id,

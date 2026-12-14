@@ -6,7 +6,8 @@ import { promoteToStaff } from "./staff-helpers";
 /**
  * Phase 5D and 5E: the combined overview on the people page and the combined audit trail for
  * staff. Sign-in is real; the new routes are faked in the browser (they answer 404 while their
- * flag is off, and the API behaviour is covered by the API tests).
+ * flag is off, and the API behaviour is covered by the API tests). D8: the Many logs page and
+ * its "Combined audit trail" link are gone; the audit trail stays in the staff menu.
  */
 
 const OVERVIEW = {
@@ -135,38 +136,6 @@ test("staff see the combined audit trail with a source on every row", async ({
   await expect
     .poll(() => asked.some((q) => q.includes("source=saas")))
     .toBe(true);
-});
-
-test("the logs page links to the audit trail only when it answers", async ({
-  page,
-}) => {
-  const email = uniqueEmail("p5e-logs");
-  await registerAdmin(page, "P5E-logs", { email });
-  promoteToStaff(email);
-  await page.route("**/api/v1/many/staff/**", (route) =>
-    route.fulfill({ json: [] }),
-  );
-  await page.route("**/api/v1/platform/combined-audit**", (route) =>
-    route.fulfill({
-      json: { items: [], many_unavailable: false, notes: [] },
-    }),
-  );
-  await page.goto("/platform/logs");
-  await expect(
-    page.getByRole("link", { name: "Combined audit trail" }),
-  ).toBeVisible();
-  await page.unroute("**/api/v1/platform/combined-audit**");
-  await page.route("**/api/v1/platform/combined-audit**", (route) =>
-    route.fulfill({
-      status: 404,
-      json: { error: { code: "NOT_FOUND", message: "no" } },
-    }),
-  );
-  await page.reload();
-  await expect(page.getByRole("heading", { name: "Logs" })).toBeVisible();
-  await expect(
-    page.getByRole("link", { name: "Combined audit trail" }),
-  ).toHaveCount(0);
 });
 
 test("without the audit view a direct visit says so", async ({ page }) => {
