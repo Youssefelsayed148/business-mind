@@ -28,6 +28,7 @@ from app.core.config import Settings, get_settings
 from app.core.errors import ApiError
 from app.db.models import Invitation, Membership, ProvisioningRequest, Tenant, User
 from app.quotas.plans import PLAN_LABELS
+from app.tenants.service import require_no_organization
 
 ADMIN_INVITATION_EXPIRY_DAYS = 7  # docs/14 §19 default
 _MAX_FILES = 20
@@ -208,6 +209,9 @@ class ProvisioningService:
             raise ApiError(422, "VALIDATION_ERROR", "A bot name is required for signup.")
         mode = "self_service"
         payload_hash = _hash_payload(payload, [])
+        # Same lock as POST /tenants, taken before the replay check so that a concurrent
+        # retry still gets the first request's answer.
+        self.db.execute(select(User.id).where(User.id == actor.id).with_for_update(key_share=True))
         prior = self._existing(
             mode=mode, idempotency_key=idempotency_key, payload_hash=payload_hash, actor=actor
         )
@@ -219,15 +223,7 @@ class ProvisioningService:
                 "result": _public_result(prior.result),
                 "replayed": True,
             }
-        already_member = self.db.execute(
-            select(Membership.tenant_id)
-            .where(Membership.user_id == actor.id, Membership.status == "active")
-            .limit(1)
-        ).first()
-        if already_member is not None:
-            raise ApiError(
-                409, "ALREADY_PROVISIONED", "This account already belongs to an organization."
-            )
+        require_no_organization(self.db, actor.id)
         row = ProvisioningRequest(
             id=generate_request_id(),
             actor_user_id=actor.id,

@@ -3,20 +3,19 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 
+import {
+  RECORD_TITLE,
+  RecordCount,
+  RecordName,
+  RecordTable,
+} from "@/components/app/record-table";
 import { manyRequest } from "@/lib/many";
 import { useMetaNative } from "@/lib/meta";
 import { MetaLoading, WhatsappCampaignsPanel } from "@/lib/meta/components";
 import { PageState } from "@/lib/page-state";
 import { useManyData } from "@/lib/use-many";
+import { Button, Card, LinkButton, PageHeader, StatusBadge } from "@/lib/ui";
 import {
-  Button,
-  DataTable,
-  LinkButton,
-  PageHeader,
-  StatusBadge,
-} from "@/lib/ui";
-import {
-  formatDate,
   statusLabel,
   statusTone,
   type WhatsappCampaign,
@@ -84,61 +83,90 @@ function ManyWhatsappCampaigns() {
       />
       <PageState status={status} homeHref={`/app/${tenantId}`}>
         {data && (
-          <DataTable
-            data-testid="wa-campaigns-table"
-            caption="WhatsApp campaigns"
-            rows={data.campaigns}
-            rowKey={(row) => row.id}
-            columns={[
-              {
-                key: "name",
-                header: "Campaign",
-                cell: (row) => (
-                  <Link
-                    href={`${base}/campaigns/${row.id}`}
-                    dir="auto"
-                    data-testid={`wa-campaign-${row.id}`}
-                  >
-                    {row.name}
-                  </Link>
-                ),
-              },
-              {
-                key: "template",
-                header: "Template",
-                cell: (row) => (
-                  <span dir="auto">
-                    {names[row.template_id] || "Unknown template"}
-                  </span>
-                ),
-              },
-              {
-                key: "status",
-                header: "Status",
-                cell: (row) => (
-                  <StatusBadge value={row.status} tone={statusTone(row.status)}>
-                    {statusLabel(row.status)}
-                  </StatusBadge>
-                ),
-              },
-              {
-                key: "recipients",
-                header: "Recipients",
-                cell: (row) => row.total_recipients,
-              },
-              {
-                key: "progress",
-                header: "Progress",
-                cell: (row) =>
-                  `${row.sent_count} sent · ${row.failed_count} failed · ${row.skipped_count} skipped`,
-              },
-              {
-                key: "created",
-                header: "Created",
-                cell: (row) => formatDate(row.created_at),
-              },
-            ]}
-          />
+          <Card
+            title="All campaigns"
+            actions={
+              <RecordCount count={data.campaigns.length} noun="campaign" />
+            }
+          >
+            <div data-testid="wa-campaigns-table">
+              <RecordTable
+                caption="WhatsApp campaigns"
+                rows={data.campaigns}
+                rowKey={(row) => row.id}
+                rowHref={(row) => `${base}/campaigns/${row.id}`}
+                columns={[
+                  {
+                    key: "name",
+                    header: "Campaign",
+                    cell: (row) => (
+                      <RecordName
+                        name={row.name}
+                        title={
+                          <Link
+                            href={`${base}/campaigns/${row.id}`}
+                            dir="auto"
+                            data-testid={`wa-campaign-${row.id}`}
+                            data-slot="record-link"
+                            className={RECORD_TITLE}
+                          >
+                            {row.name}
+                          </Link>
+                        }
+                        details={
+                          <span className="text-xs text-muted-foreground md:hidden">
+                            {row.sent_count} of {row.total_recipients} sent
+                          </span>
+                        }
+                      />
+                    ),
+                  },
+                  {
+                    key: "template",
+                    header: "Template",
+                    className: "hidden lg:table-cell",
+                    cell: (row) => (
+                      <span dir="auto">
+                        {names[row.template_id] || "Unknown template"}
+                      </span>
+                    ),
+                  },
+                  {
+                    key: "status",
+                    header: "Status",
+                    cell: (row) => (
+                      <StatusBadge
+                        value={row.status}
+                        tone={statusTone(row.status)}
+                      >
+                        {statusLabel(row.status)}
+                      </StatusBadge>
+                    ),
+                  },
+                  {
+                    key: "recipients",
+                    header: "Recipients",
+                    className: "hidden sm:table-cell",
+                    cell: (row) => row.total_recipients,
+                  },
+                  {
+                    key: "progress",
+                    header: "Progress",
+                    className: "hidden whitespace-normal md:table-cell",
+                    cell: (row) =>
+                      `${row.sent_count} sent · ${row.failed_count} failed · ${row.skipped_count} skipped`,
+                  },
+                  {
+                    key: "created",
+                    header: "Created",
+                    className: "hidden text-muted-foreground xl:table-cell",
+                    cell: (row) =>
+                      new Date(row.created_at).toLocaleDateString(),
+                  },
+                ]}
+              />
+            </div>
+          </Card>
         )}
       </PageState>
     </>

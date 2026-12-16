@@ -1,10 +1,13 @@
 """P1-03: tenants — create/get, slug validation, hidden-resource 404s."""
 
 from typing import Any
+from uuid import UUID
 
 from fastapi.testclient import TestClient
+from sqlalchemy import text
 from sqlalchemy.orm import Session as OrmSession
 
+from app.db.models import Membership
 from tests.conftest import csrf_headers
 from tests.helpers import audit_actions, create_tenant, logged_in, make_bot
 
@@ -195,3 +198,64 @@ def test_bots_of_other_tenant_are_hidden_on_every_endpoint(app: Any, db: OrmSess
         assert member.get(single).status_code == 200
     finally:
         cleanup(member, outsider)
+
+
+# --- one organization per client account --------------------------------------------------------
+
+
+def _post_tenant(client: TestClient, name: str) -> Any:
+    return client.post("/api/v1/tenants", json={"name": name}, headers=csrf_headers(client))
+
+
+def test_a_second_organization_is_refused(app: Any, db: OrmSession) -> None:
+    client, payload = logged_in(app, "one-org@example.com")
+    try:
+        assert _post_tenant(client, "First").status_code == 201
+        refused = _post_tenant(client, "Second")
+        assert refused.status_code == 409
+        assert refused.json()["error"]["code"] == "ALREADY_PROVISIONED"
+        memberships = client.get("/api/v1/auth/me").json()["memberships"]
+        assert [m["tenant_name"] for m in memberships] == ["First"]
+        assert db.scalar(text("SELECT count(*) FROM tenants WHERE name = 'Second'")) == 0
+    finally:
+        cleanup(client)
+
+
+def test_an_archived_organization_still_counts(app: Any, db: OrmSession) -> None:
+    client, _ = logged_in(app, "one-org-archived@example.com")
+    try:
+        first = create_tenant(client, name="Old Co")
+        db.execute(
+            text("UPDATE tenants SET status = 'archived' WHERE id = CAST(:id AS uuid)"),
+            {"id": str(first)},
+        )
+        db.commit()
+        assert _post_tenant(client, "Fresh Start").status_code == 409
+    finally:
+        cleanup(client)
+
+
+def test_an_invited_member_cannot_create_an_organization(app: Any, db: OrmSession) -> None:
+    owner, _ = logged_in(app, "one-org-owner@example.com")
+    member, payload = logged_in(app, "one-org-member@example.com")
+    try:
+        tenant_id = create_tenant(owner, name="Team Co")
+        db.add(Membership(tenant_id=tenant_id, user_id=UUID(payload["id"]), role="viewer"))
+        db.commit()
+        assert _post_tenant(member, "Side Project").status_code == 409
+    finally:
+        cleanup(owner, member)
+
+
+def test_platform_staff_can_create_several_organizations(app: Any, db: OrmSession) -> None:
+    staff, payload = logged_in(app, "one-org-staff@example.com")
+    try:
+        db.execute(
+            text("UPDATE users SET is_platform_staff = true WHERE id = CAST(:u AS uuid)"),
+            {"u": payload["id"]},
+        )
+        db.commit()
+        assert _post_tenant(staff, "Client A").status_code == 201
+        assert _post_tenant(staff, "Client B").status_code == 201
+    finally:
+        cleanup(staff)

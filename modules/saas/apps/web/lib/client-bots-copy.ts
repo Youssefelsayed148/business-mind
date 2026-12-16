@@ -10,7 +10,5 @@ export const CLIENT_BOTS_TEXT = {
   createBot: "Create a bot",
   createBotName: "Bot name",
   createBotSubmit: "Create bot",
-  quotaReached:
-    "Your plan has no room for another bot. Archive one or upgrade.",
   needsManager: "Ask an owner or admin to create bots.",
 } as const;

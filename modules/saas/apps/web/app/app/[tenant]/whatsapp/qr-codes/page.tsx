@@ -3,6 +3,11 @@
 import Link from "next/link";
 import { useState } from "react";
 
+import {
+  RecordCount,
+  RecordName,
+  RecordTable,
+} from "@/components/app/record-table";
 import { PageState } from "@/lib/page-state";
 import { safeHttpUrl } from "@/lib/safe-url";
 import { useManyData } from "@/lib/use-many";
@@ -10,13 +15,12 @@ import {
   Button,
   Card,
   ConfirmAction,
-  DataTable,
   Empty,
   Field,
   Notice,
   PageHeader,
 } from "@/lib/ui";
-import { formatDate, type WhatsappQrCode } from "@/lib/whatsapp-types";
+import { type WhatsappQrCode } from "@/lib/whatsapp-types";
 
 import { actionMessage, useWhatsapp } from "../whatsapp-shell";
 
@@ -186,83 +190,112 @@ export default function WhatsappQrCodesPage() {
       <PageState status={status} homeHref={`/app/${tenantId}`}>
         {data && (
           <div data-testid="wa-qr-list">
-            <DataTable
-              caption="WhatsApp QR codes"
-              rows={data}
-              rowKey={(row) => row.id}
-              empty={<Empty>No QR codes yet.</Empty>}
-              columns={[
-                {
-                  key: "label",
-                  header: "Label",
-                  cell: (row) => (
-                    <span dir="auto">
-                      {row.label}
-                      {row.tag ? ` · ${row.tag}` : ""}
-                    </span>
-                  ),
-                },
-                {
-                  key: "message",
-                  header: "Sends",
-                  cell: (row) => (
-                    <span dir="auto">{row.prefilled_message}</span>
-                  ),
-                },
-                {
-                  key: "link",
-                  header: "Link",
-                  cell: (row) => (
-                    <span dir="ltr" className="wa-qr-link">
-                      {row.deep_link_url}
-                    </span>
-                  ),
-                },
-                {
-                  key: "created",
-                  header: "Created",
-                  cell: (row) => formatDate(row.created_at),
-                },
-                {
-                  key: "actions",
-                  header: "Actions",
-                  cell: (row) => (
-                    <span className="wa-qr-actions">
-                      <Button
-                        variant="quiet"
-                        data-testid={`wa-qr-svg-${row.id}`}
-                        onClick={() => void openImage(row, "SVG")}
-                      >
-                        SVG (print)
-                      </Button>
-                      <Button
-                        variant="quiet"
-                        data-testid={`wa-qr-png-${row.id}`}
-                        onClick={() => void openImage(row, "PNG")}
-                      >
-                        PNG
-                      </Button>
-                      <Button
-                        variant="quiet"
-                        data-testid={`wa-qr-copy-${row.id}`}
-                        onClick={() => void copyLink(row)}
-                      >
-                        Copy link
-                      </Button>
-                      <ConfirmAction
-                        testId={`wa-qr-delete-${row.id}`}
-                        title={`Delete ${row.label}?`}
-                        description="Printed copies stop working immediately. This cannot be undone."
-                        confirmLabel="Delete QR code"
-                        onConfirm={() => void remove(row)}
-                      >
-                        Delete
-                      </ConfirmAction>
-                    </span>
-                  ),
-                },
-              ]}
-            />
+            <Card
+              title="Your QR codes"
+              actions={<RecordCount count={data.length} noun="QR code" />}
+            >
+              {data.length === 0 ? (
+                <Empty>No QR codes yet.</Empty>
+              ) : (
+                <RecordTable
+                  caption="WhatsApp QR codes"
+                  rows={data}
+                  rowKey={(row) => row.id}
+                  columns={[
+                    {
+                      key: "label",
+                      header: "Label",
+                      cell: (row) => (
+                        <RecordName
+                          name={row.label}
+                          title={
+                            <span
+                              dir="auto"
+                              className="max-w-full truncate font-medium text-foreground"
+                            >
+                              {row.label}
+                              {row.tag ? ` · ${row.tag}` : ""}
+                            </span>
+                          }
+                          details={
+                            <span
+                              dir="auto"
+                              className="max-w-full truncate text-xs text-muted-foreground md:hidden"
+                            >
+                              {row.prefilled_message}
+                            </span>
+                          }
+                        />
+                      ),
+                    },
+                    {
+                      key: "message",
+                      header: "Sends",
+                      className: "hidden md:table-cell",
+                      cell: (row) => (
+                        <span dir="auto">{row.prefilled_message}</span>
+                      ),
+                    },
+                    {
+                      key: "link",
+                      header: "Link",
+                      className: "hidden whitespace-normal lg:table-cell",
+                      cell: (row) => (
+                        <span dir="ltr" className="wa-qr-link">
+                          {row.deep_link_url}
+                        </span>
+                      ),
+                    },
+                    {
+                      key: "created",
+                      header: "Created",
+                      className: "hidden text-muted-foreground xl:table-cell",
+                      cell: (row) =>
+                        new Date(row.created_at).toLocaleDateString(),
+                    },
+                    {
+                      key: "actions",
+                      header: "Actions",
+                      className: "whitespace-normal",
+                      cell: (row) => (
+                        <span className="wa-qr-actions">
+                          <Button
+                            variant="quiet"
+                            data-testid={`wa-qr-svg-${row.id}`}
+                            onClick={() => void openImage(row, "SVG")}
+                          >
+                            SVG (print)
+                          </Button>
+                          <Button
+                            variant="quiet"
+                            data-testid={`wa-qr-png-${row.id}`}
+                            onClick={() => void openImage(row, "PNG")}
+                          >
+                            PNG
+                          </Button>
+                          <Button
+                            variant="quiet"
+                            data-testid={`wa-qr-copy-${row.id}`}
+                            onClick={() => void copyLink(row)}
+                          >
+                            Copy link
+                          </Button>
+                          <ConfirmAction
+                            testId={`wa-qr-delete-${row.id}`}
+                            title={`Delete ${row.label}?`}
+                            description="Printed copies stop working immediately. This cannot be undone."
+                            confirmLabel="Delete QR code"
+                            onConfirm={() => void remove(row)}
+                          >
+                            Delete
+                          </ConfirmAction>
+                        </span>
+                      ),
+                    },
+                  ]}
+                />
+              )}
+            </Card>
           </div>
         )}
       </PageState>

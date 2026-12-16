@@ -98,11 +98,23 @@ test("admin sees the create-bot form on the bots list", async ({ page }) => {
   });
 });
 
-test("a full plan explains why a bot cannot be created", async ({ page }) => {
+test("a full plan shows the assistant first and no create form", async ({
+  page,
+}) => {
   await mockApi(page, ADMIN, 1);
   await page.goto(`/app/${T}/bots`);
-  await expect(page.getByTestId("create-bot-quota")).toBeVisible();
-  await expect(page.getByLabel(/Bot name/)).toBeDisabled();
+  const bots = page.locator(".bots-grid").first();
+  const usage = page.getByText("Plan usage");
+  await expect(bots).toBeVisible();
+  await expect(usage).toBeVisible();
+  await expect(page.getByTestId("create-bot-form")).toHaveCount(0);
+  const botsBox = await bots.boundingBox();
+  const usageBox = await usage.boundingBox();
+  expect(botsBox!.y).toBeLessThan(usageBox!.y);
+  await page.screenshot({
+    path: "test-results-w2/bots-full-plan.png",
+    fullPage: true,
+  });
 });
 
 test("a viewer is told to ask an owner or admin", async ({ page }) => {

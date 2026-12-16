@@ -464,3 +464,13 @@ Fixed tests only, none removed: group-c fixture answers auth/config, entitlement
 Rerun with b6-settings and c-bot-settings: 63 passed. typecheck and lint pass.
 Found, not changed: after Sign out the login address keeps `?next=<last page>` (`lib/session.tsx`).
 Server images (saas-api `runtime` target and saas-web) then built locally with temporary tags: both passed. Owner approved PR, merge and staging deploy.
+
+## One organization per client, list cards (2026-12-16)
+Owner asked: a client account keeps one organization; a full Bots page shows the assistant first with no create form; WhatsApp contacts, campaigns and QR code lists look like the Contacts tab. Branch `claude/one-org-per-client-2026-12-16`, PR #106, owner asked to merge it into `main`; not deployed. No Instagram code, no migration.
+Rule (owner chose "anyone in one"): any active membership, also in an archived organization, blocks `POST /tenants` and self-service onboarding with 409 `ALREADY_PROVISIONED`. Platform staff are not limited. Existing accounts with several organizations keep them.
+Web: `/app` shows a detailed organization card instead of the create form (`components/app/organization-card.tsx`); shared list table `components/app/record-table.tsx`.
+Checks, throwaway pgvector pg17 container, `APP_ENV=test`, related tests only (owner asked: no full suites, do not rerun passed tests):
+- Backend: test_tenants, test_signup_hardening, test_signup_guards, test_signup_owner, test_pa_exit_demo passed. test_self_service_signup has 4 failures that also happen on unchanged `main` (auth config now includes `meta_native`).
+- Web: typecheck, eslint on changed files, check:logical-css passed. Playwright on 13 related specs: 3 failures also on unchanged `main` (group-a-operator read-only inbox, phase4c-whatsapp channels link and QR SVG). The dashboard sign-out test is flaky on `main` too. Screenshots checked for the card and the three WhatsApp lists (dark) and the full Bots page (light).
+Not run: the whole backend and web suites (a full backend run was started and stopped), production build, phone width for the new screens. A test elsewhere that gives one user a second organization would now fail.
+
