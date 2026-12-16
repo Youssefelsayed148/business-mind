@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { ScreenChecklist } from "@/lib/onboarding-checklist";
 import { useParams } from "next/navigation";
 import { useState } from "react";
 
@@ -215,7 +216,7 @@ function LegacyAutomations() {
  * W4: with Many's organization-wide view on, the unified list (all three channels, counts, on/off,
  * run log); otherwise the read-only list above, exactly as before.
  */
-export default function AutomationsPage() {
+function AutomationsContent() {
   const params = useParams<{ tenant: string }>();
   const tenantId = params.tenant;
   const { role, loading } = useOrgRole(tenantId);
@@ -249,6 +250,16 @@ export default function AutomationsPage() {
         role={role}
         fallback={<LegacyAutomations />}
       />
+    </>
+  );
+}
+
+export default function AutomationsPage() {
+  const { tenant } = useParams<{ tenant: string }>();
+  return (
+    <>
+      <ScreenChecklist tenant={tenant} groups={["automations"]} />
+      <AutomationsContent />
     </>
   );
 }

@@ -133,6 +133,12 @@
   color: var(--muted);
 }
 
+/* Native channel sections keep their own spacing on the Channels page. */
+[data-testid="channels-native"] {
+  display: grid;
+  gap: var(--space-5);
+}
+
 /* Facebook campaigns */
 .mf-page {
   display: grid;

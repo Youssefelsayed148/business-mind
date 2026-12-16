@@ -49,6 +49,7 @@ export const SETUP = {
   purpose: "A few steps to get your assistant ready for customers.",
   progress: (done: number, total: number) => `${done} of ${total} steps done`,
   done: "Done",
+  waiting: "Waiting on our team",
   skipped: "Skipped",
   skip: "Skip for now",
   unskip: "Undo skip",

@@ -1,6 +1,7 @@
 "use client";
 
 import { useParams } from "next/navigation";
+import { ScreenChecklist } from "@/lib/onboarding-checklist";
 import { useMemo, useState } from "react";
 
 import { AccountSection } from "@/lib/many-channels/account-section";
@@ -55,6 +56,7 @@ export default function ChannelsPage() {
         title="Channels"
         purpose="Instagram accounts, Facebook Pages and WhatsApp numbers connected to this organization."
       />
+      <ScreenChecklist tenant={tenantId} groups={["channels"]} />
       {flag.loading ? (
         <MetaLoading />
       ) : flag.enabled ? (

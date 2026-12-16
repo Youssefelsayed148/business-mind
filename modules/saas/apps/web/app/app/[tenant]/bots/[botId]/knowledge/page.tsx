@@ -1,6 +1,7 @@
 "use client";
 
 import { useParams } from "next/navigation";
+import { ScreenChecklist } from "@/lib/onboarding-checklist";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { LabelBadge } from "@/lib/labels";
@@ -411,6 +412,7 @@ export default function KnowledgePage() {
         title="Knowledge"
         purpose="Upload files, review what was learned and publish trusted answers."
       />
+      <ScreenChecklist tenant={tenantId} groups={["bot"]} />
       <div
         role="tablist"
         aria-label="Knowledge sections"

@@ -1,6 +1,7 @@
 "use client";
 
 import { useParams } from "next/navigation";
+import { ScreenChecklist } from "@/lib/onboarding-checklist";
 import { useCallback, useEffect, useState } from "react";
 
 import { LabelBadge } from "@/lib/labels";
@@ -395,6 +396,7 @@ export default function BotSettingsPage() {
         title={`${bot.name} — settings`}
         purpose="Configure your assistant, appearance and website access. Save settings applies appearance changes live."
       />
+      <ScreenChecklist tenant={tenantId} groups={["bot", "website"]} />
       <p>
         Organization:{" "}
         {staffOrganizations?.find((org) => org.id === tenantId)?.name ??

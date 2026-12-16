@@ -40,6 +40,7 @@ import {
 } from "@/lib/ui";
 import { Icon } from "@/lib/icons";
 import { SetupCard } from "@/lib/setup-guide";
+import { useSetup } from "@/lib/use-setup";
 
 type Extras = {
   days: api.ConversationTimeseriesDay[];
@@ -58,6 +59,7 @@ const PREVIOUS_LABEL = "vs previous 30 days";
 
 export default function TenantOverview() {
   const { tenant } = useParams<{ tenant: string }>();
+  const setup = useSetup(tenant);
   const { me, loading } = useSession();
   const { caps: bellCaps } = useCapabilities(tenant);
   const canReadKnowledge = !!me?.is_platform_staff || bellCaps.client_owned;
@@ -198,6 +200,8 @@ export default function TenantOverview() {
     const timer = setTimeout(() => void load(), 0);
     return () => clearTimeout(timer);
   }, [me, loading, router, load]);
+  // The older two-step panel only where the setup guide is not available.
+  const legacySetup = setup.hidden || (!!setup.state && !setup.state.steps);
   const base = `/app/${tenant}`;
   const firstBot = data?.bots[0];
   const { days, analytics, modelAlert, channels } = extras;
@@ -235,7 +239,7 @@ export default function TenantOverview() {
           </LinkButton>
         }
       />
-      <SetupCard tenant={tenant} />
+      <SetupCard tenant={tenant} setup={setup} />
       {error && (
         <Notice message={error} tone="error" onRetry={() => void load()} />
       )}
@@ -313,7 +317,7 @@ export default function TenantOverview() {
             )}
           </div>
           <MetaActivityCard tenantId={tenant} />
-          {canReadKnowledge && !setupDone && (
+          {canReadKnowledge && !setupDone && legacySetup && (
             <section
               className="overview-setup"
               aria-labelledby="overview-setup-title"
