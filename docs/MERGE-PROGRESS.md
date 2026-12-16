@@ -466,7 +466,7 @@ Found, not changed: after Sign out the login address keeps `?next=<last page>` (
 Server images (saas-api `runtime` target and saas-web) then built locally with temporary tags: both passed. Owner approved PR, merge and staging deploy.
 
 ## One organization per client, list cards (2026-12-16)
-Owner asked: a client account keeps one organization; a full Bots page shows the assistant first with no create form; WhatsApp contacts, campaigns and QR code lists look like the Contacts tab. Branch `claude/one-org-per-client-2026-12-16`, draft PR, not deployed. No Instagram code, no migration.
+Owner asked: a client account keeps one organization; a full Bots page shows the assistant first with no create form; WhatsApp contacts, campaigns and QR code lists look like the Contacts tab. Branch `claude/one-org-per-client-2026-12-16`, PR #106, owner asked to merge it into `main`; not deployed. No Instagram code, no migration.
 Rule (owner chose "anyone in one"): any active membership, also in an archived organization, blocks `POST /tenants` and self-service onboarding with 409 `ALREADY_PROVISIONED`. Platform staff are not limited. Existing accounts with several organizations keep them.
 Web: `/app` shows a detailed organization card instead of the create form (`components/app/organization-card.tsx`); shared list table `components/app/record-table.tsx`.
 Checks, throwaway pgvector pg17 container, `APP_ENV=test`, related tests only (owner asked: no full suites, do not rerun passed tests):
