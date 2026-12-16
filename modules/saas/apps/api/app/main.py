@@ -7,6 +7,7 @@ from app.analytics.router import router as analytics_router
 from app.api.health import router as health_router
 from app.assistant.router import router as assistant_router
 from app.auth.router import router as auth_router
+from app.away.router import router as away_router
 from app.billing.router import platform_router as billing_platform_router
 from app.billing.router import router as billing_router
 from app.billing.router import webhook_router as billing_webhook_router
@@ -98,6 +99,7 @@ def create_app() -> FastAPI:
         meta_whatsapp_campaigns_router,
         meta_facebook_router,
         meta_automations_router,
+        away_router,
         meta_overview_router,
         meta_instagram_router,
     )

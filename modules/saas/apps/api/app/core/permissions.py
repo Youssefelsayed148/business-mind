@@ -244,6 +244,8 @@ TENANT_ROUTE_ROLES: dict[tuple[str, str], str] = {
         "DELETE",
         "/api/v1/tenants/{tenant_id}/meta/facebook/pages/{account_id}/hard",
     ): "platform_staff_only",
+    ("GET", "/api/v1/tenants/{tenant_id}/away-message"): "viewer",
+    ("PUT", "/api/v1/tenants/{tenant_id}/away-message"): "admin",
     # D4a comment-to-DM automations (one API for Facebook and Instagram).
     ("GET", "/api/v1/tenants/{tenant_id}/meta/automations"): "viewer",
     ("POST", "/api/v1/tenants/{tenant_id}/meta/automations"): "admin",
@@ -431,6 +433,8 @@ TENANT_ROUTE_PERMISSIONS: dict[tuple[str, str], str] = {
     ("PATCH", _T + "/meta/facebook/pages/{account_id}/ai-settings"): "channels.connect",
     ("DELETE", _T + "/meta/facebook/pages/{account_id}"): "channels.disconnect",
     ("DELETE", _T + "/meta/facebook/pages/{account_id}/hard"): "channels.hard_delete",
+    ("GET", _T + "/away-message"): "campaigns.read",
+    ("PUT", _T + "/away-message"): "campaigns.manage",
     ("GET", _T + "/meta/automations"): "campaigns.read",
     ("POST", _T + "/meta/automations"): "campaigns.manage",
     ("GET", _T + "/meta/automations/conflicts"): "campaigns.read",

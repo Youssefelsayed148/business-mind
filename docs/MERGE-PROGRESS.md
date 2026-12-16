@@ -474,3 +474,10 @@ Checks, throwaway pgvector pg17 container, `APP_ENV=test`, related tests only (o
 - Web: typecheck, eslint on changed files, check:logical-css passed. Playwright on 13 related specs: 3 failures also on unchanged `main` (group-a-operator read-only inbox, phase4c-whatsapp channels link and QR SVG). The dashboard sign-out test is flaky on `main` too. Screenshots checked for the card and the three WhatsApp lists (dark) and the full Bots page (light).
 Not run: the whole backend and web suites (a full backend run was started and stopped), production build, phone width for the new screens. A test elsewhere that gives one user a second organization would now fail.
 
+## Away message automation (2026-12-16)
+Owner asked for one new automation only, next to comment to DM, with its rules and screens. Branch `claude/away-message-2026-12-16`, draft PR for review; not merged, not deployed. No Instagram code.
+Rules: one per organization; working days, hours and time zone; English and Arabic text; WhatsApp and Messenger only; at most once per 12 hours per conversation. Bot keeps answering by default (away message only for chats that need a person or where the bot is off); "bot stays quiet" is a setting. API `GET/PUT /api/v1/tenants/{t}/away-message`, independent of `META_NATIVE`. Migration `0050_away_message` (new table and `conversations.away_sent_at`, reversible).
+Web: card on Automations, second choice on New automation, page `/automations/away`.
+Also fixed: PR #106 had left `tests/test_tenant_route_matrix.py` failing on `main` (members now get 409 on `POST /tenants`).
+Checks, throwaway pgvector pg17 container, `APP_ENV=test`, related tests only: test_away_message, test_channel_turn, permission matrix, role matrix, migration tests passed. Web typecheck, eslint on changed files, check:logical-css passed; Playwright away-message and meta-automations (mocked API) 8 passed. Screenshots checked (dark).
+Not run: full suites, mypy (blocked by Windows Application Control on this computer), real WhatsApp/Messenger delivery, phone width.

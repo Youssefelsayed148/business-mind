@@ -1,20 +1,27 @@
 "use client";
 
 import { useState } from "react";
+import { Moon } from "lucide-react";
 
-import {
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import type { AutomationPlatform } from "@/lib/meta/automations";
 import { listMetaAccounts } from "@/lib/meta/client";
 import { MetaEmpty, MetaStateView } from "@/lib/meta/components/states";
 import { useMetaResource } from "@/lib/meta/hooks";
 import { LinkButton } from "@/lib/ui";
 
+import { AwayMessageForm } from "./away-message-form";
 import { AUTOMATION_TYPES } from "./registry";
+
+/** Not a comment automation: one per organization, and it needs no Meta account. */
+const AWAY = {
+  id: "away_message",
+  title: "Away message",
+  description:
+    "When a customer writes outside your working hours, they get an automatic reply.",
+  icon: Moon,
+};
+const CHOICES = [...AUTOMATION_TYPES, AWAY];
 
 /** Pick what the automation does, then fill in that type's form. */
 export function NewAutomation({
@@ -24,7 +31,8 @@ export function NewAutomation({
   tenantId: string;
   preferredPlatform?: AutomationPlatform;
 }) {
-  const [typeId, setTypeId] = useState(AUTOMATION_TYPES[0].id);
+  const [typeId, setTypeId] = useState<string>(AUTOMATION_TYPES[0].id);
+  const away = typeId === AWAY.id;
   const type =
     AUTOMATION_TYPES.find((item) => item.id === typeId) ?? AUTOMATION_TYPES[0];
   const { state, reload } = useMetaResource(
@@ -58,7 +66,7 @@ export function NewAutomation({
                   aria-label="Automation type"
                   className="grid gap-2 sm:grid-cols-2"
                 >
-                  {AUTOMATION_TYPES.map((item) => (
+                  {CHOICES.map((item) => (
                     <label
                       key={item.id}
                       data-slot="choice"
@@ -69,7 +77,7 @@ export function NewAutomation({
                         name="automation_type"
                         data-slot="choice-radio"
                         className="mt-1 accent-[var(--accent)]"
-                        checked={item.id === type.id}
+                        checked={item.id === (away ? AWAY.id : type.id)}
                         onChange={() => setTypeId(item.id)}
                       />
                       <item.icon
@@ -87,7 +95,9 @@ export function NewAutomation({
                 </div>
               </CardContent>
             </Card>
-            {accounts.length === 0 ? (
+            {away ? (
+              <AwayMessageForm tenantId={tenantId} canManage />
+            ) : accounts.length === 0 ? (
               <MetaEmpty
                 testId="automation-no-accounts"
                 message="Connect a Facebook Page or an Instagram account first."
