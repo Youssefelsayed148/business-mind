@@ -3,6 +3,8 @@
 import { redirect, usePathname } from "next/navigation";
 
 import { AppShell } from "@/lib/app-header";
+import { AssistantLauncher } from "@/lib/assistant-launcher";
+import { AssistantProvider } from "@/lib/assistant-state";
 import { useCapabilities } from "@/lib/capabilities";
 import { useSession } from "@/lib/session";
 
@@ -38,5 +40,10 @@ export default function TenantAppLayout({
         : caps.manage_bots);
   if (me && !me.is_platform_staff && operatorPage && !allowed)
     redirect(`/app/${tenant}`);
-  return <AppShell tenantId={tenant || undefined}>{children}</AppShell>;
+  return (
+    <AssistantProvider tenant={tenant ?? ""}>
+      <AppShell tenantId={tenant || undefined}>{children}</AppShell>
+      {tenant && <AssistantLauncher />}
+    </AssistantProvider>
+  );
 }

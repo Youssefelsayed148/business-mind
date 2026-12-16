@@ -2644,6 +2644,18 @@ export type SetupStepKey =
   | "documents"
   | "bot"
   | "test";
+/** Screen checklist items derived by the API, on top of the five steps. */
+export type SetupCheckKey =
+  | "channel_whatsapp"
+  | "channel_facebook"
+  | "channel_instagram"
+  | "tone"
+  | "appearance"
+  | "domain"
+  | "website_chat"
+  | "automation_created"
+  | "automation_on"
+  | "automation_ran";
 export type SetupLock =
   | "workspace_pending"
   | "not_available_yet"
@@ -2660,15 +2672,18 @@ export interface SetupState {
   email: { verified: boolean; required: boolean };
   steps: SetupStep[];
   progress: { done: number; total: number };
+  bot_id?: string | null;
+  checks?: Record<SetupCheckKey, boolean>;
+  skipped_items?: SetupCheckKey[];
 }
 
 export function setupState(tenantId: string): Promise<SetupState> {
   return api(`onboarding/${tenantId}`);
 }
-export function setupSkip(tenantId: string, step: SetupStepKey): Promise<SetupState> {
+export function setupSkip(tenantId: string, step: SetupStepKey | SetupCheckKey): Promise<SetupState> {
   return api(`onboarding/${tenantId}/steps/${step}/skip`, { method: "POST", body: {} });
 }
-export function setupUnskip(tenantId: string, step: SetupStepKey): Promise<SetupState> {
+export function setupUnskip(tenantId: string, step: SetupStepKey | SetupCheckKey): Promise<SetupState> {
   return api(`onboarding/${tenantId}/steps/${step}/skip`, { method: "DELETE" });
 }
 export function setupDismiss(tenantId: string): Promise<SetupState> {

@@ -34,8 +34,12 @@ export function MetaAccountCard({
       data-testid={`meta-account-${account.id}`}
       data-platform={account.platform}
     >
-      <span className="meta-account-icon" aria-hidden="true">
-        <ChannelIcon channel={iconChannel(account.platform)} size={20} />
+      <span
+        className="meta-account-icon"
+        data-platform={account.platform}
+        aria-hidden="true"
+      >
+        <ChannelIcon channel={iconChannel(account.platform)} size={22} />
       </span>
       <div className="meta-account-name">
         <h3 id={headingId}>{account.display_name}</h3>
@@ -50,6 +54,34 @@ export function MetaAccountCard({
       <MetaHealthBadge status={account.status} />
       {actions && <div className="meta-account-actions">{actions}</div>}
     </article>
+  );
+}
+
+/** Heading of one channel section: brand tile, name, purpose and the section's main action. */
+export function MetaSectionHead({
+  platform,
+  titleId,
+  title,
+  purpose,
+  action,
+}: {
+  platform: MetaPlatform;
+  titleId: string;
+  title: string;
+  purpose: string;
+  action?: ReactNode;
+}) {
+  return (
+    <header className="meta-section-head">
+      <span className="meta-account-icon" data-platform={platform} aria-hidden="true">
+        <ChannelIcon channel={iconChannel(platform)} size={22} />
+      </span>
+      <div className="meta-section-title">
+        <h2 id={titleId}>{title}</h2>
+        <p className="muted">{purpose}</p>
+      </div>
+      {action && <div className="meta-section-action">{action}</div>}
+    </header>
   );
 }
 

@@ -19,7 +19,7 @@ import {
   whatsappNumberName,
   WhatsappSignupError,
 } from "../whatsapp";
-import { MetaAccountList } from "./account-card";
+import { MetaAccountList, MetaSectionHead } from "./account-card";
 import { MetaConnectButton } from "./connect-button";
 
 import "@/app/meta-shell.css";
@@ -130,17 +130,22 @@ export function WhatsappNumbersPanel({
       aria-labelledby="meta-whatsapp-title"
       data-testid="meta-whatsapp-numbers"
     >
-      <h2 id="meta-whatsapp-title">{COPY.title}</h2>
-      <p className="muted">{COPY.purpose}</p>
+      <MetaSectionHead
+        platform="whatsapp"
+        titleId="meta-whatsapp-title"
+        title={COPY.title}
+        purpose={COPY.purpose}
+        action={
+          state.kind === "ready" && state.data.length > 0 && canChange
+            ? connectButton
+            : null
+        }
+      />
       {note && (
         <div data-testid="meta-whatsapp-note">
           <Notice message={note.text} tone={note.tone} scope="item" />
         </div>
       )}
-      {state.kind === "ready" &&
-        state.data.length > 0 &&
-        canChange &&
-        connectButton}
       <MetaAccountList
         state={accounts}
         platform="whatsapp"
