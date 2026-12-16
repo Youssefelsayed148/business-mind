@@ -20,6 +20,7 @@ from uuid import UUID, uuid4
 from sqlalchemy import delete, select, update
 from sqlalchemy.orm import Session as OrmSession
 
+from app.away import service as away
 from app.channels import config as channel_config
 from app.channels.guard import busy_reply_recent, inbound_rate_exceeded
 from app.channels.sanitize import to_plain_text
@@ -692,6 +693,55 @@ def _busy_texts(bot: Bot) -> set[str]:
 
 
 def channel_chat_turn(
+    db: OrmSession,
+    *,
+    tenant_id: UUID,
+    bot: Bot,
+    conversation: Conversation,
+    connection: ChannelConnection,
+    visitor_message: Message,
+    question: str,
+    supported: bool,
+    settings: Settings | None = None,
+    model: ChatModel | None = None,
+) -> Message | None:
+    """A channel turn plus the organization's away message (outside working hours).
+
+    With the bot kept on, the away message follows only when a person is needed or the
+    bot is off for the channel. With the bot quiet, it replaces the bot's answer.
+    """
+    rule = away.closed_rule(db, connection)
+    language = detect_language(question) or (
+        str(bot.config.get("default_language", "en")) if isinstance(bot.config, dict) else "en"
+    )
+    if rule is not None and rule.bot_outside_hours == "quiet" and conversation.mode != "human":
+        if conversation.status == "resolved":  # a new message reopens it, unassigned
+            conversation.assigned_user_id = None
+            conversation.handoff_reason = None
+        conversation.status = "waiting_human"
+        conversation.mode = "ai"
+        db.add(conversation)
+        return away.send(db, rule, conversation, language, settings or get_settings())
+    reply = _channel_reply(
+        db,
+        tenant_id=tenant_id,
+        bot=bot,
+        conversation=conversation,
+        connection=connection,
+        visitor_message=visitor_message,
+        question=question,
+        supported=supported,
+        settings=settings,
+        model=model,
+    )
+    if rule is not None and (
+        conversation.mode == "human" or conversation.status == "waiting_human"
+    ):
+        away.send(db, rule, conversation, language, settings or get_settings())
+    return reply
+
+
+def _channel_reply(
     db: OrmSession,
     *,
     tenant_id: UUID,

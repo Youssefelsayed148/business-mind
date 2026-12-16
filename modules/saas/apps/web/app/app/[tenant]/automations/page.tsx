@@ -4,6 +4,8 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useState } from "react";
 
+import { AwayMessageCard } from "@/components/app/automations/away-message-card";
+
 import type { CampaignPage, FacebookCampaign } from "@/lib/many-facebook/types";
 import { manyRequest } from "@/lib/many";
 import { useMetaNative } from "@/lib/meta";
@@ -227,7 +229,11 @@ export default function AutomationsPage() {
       <>
         <PageHeader
           title="Automations"
-          purpose="Comment automations: when someone comments a keyword, they get a private message."
+          purpose="Replies that run on their own: after a keyword comment, or outside your working hours."
+        />
+        <AwayMessageCard
+          tenantId={tenantId}
+          canManage={orgRoleSatisfies(role, "manager")}
         />
         <NativeAutomationsList
           tenantId={tenantId}
@@ -237,6 +243,10 @@ export default function AutomationsPage() {
     );
   return (
     <>
+      <AwayMessageCard
+        tenantId={tenantId}
+        canManage={orgRoleSatisfies(role, "manager")}
+      />
       <AutomationsUnified
         header={
           <PageHeader
