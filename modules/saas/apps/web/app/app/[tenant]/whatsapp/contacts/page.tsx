@@ -2,12 +2,18 @@
 
 import { useEffect, useMemo, useState } from "react";
 
+import {
+  RECORD_TITLE,
+  RecordCount,
+  RecordName,
+  RecordTable,
+} from "@/components/app/record-table";
 import { PageState } from "@/lib/page-state";
 import { useManyData } from "@/lib/use-many";
 import {
   Button,
+  Card,
   ConfirmAction,
-  DataTable,
   Dialog,
   Field,
   Loading,
@@ -25,6 +31,7 @@ import {
 
 import { actionMessage, useWhatsapp } from "../whatsapp-shell";
 
+import "@/app/contacts-screen.css";
 import "@/app/whatsapp-screen.css";
 
 const ATTESTATION =
@@ -80,89 +87,117 @@ export default function WhatsappContactsPage() {
           </Button>
         }
       />
-      <div className="wa-filters">
-        <Field label="Search">
-          {(control) => (
-            <input
-              {...control}
-              type="search"
-              dir="auto"
-              value={searchInput}
-              placeholder="Name or phone number"
-              onChange={(event) => setSearchInput(event.target.value)}
-            />
+      <Card
+        title="All contacts"
+        actions={
+          <div className="contacts-card-tools">
+            {data && data.items.length > 0 && (
+              <RecordCount count={data.items.length} noun="contact" />
+            )}
+            <Field label="Search">
+              {(control) => (
+                <input
+                  {...control}
+                  type="search"
+                  dir="auto"
+                  value={searchInput}
+                  placeholder="Name or phone number"
+                  onChange={(event) => setSearchInput(event.target.value)}
+                />
+              )}
+            </Field>
+            <Field label="Consent status">
+              {(control) => (
+                <select
+                  {...control}
+                  data-testid="wa-consent-filter"
+                  value={consent}
+                  onChange={(event) => setConsent(event.target.value)}
+                >
+                  <option value="">All statuses</option>
+                  <option value="unknown">Unknown</option>
+                  <option value="opted_in">Opted in</option>
+                  <option value="opted_out">Opted out</option>
+                </select>
+              )}
+            </Field>
+          </div>
+        }
+      >
+        <PageState status={status} homeHref={`/app/${tenantId}`}>
+          {data && (
+            <div data-testid="wa-contacts-table">
+              <RecordTable
+                caption="WhatsApp contacts"
+                rows={data.items}
+                rowKey={(row) => row.id}
+                onOpen={(row) => setSelected(row.id)}
+                columns={[
+                  {
+                    key: "contact",
+                    header: "Contact",
+                    cell: (row) => (
+                      <RecordName
+                        name={row.display_name || "?"}
+                        title={
+                          <button
+                            type="button"
+                            data-slot="record-link"
+                            className={`cursor-pointer text-start ${RECORD_TITLE}`}
+                            dir="auto"
+                            data-testid={`wa-contact-${row.id}`}
+                            onClick={() => setSelected(row.id)}
+                          >
+                            {row.display_name || "No display name"}
+                          </button>
+                        }
+                        details={
+                          <span className="text-xs text-muted-foreground md:hidden">
+                            <bdi dir="ltr">{row.wa_id}</bdi>
+                          </span>
+                        }
+                      />
+                    ),
+                  },
+                  {
+                    key: "phone",
+                    header: "Phone",
+                    className: "hidden md:table-cell",
+                    cell: (row) => <bdi dir="ltr">{row.wa_id}</bdi>,
+                  },
+                  {
+                    key: "consent",
+                    header: "Consent status",
+                    cell: (row) => (
+                      <StatusBadge
+                        value={row.marketing_consent}
+                        tone={statusTone(row.marketing_consent)}
+                      >
+                        {statusLabel(row.marketing_consent)}
+                      </StatusBadge>
+                    ),
+                  },
+                  {
+                    key: "source",
+                    header: "Consent source",
+                    className: "hidden lg:table-cell",
+                    cell: (row) => statusLabel(row.consent_source),
+                  },
+                  {
+                    key: "updated",
+                    header: "Updated",
+                    className: "hidden text-muted-foreground lg:table-cell",
+                    cell: (row) =>
+                      new Date(
+                        row.consent_at || row.created_at,
+                      ).toLocaleDateString(),
+                  },
+                ]}
+              />
+            </div>
           )}
-        </Field>
-        <Field label="Consent status">
-          {(control) => (
-            <select
-              {...control}
-              data-testid="wa-consent-filter"
-              value={consent}
-              onChange={(event) => setConsent(event.target.value)}
-            >
-              <option value="">All statuses</option>
-              <option value="unknown">Unknown</option>
-              <option value="opted_in">Opted in</option>
-              <option value="opted_out">Opted out</option>
-            </select>
-          )}
-        </Field>
-      </div>
-      <PageState status={status} homeHref={`/app/${tenantId}`}>
-        {data && (
-          <DataTable
-            data-testid="wa-contacts-table"
-            caption="WhatsApp contacts"
-            rows={data.items}
-            rowKey={(row) => row.id}
-            columns={[
-              {
-                key: "contact",
-                header: "Contact",
-                cell: (row) => (
-                  <button
-                    type="button"
-                    className="wa-row-link"
-                    dir="auto"
-                    data-testid={`wa-contact-${row.id}`}
-                    onClick={() => setSelected(row.id)}
-                  >
-                    {row.display_name || "No display name"}
-                  </button>
-                ),
-              },
-              {
-                key: "phone",
-                header: "Phone",
-                cell: (row) => <bdi dir="ltr">{row.wa_id}</bdi>,
-              },
-              {
-                key: "consent",
-                header: "Consent status",
-                cell: (row) => (
-                  <StatusBadge
-                    value={row.marketing_consent}
-                    tone={statusTone(row.marketing_consent)}
-                  >
-                    {statusLabel(row.marketing_consent)}
-                  </StatusBadge>
-                ),
-              },
-              {
-                key: "source",
-                header: "Consent source",
-                cell: (row) => statusLabel(row.consent_source),
-              },
-              {
-                key: "updated",
-                header: "Updated",
-                cell: (row) => formatDate(row.consent_at || row.created_at),
-              },
-            ]}
-          />
-        )}
-      </PageState>
+        </PageState>
+      </Card>
       <Dialog
         open={selected !== null}
         onClose={() => setSelected(null)}

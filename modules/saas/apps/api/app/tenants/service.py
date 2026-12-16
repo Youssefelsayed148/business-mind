@@ -31,6 +31,26 @@ SLUG_RE = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
 DEFAULT_INVITATION_EXPIRY_DAYS = 7
 
 
+def require_no_organization(db: OrmSession, user_id: UUID) -> None:
+    """A client account has one organization: refuse to create another.
+
+    Every active membership counts, also in an archived organization, so
+    archiving one does not free a second. The user row is locked until commit,
+    so two requests at the same moment cannot both pass. Platform staff are not
+    limited; callers skip this check for them.
+    """
+    db.execute(select(User.id).where(User.id == user_id).with_for_update(key_share=True))
+    membership = db.execute(
+        select(Membership.tenant_id)
+        .where(Membership.user_id == user_id, Membership.status == "active")
+        .limit(1)
+    ).first()
+    if membership is not None:
+        raise ApiError(
+            409, "ALREADY_PROVISIONED", "This account already belongs to an organization."
+        )
+
+
 class TenantService:
     def __init__(self, db: OrmSession) -> None:
         self.db = db
