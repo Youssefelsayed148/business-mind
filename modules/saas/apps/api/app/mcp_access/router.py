@@ -12,7 +12,7 @@ from app.auth import cookies
 from app.core.audit import record_audit
 from app.core.config import Settings, get_settings
 from app.core.tenancy import CurrentUserDep, TenantContextDep
-from app.db.models import ApiToken
+from app.db.models import ApiToken, Tenant
 from app.db.session import get_session
 from app.mcp_access import tokens
 from app.mcp_access.gate import McpOn
@@ -26,11 +26,15 @@ _TOKENS = "/api/v1/account/tokens"
 _ACCESS = "/api/v1/tenants/{tenant_id}/mcp-access"
 
 
+Area = Literal["bots", "channels", "campaigns", "inbox", "team"]
+
+
 class TokenCreateRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
     name: str = Field(min_length=1, max_length=100)
     access_level: Literal["read", "write", "owner"]
     tenant_ids: list[UUID] = Field(min_length=1, max_length=100)
+    areas: list[Area] = Field(default_factory=list, max_length=10)
     expires_days: int = Field(
         default=tokens.DEFAULT_LIFETIME_DAYS, ge=1, le=tokens.MAX_LIFETIME_DAYS
     )
@@ -41,6 +45,7 @@ class TokenOut(BaseModel):
     name: str
     prefix: str
     access_level: str
+    areas: list[str]
     tenant_ids: list[UUID]
     expires_at: datetime
     created_at: datetime
@@ -54,6 +59,7 @@ class TokenCreatedOut(TokenOut):
 class McpAccessBody(BaseModel):
     model_config = ConfigDict(extra="forbid")
     blocked: bool
+    blocked_areas: list[Area] | None = None  # None on write: leave them as they are
 
 
 def _out(row: ApiToken, tenant_ids: list[UUID]) -> TokenOut:
@@ -62,6 +68,7 @@ def _out(row: ApiToken, tenant_ids: list[UUID]) -> TokenOut:
         name=row.name,
         prefix=row.prefix,
         access_level=row.access_level,
+        areas=row.areas,
         tenant_ids=tenant_ids,
         expires_at=row.expires_at,
         created_at=row.created_at,
@@ -92,6 +99,7 @@ def create_token(
         access_level=body.access_level,
         tenant_ids=body.tenant_ids,
         expires_days=body.expires_days,
+        areas=[str(a) for a in body.areas],
     )
     response.headers["Cache-Control"] = "no-store"
     return TokenCreatedOut(**_out(row, sorted(set(body.tenant_ids))).model_dump(), token=raw)
@@ -105,9 +113,16 @@ def revoke_token(
     return Response(status_code=204)
 
 
+def _access(tenant: Tenant) -> McpAccessBody:
+    return McpAccessBody(
+        blocked=tenant.mcp_access_blocked,
+        blocked_areas=sorted(tenant.mcp_blocked_areas),  # type: ignore[arg-type]
+    )
+
+
 @router.get(_ACCESS, response_model=McpAccessBody)
 def get_mcp_access(_on: McpOn, context: TenantContextDep) -> McpAccessBody:
-    return McpAccessBody(blocked=context.tenant.mcp_access_blocked)
+    return _access(context.tenant)
 
 
 @router.put(_ACCESS, response_model=McpAccessBody)
@@ -116,15 +131,25 @@ def set_mcp_access(
 ) -> McpAccessBody:
     """The organization's Owner (or platform staff) allows or refuses AI access."""
     tenant = context.tenant
+    changes: list[tuple[str, dict[str, object]]] = []
     if tenant.mcp_access_blocked != body.blocked:
         tenant.mcp_access_blocked = body.blocked
+        changes.append(("mcp.access_blocked" if body.blocked else "mcp.access_allowed", {}))
+    if body.blocked_areas is not None:
+        areas = sorted(set(body.blocked_areas))
+        if areas != sorted(tenant.mcp_blocked_areas):
+            tenant.mcp_blocked_areas = list(areas)
+            changes.append(("mcp.areas_changed", {"blocked_areas": areas}))
+    for action, metadata in changes:
         record_audit(
             context.db,
-            action="mcp.access_blocked" if body.blocked else "mcp.access_allowed",
+            action=action,
             tenant_id=context.tenant_id,
             actor_user_id=context.user.id,
             target_type="tenant",
             target_id=str(context.tenant_id),
+            metadata=metadata,
         )
+    if changes:
         context.db.commit()
-    return McpAccessBody(blocked=body.blocked)
+    return _access(tenant)

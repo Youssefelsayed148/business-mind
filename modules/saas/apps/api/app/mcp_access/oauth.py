@@ -213,6 +213,7 @@ def approve(
     *,
     access_level: str,
     tenant_ids: list[UUID],
+    areas: list[str],
 ) -> str:
     """The signed-in person said yes: a one-time code. Returns where to send them. Commits."""
     wanted = tokens.check_grant(db, settings, user, access_level, tenant_ids)
@@ -225,6 +226,7 @@ def approve(
             redirect_uri=request.redirect_uri,
             code_challenge=request.code_challenge,
             access_level=access_level,
+            areas=sorted(set(areas)),
             tenant_ids=sorted(str(t) for t in wanted),
             expires_at=datetime.now(UTC) + CODE_LIFETIME,
         )
@@ -303,6 +305,7 @@ def exchange_code(db: OrmSession, settings: Settings, form: dict[str, str]) -> d
         user_id=user.id,
         name=client.name,
         access_level=code.access_level,
+        areas=code.areas,
         expires_at=now + timedelta(days=tokens.MAX_LIFETIME_DAYS),
         oauth_client_id=client.client_id,
         token_hash="",

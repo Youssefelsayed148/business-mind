@@ -123,6 +123,7 @@ def create_token(
     access_level: str,
     tenant_ids: list[UUID],
     expires_days: int = DEFAULT_LIFETIME_DAYS,
+    areas: list[str] | None = None,
 ) -> tuple[ApiToken, str]:
     """Returns the row and the raw token; the raw value is never stored. Commits."""
     name = name.strip()
@@ -138,6 +139,7 @@ def create_token(
         token_hash=hash_token(raw),
         prefix=raw[:10],
         access_level=access_level,
+        areas=sorted(set(areas or [])),
         expires_at=datetime.now(UTC) + timedelta(days=expires_days),
     )
     db.add(row)

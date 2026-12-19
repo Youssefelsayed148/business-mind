@@ -102,6 +102,10 @@ class Tenant(Base):
     mcp_access_blocked: Mapped[bool] = mapped_column(
         Boolean, nullable=False, server_default=text("false")
     )
+    # Areas the Owner refuses to assistants (0052).
+    mcp_blocked_areas: Mapped[list[str]] = mapped_column(
+        JSONB, nullable=False, server_default=text("'[\"inbox\"]'::jsonb")
+    )
     # Message retention override (P4-04, docs/14 §7): NULL = deployment default.
     retention_days: Mapped[int | None] = mapped_column()
     # Internal plan label for platform operations (P7-01); entitlements are

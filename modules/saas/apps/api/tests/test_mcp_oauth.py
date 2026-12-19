@@ -227,7 +227,7 @@ def test_loopback_port_is_free(oauth_app: FastAPI) -> None:
     assert response.status_code == 302
 
 
-def test_consent_needs_sign_in_csrf_read_level_and_own_organizations(
+def test_consent_needs_sign_in_csrf_and_own_organizations(
     oauth_app: FastAPI, db: Session
 ) -> None:
     person, mine = _member(oauth_app, db)
@@ -236,7 +236,8 @@ def test_consent_needs_sign_in_csrf_read_level_and_own_organizations(
     body = {**_request(client_id), "access_level": "read", "tenant_ids": [str(mine)]}
     assert TestClient(oauth_app).post(f"{CONSENT}/approve", json=body).status_code in (401, 403)
     assert person.client.post(f"{CONSENT}/approve", json=body).status_code == 403
-    assert _approve(person, client_id, [mine], access_level="owner").status_code == 422
+    assert _approve(person, client_id, [mine], access_level="all").status_code == 422
+    assert _approve(person, client_id, [mine], areas=["billing"]).status_code == 422
     assert _approve(person, client_id, [mine, other]).status_code == 404
     checked = _consent(person, "check", _request(client_id)).json()
     assert checked == {"client_name": "Claude", "redirect_host": "claude.ai"}

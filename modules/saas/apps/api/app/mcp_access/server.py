@@ -1,6 +1,7 @@
-"""``/mcp``: Streamable HTTP, stateless, read tools only (docs/PLAN-MCP-ACCESS.md, step 3).
+"""``/mcp``: Streamable HTTP, stateless (docs/PLAN-MCP-ACCESS.md, PLAN-MCP-WRITE-OAUTH.md).
 
-A tool is a GET on an existing API route from ``ALLOWED_ROUTES``, made inside this process
+A read tool is a GET on an existing API route from ``ALLOWED_ROUTES``; acting tools are in
+``actions``. Each is, made inside this process
 with the token's person in the request scope. Role, tenant, location and plan checks are
 therefore the API's own; this module only narrows them: by token level and organization list.
 """
@@ -13,7 +14,6 @@ from typing import Any
 from uuid import UUID
 
 import anyio.to_thread
-import httpx
 from fastapi import FastAPI
 from mcp import types
 from mcp.server.lowlevel import Server
@@ -25,7 +25,6 @@ from starlette.responses import JSONResponse, Response
 from starlette.routing import Route
 from starlette.types import Receive, Scope, Send
 
-from app.auth.cookies import MCP_USER_SCOPE_KEY
 from app.core.audit import record_audit
 from app.core.config import Settings, get_settings
 from app.core.errors import ApiError
@@ -33,7 +32,10 @@ from app.core.ratelimit import enforce_or_429
 from app.db.models import Membership, Tenant
 from app.db.session import get_session
 from app.identity.roles import org_role_of
-from app.mcp_access import oauth, tokens
+from app.mcp_access import acting, oauth, tokens
+from app.mcp_access.actions import ACTIONS
+from app.mcp_access.actions.base import Request as Request_
+from app.mcp_access.execute import ToolFailed, perform
 
 logger = logging.getLogger(__name__)
 RATE_LIMIT_PER_MINUTE = 120
@@ -59,25 +61,6 @@ ALLOWED_ROUTES = frozenset(
         _BOT + "/analytics/volume",
     }
 )
-# Internal storage details and provider settings are not for an assistant.
-_HIDDEN_FIELDS = frozenset(
-    {"widget_locator", "storage_key", "sha256", "row_errors", "settings", "account_external_id"}
-)
-
-
-class ToolFailed(Exception):
-    def __init__(self, code: str, message: str) -> None:
-        super().__init__(message)
-        self.code = code
-        self.message = message
-
-
-def _clean(value: Any) -> Any:
-    if isinstance(value, dict):
-        return {k: _clean(v) for k, v in value.items() if k not in _HIDDEN_FIELDS}
-    if isinstance(value, list):
-        return [_clean(item) for item in value]
-    return value
 
 
 class _Call:
@@ -108,21 +91,7 @@ class _Call:
         if "{bot_id}" in path:
             path = path.replace("{bot_id}", str(self._uuid("bot_id")))
 
-        async def inner(scope: Scope, receive: Receive, send: Send) -> None:
-            await self.app({**scope, MCP_USER_SCOPE_KEY: self.user_id}, receive, send)
-
-        transport = httpx.ASGITransport(app=inner, raise_app_exceptions=False)
-        async with httpx.AsyncClient(transport=transport, base_url="http://mcp.internal") as client:
-            response = await client.get(path, params=params)
-        if response.status_code == 200:
-            return _clean(response.json())
-        try:
-            error = response.json()["error"]
-            raise ToolFailed(error["code"], error["message"])
-        except (KeyError, TypeError, ValueError):
-            if response.status_code == 404:
-                raise ToolFailed("NOT_AVAILABLE", "This feature is not turned on.") from None
-            raise ToolFailed("INTERNAL_ERROR", "The request failed.") from None
+        return await perform(self.app, self.user_id, Request_("GET", path, params, None, None))
 
     async def optional(self, route: str, tenant_id: UUID) -> Any:
         """A section that may be switched off or closed to this role: None then."""
@@ -253,12 +222,27 @@ TOOLS: dict[str, tuple[Handler, str, tuple[str, ...], tuple[str, ...]]] = {
 }
 
 
-def tools_for(access_level: str) -> list[str]:
+def tools_for(access_level: str, areas: list[str] | None = None) -> list[str]:
     """``write`` sees only the directory: it can name things but not read them."""
-    return list(_DIRECTORY) if access_level == "write" else list(TOOLS)
+    reading = list(_DIRECTORY) if access_level == "write" else list(TOOLS)
+    acting_names = [
+        name
+        for name, action in ACTIONS.items()
+        if acting.allowed(action, access_level, areas or [])
+    ]
+    return reading + acting_names
 
 
 def _tool(name: str) -> types.Tool:
+    if name in ACTIONS:
+        action = ACTIONS[name]
+        note = " Needs a person's approval in Business Mind." if action.approval else ""
+        return types.Tool(
+            name=name,
+            description=action.description + note,
+            input_schema=action.schema(),
+            annotations=types.ToolAnnotations(read_only_hint=action.reads),
+        )
     _handler, description, required, optional = TOOLS[name]
     return types.Tool(
         name=name,
@@ -275,7 +259,7 @@ def _tool(name: str) -> types.Tool:
 
 def _audit(access: tokens.TokenAccess, tool: str, args: dict[str, Any], result: str) -> None:
     """One row per organization concerned. Never into an organization outside the token."""
-    if "organization_id" in TOOLS.get(tool, (None, "", (), ()))[2]:
+    if tool in ACTIONS or "organization_id" in TOOLS.get(tool, (None, "", (), ()))[2]:
         named = str(args.get("organization_id"))
         targets: list[UUID | None] = [t for t in access.tenant_ids if str(t) == named] or [None]
     else:
@@ -294,9 +278,10 @@ def _audit(access: tokens.TokenAccess, tool: str, args: dict[str, Any], result: 
         db.commit()
 
 
-def _build_server(app: FastAPI, access: tokens.TokenAccess) -> Server:
+def _build_server(app: FastAPI, settings: Settings, access: tokens.TokenAccess) -> Server:
     async def on_list_tools(context: Any, params: Any) -> types.ListToolsResult:
-        return types.ListToolsResult(tools=[_tool(n) for n in tools_for(access.token.access_level)])
+        names = tools_for(access.token.access_level, access.token.areas)
+        return types.ListToolsResult(tools=[_tool(n) for n in names])
 
     async def on_call_tool(
         context: Any, params: types.CallToolRequestParams
@@ -304,11 +289,14 @@ def _build_server(app: FastAPI, access: tokens.TokenAccess) -> Server:
         name, args = params.name, dict(params.arguments or {})
         result, failed = "ok", False
         try:
-            if name not in TOOLS:
+            if name not in TOOLS and name not in ACTIONS:
                 raise ToolFailed("NOT_FOUND", "Unknown tool.")
-            if name not in tools_for(access.token.access_level):
-                raise ToolFailed("FORBIDDEN", "This token is write only and cannot read that.")
-            data = await TOOLS[name][0](_Call(app, access, args))
+            if name not in tools_for(access.token.access_level, access.token.areas):
+                raise ToolFailed("FORBIDDEN", "This connection was not given that permission.")
+            if name in ACTIONS:
+                data = await acting.run(app, settings, access, ACTIONS[name], args)
+            else:
+                data = await TOOLS[name][0](_Call(app, access, args))
         except ToolFailed as error:
             result, failed = error.code, True
             data = {"error": {"code": error.code, "message": error.message}}
@@ -385,7 +373,7 @@ class McpEndpoint:
             return
         # Stateless: a fresh server per request, so nothing is shared between tokens.
         manager = StreamableHTTPSessionManager(
-            _build_server(self.app, access),
+            _build_server(self.app, settings, access),
             stateless=True,
             json_response=True,
             # Origin is refused above and every request needs a token; no Host list to keep.
