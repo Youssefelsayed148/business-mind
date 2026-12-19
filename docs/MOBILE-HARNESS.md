@@ -64,6 +64,14 @@ database whose name does not end in `_test`.
 Rows that cannot be created without Meta (templates, QR codes, campaigns) are written directly. They look like
 synced data; nothing is sent.
 
+## Phone flow specs
+
+`tests/mobile/phone-flows-*.spec.ts` run real actions by touch at 360 and 430 px (inbox, tables, forms, client pages,
+staff console, widget). `phone-flows-widget.spec.ts` loads the real `loader.js` script tag on a bare long host page and
+checks the bubble, the open panel, the composer font (16 px) and closing. The host page is served on the app origin:
+Chrome's Local Network Access rule blocks a page on another origin from loading a loopback script, so a truly
+cross-origin embed is only checked by hand (see `docs/MOBILE-CHECKLIST.md`).
+
 ## Not covered
 
 The Many dashboard (`modules/many`, out of scope), real iOS Safari behaviour, the on-screen keyboard, landscape.
