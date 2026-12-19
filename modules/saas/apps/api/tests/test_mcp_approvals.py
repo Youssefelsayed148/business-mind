@@ -44,11 +44,8 @@ def v2_app(app: FastAPI, tmp_path: Path) -> FastAPI:
 def test_approving_works_with_identity_v2_off(legacy_app: FastAPI, db: Session) -> None:
     person, tenant_id, token = _connect(legacy_app, db)
     bot_id = _bot(db, tenant_id, "Old name")
-    queued = _call(
-        legacy_app,
-        token,
-        "archive_bot",
-        {"organization_id": str(tenant_id), "bot_id": str(bot_id)},
+    _, queued = _call(
+        legacy_app, token, "archive_bot", organization_id=str(tenant_id), bot_id=str(bot_id)
     )
     assert _approve(person, tenant_id, queued).status_code == 200
 
@@ -56,8 +53,8 @@ def test_approving_works_with_identity_v2_off(legacy_app: FastAPI, db: Session) 
 def test_a_request_from_someone_who_left_cannot_run(v2_app: FastAPI, db: Session) -> None:
     person, tenant_id, token = _connect(v2_app, db)
     bot_id = _bot(db, tenant_id, "Stays")
-    queued = _call(
-        v2_app, token, "archive_bot", {"organization_id": str(tenant_id), "bot_id": str(bot_id)}
+    _, queued = _call(
+        v2_app, token, "archive_bot", organization_id=str(tenant_id), bot_id=str(bot_id)
     )
     membership = db.scalars(
         select(Membership).where(
