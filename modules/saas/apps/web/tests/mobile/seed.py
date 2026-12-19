@@ -398,6 +398,35 @@ def seed_tokens_and_mfa(base: str, out: dict) -> None:
     out["mfa_email"], out["mfa_secret"] = MFA_EMAIL, secret
 
 
+def seed_customer_links(tenant_id: str, out: dict) -> None:
+    """People across channels (/contacts/links): rows in every state, one erasure case that needs action."""
+    import hashlib
+
+    from sqlalchemy.orm import Session
+
+    from app.db.models.linking import CustomerLink, ErasureCase
+
+    now = datetime.now(UTC)
+    people = [
+        ("whatsapp", "linked", "Ahmed Mohamed Abdelrahman El-Sayed"), ("instagram", "many_only", "layla.hassan.long.username.for.wrapping"),
+        ("facebook", "saas_only", None), ("whatsapp", "conflict", "فاطمة الشاذلي"),
+        ("instagram", "linked", "sara_ibrahim"), ("facebook", "many_only", "Mahmoud Ali"),
+    ]
+    with Session(_orm_engine()) as db:
+        first = None
+        for i, (platform, state, name) in enumerate(people):
+            ext = f"phone-test-{i}"
+            link = CustomerLink(tenant_id=UUID(tenant_id), platform=platform, many_channel_id=f"chan-{platform}",
+                                external_id_digest=hashlib.sha256(ext.encode()).hexdigest(), external_id=ext,
+                                display_name=name, lead_seen_at=now - timedelta(hours=i), source="many_lead", state=state)
+            db.add(link)
+            db.flush()
+            first = first or link
+        db.add(ErasureCase(tenant_id=UUID(tenant_id), request_id=uuid4(), link_id=first.id, platform="whatsapp",
+                           many_channel_id="chan-whatsapp", state="needs_action", reason="many_unreachable"))
+        db.commit()
+
+
 def seed_failed_job(tenant_id: str, bot_id: str) -> None:
     """Two failed jobs so the staff Operations page has a Retry button to press."""
     from sqlalchemy.orm import Session
@@ -489,6 +518,10 @@ def main(base: str, out_path: str) -> None:
             raise RuntimeError(f"accept {email}: {r.status_code} {r.text[:200]}")
     # the new (invited) person does not exist yet; keep the link for /accept-invite
     out["invite_link_new"] = out["invite_link"]
+    # one more pending invitation per phone project: the accept-invite phone flow joins with it
+    for width in ("360", "430"):
+        inv = owner.post(f"{tid}/invitations", json={"email": f"invite{width}.mobile@example.com", "role": "viewer", "expiry_days": 7})
+        out[f"invite_link_{width}"] = inv["link_path"]
 
     seed_bot(owner, tid, out)
     seed_widget(base, out)
@@ -502,6 +535,7 @@ def main(base: str, out_path: str) -> None:
     seed_tokens_and_mfa(base, out)
     seed_staff_data(staff, base, out)
     seed_failed_job(tenant_id, bot_id)
+    seed_customer_links(tenant_id, out)
     json.dump(out, open(out_path, "w"), indent=2)
     print("[seed] done", flush=True)
 

@@ -1,11 +1,11 @@
 # Phone test harness
 
-Part of `docs/PLAN-MOBILE.md` (phase 0). It renders every web route at phone width and measures four things.
+Part of `docs/PLAN-MOBILE.md` (phase 0). It renders every web route at phone width and measures five things.
 Code: `modules/saas/apps/web/tests/mobile/`, config `playwright.mobile.config.ts`.
 
 ## What it checks
 
-At 360 px and 430 px, touch emulation (`isMobile`, `hasTouch`, device scale 2), for every route in `tests/mobile/routes.ts`:
+At 360 px and 430 px, touch emulation (`isMobile`, `hasTouch`, device scale 2), for every route in `tests/mobile/routes.ts`. `page-overflow` also counts the signed-in pages' own scroll area (`.workspace-content`):
 
 | Code | Fails when |
 |---|---|
@@ -13,6 +13,7 @@ At 360 px and 430 px, touch emulation (`isMobile`, `hasTouch`, device scale 2), 
 | `input-font` | a visible input, select or textarea has text under 16 px (iOS zooms on focus) |
 | `off-screen` | a visible control sits partly outside the screen and is not in a scroll row marked `data-scroll-ok` |
 | `tap-target` | a visible control is shorter than 44 px (inline links in running text and `data-tap-ok` areas are exempt) |
+| `text-clipped` | visible text is cut off by the screen edge or by a box that hides its overflow (swipe rows marked `data-scroll-ok`, intended `...` ellipsis and screen-reader-only text are exempt) |
 
 It also takes a full-page screenshot per route and width, and at 1280 px (screenshots only, for before/after).
 Screenshots go to `tests/mobile/screens/<project>/<route>.png` (git-ignored). A summary is written to `tests/mobile/summary.md`.

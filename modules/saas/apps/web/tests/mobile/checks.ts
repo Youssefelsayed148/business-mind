@@ -5,7 +5,7 @@ export const TAP_MIN = 44;
 /** Smallest text size (px) of an input; below this iOS zooms the page on focus. */
 export const INPUT_FONT_MIN = 16;
 
-export type CheckCode = "page-overflow" | "input-font" | "off-screen" | "tap-target";
+export type CheckCode = "page-overflow" | "input-font" | "off-screen" | "tap-target" | "text-clipped";
 
 export interface Finding {
   code: CheckCode;
@@ -19,6 +19,8 @@ export interface Finding {
  * - off-screen: a visible control sits partly outside the screen horizontally and its
  *   scroll container is not marked `data-scroll-ok` (a swipeable row that shows an edge cue).
  * - tap-target: a visible control is shorter than 44 px.
+ * - text-clipped: visible text sits partly outside the screen or outside a box that hides its overflow,
+ *   so part of a word or label cannot be read (not in a swipeable row, not an intended ellipsis).
  */
 export async function measure(page: Page): Promise<Finding[]> {
   return page.evaluate(
@@ -53,6 +55,7 @@ export async function measure(page: Page): Promise<Finding[]> {
       // still counts as off screen unless that ancestor is marked data-scroll-ok).
       const inClip = (el: Element): boolean => {
         for (let p = el.parentElement; p && p !== document.body; p = p.parentElement) {
+          if (p.classList.contains("workspace-content")) continue; // the page itself
           const s = getComputedStyle(p);
           if (/(auto|scroll|hidden|clip)/.test(s.overflowX) && p.scrollWidth > p.clientWidth + 1) {
             const r = p.getBoundingClientRect();
@@ -64,7 +67,9 @@ export async function measure(page: Page): Promise<Finding[]> {
       };
 
       // 1. page overflow, with the widest culprits that are not inside a scroll box
-      const sw = Math.max(doc.scrollWidth, document.body.scrollWidth);
+      // The signed-in pages scroll inside .workspace-content, so its width counts as the page's.
+      const wc = document.querySelector(".workspace-content");
+      const sw = Math.max(doc.scrollWidth, document.body.scrollWidth, wc ? wc.scrollWidth : 0);
       if (sw > vw + 1) {
         const culprits: { el: Element; right: number }[] = [];
         const fixedUp = (el: Element): boolean => {
@@ -124,6 +129,40 @@ export async function measure(page: Page): Promise<Finding[]> {
         const inline = el.tagName === "A" && style.display === "inline";
         if (!inline && r.height < tapMin - 0.5 && !el.closest("[data-tap-ok]")) {
           out.push({ code: "tap-target", detail: `${label(el)} is ${Math.round(r.width)}x${Math.round(r.height)} px` });
+        }
+      });
+      // 5. text cut off by the screen edge or by a box that hides overflow
+      const seen = new Set<Element>();
+      document.querySelectorAll("body *").forEach((el) => {
+        const h = el as HTMLElement;
+        const ownText = Array.from(h.childNodes).some((n) => n.nodeType === 3 && (n.textContent || "").trim().length > 0);
+        if (!ownText || !visible(el) || el.closest('[aria-hidden="true"]') || scrollOk(el)) return;
+        if (getComputedStyle(h).getPropertyValue("-webkit-line-clamp") !== "none") return;
+        for (let p: Element | null = el; p && p !== document.body; p = p.parentElement) {
+          const ps = getComputedStyle(p);
+          if (ps.position === "fixed") return;
+          if (ps.textOverflow === "ellipsis") return; // shortened with "..." on purpose
+          const pr = p.getBoundingClientRect();
+          if (pr.width < 2 || pr.height < 2) return; // screen-reader-only text
+          if (ps.clipPath !== "none" || /rect\(/.test(ps.clip)) return; // visually hidden on purpose
+        }
+        // Measure the text itself, not the box: a wrapped line box can be wider than its text.
+        const range = document.createRange();
+        range.selectNodeContents(h);
+        const rects = Array.from(range.getClientRects()).filter((r) => r.width > 1 && r.height > 1);
+        if (rects.length === 0) return;
+        const left = Math.min(...rects.map((r) => r.left));
+        const right = Math.max(...rects.map((r) => r.right));
+        let clipped = right > vw + 1 || left < -1;
+        for (let p = el.parentElement; p && !clipped && p !== document.body; p = p.parentElement) {
+          if (/(hidden|clip|auto|scroll)/.test(getComputedStyle(p).overflowX)) {
+            const pr = p.getBoundingClientRect();
+            if (right > pr.right + 1 || left < pr.left - 1) clipped = true;
+          }
+        }
+        if (clipped && !seen.has(el)) {
+          seen.add(el);
+          out.push({ code: "text-clipped", detail: `${label(el)} text spans ${Math.round(left)}..${Math.round(right)} of ${vw}` });
         }
       });
       return out;
