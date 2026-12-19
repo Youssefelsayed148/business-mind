@@ -73,6 +73,8 @@ _OWNER = _ADMIN | {
     "agency.manage",
     "billing.view",
     "billing.manage",
+    # Allow or refuse AI (MCP) access to the organization.
+    "org.ai_access",
 }
 STAFF_ONLY_PERMISSIONS: Final[frozenset[str]] = frozenset(
     {"bots.configure", "rag.settings", "org.delete"}

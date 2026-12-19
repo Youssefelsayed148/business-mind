@@ -129,6 +129,8 @@ class Settings(BaseSettings):
     # Off: every route answers exactly as before (platform staff only). One flag for both the
     # legacy role map and identity v2. Playground limit = turns per bot per UTC day (placeholder).
     client_owned_bots_enabled: bool = False
+    # MCP access tokens and the AI access switch (docs/PLAN-MCP-ACCESS.md). Off: 404.
+    mcp_enabled: bool = False
     # W6: read-only AI assistant over the organization's own data (ADR pending; off = 404).
     assistant_enabled: bool = False
     # HMAC key for confirmation tokens of assistant proposals. Required while the flag is on.

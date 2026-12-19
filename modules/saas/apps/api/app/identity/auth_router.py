@@ -20,7 +20,7 @@ from app.db.session import get_session
 from app.identity import mfa as mfa_service
 from app.identity import reset as reset_service
 from app.identity.gate import IdentityV2On
-from app.identity.sessions import revoke_user_sessions
+from app.identity.sessions import revoke_user_api_tokens, revoke_user_sessions
 
 router = APIRouter(prefix="/api/v1/auth", tags=["identity"])
 
@@ -142,6 +142,7 @@ def revoke_all_sessions(
     presented = cookies.read_session_token(request, settings)
     keep = hash_token(presented) if presented and body.keep_current else None
     revoked = revoke_user_sessions(db, user.id, except_token_hash=keep)
+    revoke_user_api_tokens(db, user.id)
     record_audit(
         db,
         action="auth.sessions_revoked",

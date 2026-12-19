@@ -475,3 +475,9 @@ Checks, throwaway pgvector pg17 container, `APP_ENV=test`, related tests only (o
 - Web: typecheck, eslint on changed files, check:logical-css passed. Playwright on 13 related specs: 3 failures also on unchanged `main` (group-a-operator read-only inbox, phase4c-whatsapp channels link and QR SVG). The dashboard sign-out test is flaky on `main` too. Screenshots checked for the card and the three WhatsApp lists (dark) and the full Bots page (light).
 Not run: the whole backend and web suites (a full backend run was started and stopped), production build, phone width for the new screens. A test elsewhere that gives one user a second organization would now fail.
 
+
+## MCP access: plan and access tokens (2026-12-19)
+Claude Code. Owner approved `docs/PLAN-MCP-ACCESS.md` (read, write or owner access for Claude and ChatGPT across the client organizations one person belongs to). Branch `claude/mcp-tokens-2026-12-19`, draft PR; not merged, not deployed. No Instagram code.
+Built: step 0 test (one account invited into two organizations, `tests/test_multi_org_invites.py`); step 1: migration `0050_api_tokens`, token service and routes, the Owner's block switch, flag `MCP_ENABLED` (default off).
+Checks, throwaway pgvector pg17 container on 127.0.0.1:15490, `APP_ENV=test`, related tests only: 37 related files gave 260 passed, 7 failed; after fixes the 2 caused by this change pass, and a final run of 10 files gave 89 passed. The other 5 also fail on unchanged `main`: `test_single_head_chains_on_previous_head` (stale head), `test_r19_index_migration` (needs `PGHOST`), and three route-matrix roles stopping at `POST /tenants` 409 since the one-organization rule; with that step skipped temporarily the whole matrix passed (7 passed). ruff and mypy clean. Full suite and web checks not run (no web change).
+Next: step 2 (AI access section on the Account page), then step 3 (`/mcp` read tools). Privacy and terms wording for AI access is still to do.
