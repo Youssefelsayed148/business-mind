@@ -47,6 +47,7 @@ import type {
 } from "@/lib/whatsapp-types";
 
 import { ChannelBadge } from "@/lib/section-tabs";
+import { useSwipeRow } from "@/lib/swipe-row";
 
 import {
   manyOutreachApi,
@@ -110,11 +111,14 @@ export function accountLabel(account: WhatsappAccount): string {
 const NATIVE_SECTIONS: ReadonlySet<string> = new Set(["campaigns", "health"]);
 
 function WhatsappTabs({ base, pathname }: { base: string; pathname: string }) {
+  const row = useSwipeRow<HTMLElement>();
   return (
     <div className="channel-tabbar">
       <ChannelBadge channel="whatsapp" name="WhatsApp" />
       <nav
-        className="section-tabs"
+        ref={row}
+        className="section-tabs swipe-row"
+        data-scroll-ok
         aria-label="WhatsApp section"
         data-testid="wa-tabs"
       >

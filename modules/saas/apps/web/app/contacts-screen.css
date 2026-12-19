@@ -575,6 +575,7 @@
   grid-template-columns: repeat(3, minmax(0, 1fr)) auto;
 }
 @media (max-width: 64rem) {
+  .app-shell .contacts-page > .form-section .contacts-form,
   .app-shell .contacts-form {
     grid-template-columns: minmax(0, 1fr);
   }

@@ -18,6 +18,7 @@ import { useEntitlements } from "./billing";
 import { useMetaNative } from "./meta/hooks";
 import { BillingBanner } from "./billing-ui";
 import { useCapabilities } from "./capabilities";
+import { ASSISTANT_TOGGLE } from "./assistant-launcher";
 
 /** Icon for a Business Mind channel menu entry (menu.ts is data only). */
 function menuSymbol(entry: MenuEntry) {
@@ -548,6 +549,16 @@ export function AppShell({
               </>
             )}
           </nav>
+          {assistantOn && !pathname.includes("/assistant") && (
+            <button
+              className="icon-button header-assistant"
+              type="button"
+              aria-label="Open assistant"
+              onClick={() => window.dispatchEvent(new Event(ASSISTANT_TOGGLE))}
+            >
+              <Icon name="sparkle" />
+            </button>
+          )}
           <button
             className="search-trigger"
             type="button"

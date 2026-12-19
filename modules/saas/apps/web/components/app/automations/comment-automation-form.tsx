@@ -144,7 +144,7 @@ export function CommentAutomationForm({
           <div
             role="radiogroup"
             aria-label="Page or account"
-            className="grid gap-2 sm:grid-cols-2"
+            className="grid grid-cols-[minmax(0,1fr)] gap-2 sm:grid-cols-2"
           >
             {accounts.map((item) => (
               <label key={item.id} data-slot="choice" className={CHOICE}>

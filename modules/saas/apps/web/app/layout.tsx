@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import "./ui.css";
 import "./globals.css";
+import "./mobile.css";
 import PageTitle from "@/lib/page-title";
 import { ThemeProvider } from "@/lib/theme";
 import { SessionProvider } from "@/lib/session";

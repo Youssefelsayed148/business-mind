@@ -9,6 +9,7 @@ import { useSession } from "./session";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Icon } from "./icons";
+import { useSwipeRow } from "./swipe-row";
 
 const TABS = [
   { key: "overview", label: "Overview", segment: "overview" },
@@ -29,6 +30,7 @@ export default function BotWorkspaceNav({
   botName?: string;
 }) {
   const pathname = usePathname();
+  const row = useSwipeRow<HTMLSpanElement>();
   const { me } = useSession();
   const { caps } = useCapabilities(tenantId);
   const base = `/app/${tenantId}/bots/${botId}`;
@@ -55,7 +57,7 @@ export default function BotWorkspaceNav({
         </Link>
         {botName && <strong> {botName}</strong>}
       </span>
-      <span className="bot-nav-tabs">
+      <span ref={row} className="bot-nav-tabs swipe-row" data-scroll-ok>
         {visibleTabs.map((tab) => {
           const href =
             tab.key === "overview"

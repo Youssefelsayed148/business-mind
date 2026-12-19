@@ -1,4 +1,5 @@
 "use client";
+import { useSwipeRow } from "@/lib/swipe-row";
 import {
   useEffect,
   useId,
@@ -430,6 +431,7 @@ export function Tabs({
   idPrefix: string;
 }) {
   const list = useRef<HTMLDivElement>(null);
+  useSwipeRow<HTMLDivElement>(list);
   function onKeyDown(event: KeyboardEvent<HTMLDivElement>) {
     const rtl = getComputedStyle(event.currentTarget).direction === "rtl";
     const next = rtl ? "ArrowLeft" : "ArrowRight";
@@ -452,7 +454,8 @@ export function Tabs({
     <div
       ref={list}
       role="tablist"
-      className={cx("ui-tabs", className)}
+      data-scroll-ok
+      className={cx("ui-tabs swipe-row", className)}
       onKeyDown={onKeyDown}
       {...rest}
     >
@@ -1003,9 +1006,12 @@ export function SectionNav({
   active?: string;
   label?: string;
 }) {
+  const row = useSwipeRow<HTMLElement>();
   return (
     <nav
-      className={cx("ui-section-nav", className)}
+      ref={row}
+      data-scroll-ok
+      className={cx("ui-section-nav swipe-row", className)}
       aria-label={label}
       {...rest}
     >
