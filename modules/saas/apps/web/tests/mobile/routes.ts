@@ -108,6 +108,14 @@ export const ROUTES: Route[] = [
   owner("inbox", (s) => `${T(s)}/inbox`),
   owner("inbox-thread-ai", (s) => (s.conversation_ids[0] ? `${T(s)}/inbox/${s.conversation_ids[0]}` : null)),
   owner("inbox-thread-human", (s) => (s.conversation_ids[1] ? `${T(s)}/inbox/${s.conversation_ids[1]}` : null)),
+  {
+    ...owner("inbox-thread-sheet", (s) => (s.conversation_ids[1] ? `${T(s)}/inbox/${s.conversation_ids[1]}` : null)),
+    act: async (page) => {
+      const show = page.getByRole("button", { name: "Show conversation details" });
+      if (await show.count()) await show.click(); // open by default on desktop
+      await page.getByRole("complementary", { name: "Conversation details" }).waitFor();
+    },
+  },
   owner("history", (s) => `${T(s)}/conversations`),
   owner("contacts", (s) => `${T(s)}/contacts`),
   owner("contact-profile", (s) => (s.contact_ids[0] ? `${T(s)}/contacts/${s.contact_ids[0]}` : null)),

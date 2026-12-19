@@ -556,3 +556,10 @@ Measured (phone-360 / 430, same numbers): page-overflow 0 (was 4/3), input-font 
 Checks: typecheck, lint, check:logical-css clean; unit tests 105 passed; desktop specs contacts, phase4c-whatsapp, c-bot-settings: 42 passed, 2 failed — both failures also fail without these changes (a no-connected-number link check and a QR-code test that needs a blocked host `qr.example.test`).
 Not checked: real iPhone/Android; desktop 1280 viewed on 5 routes only.
 Next: phases 2 to 6 (parallel where files do not overlap), then 7.
+
+## Phone layout, phase 2: inbox and conversation (2026-12-19)
+Claude Code, branch `claude/mobile-p2-inbox` (from `claude/mobile-p1-foundations`), draft PR based on the phase 1 branch. Merge order: P0, P1, P2. No API code, no Instagram code changed.
+Done: open thread takes the whole phone screen (page title and tabs hidden); one-line header (Back icon, name, Take over / Return to AI, details button) with the channel/status/mode chips on a swipeable second line; details pane is now a bottom sheet below 1025 px (was hidden, though its toggle showed) with assignee, contact info, "View contact details", tags, and a Resolve button; closes with the X, the backdrop or Escape; composer pinned at the bottom of the screen. Fix found on the way: tags added in the thread never showed (the thread endpoint does not return tags); the page now uses the list the add/remove calls return. Tags already on a conversation when it is opened are still not shown in the pane (needs the thread endpoint to return them; backend not touched).
+Phone spec `tests/mobile/phone-flows-inbox.spec.ts` (360 and 430): take over, reply, internal note, assign, tag, Escape closes sheet, return to AI, open contact, resolve: passed. New harness route `inbox-thread-sheet`.
+Checks: typecheck, lint, check:logical-css clean; desktop specs b5-conversations, conversations, channel-delivery, followups: 23 passed; harness inbox and history routes: no findings.
+Not checked: on-screen keyboard on a real phone (iOS does not shrink the page for the keyboard), landscape, inbox list pull-to-refresh (does not exist).
