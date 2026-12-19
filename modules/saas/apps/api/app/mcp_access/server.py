@@ -6,6 +6,7 @@ therefore the API's own; this module only narrows them: by token level and organ
 """
 
 import json
+import logging
 from collections.abc import Awaitable, Callable
 from contextlib import contextmanager
 from typing import Any
@@ -26,7 +27,7 @@ from starlette.types import Receive, Scope, Send
 
 from app.auth.cookies import MCP_USER_SCOPE_KEY
 from app.core.audit import record_audit
-from app.core.config import get_settings
+from app.core.config import Settings, get_settings
 from app.core.errors import ApiError
 from app.core.ratelimit import enforce_or_429
 from app.db.models import Membership, Tenant
@@ -34,6 +35,7 @@ from app.db.session import get_session
 from app.identity.roles import org_role_of
 from app.mcp_access import tokens
 
+logger = logging.getLogger(__name__)
 RATE_LIMIT_PER_MINUTE = 120
 _ORG = "/api/v1/tenants/{tenant_id}"
 _BOT = _ORG + "/bots/{bot_id}"
@@ -310,6 +312,11 @@ def _build_server(app: FastAPI, access: tokens.TokenAccess) -> Server:
         except ToolFailed as error:
             result, failed = error.code, True
             data = {"error": {"code": error.code, "message": error.message}}
+        except Exception:
+            # Still audited below; no exception text reaches the client.
+            logger.exception("MCP tool %s failed", name)
+            result, failed = "INTERNAL_ERROR", True
+            data = {"error": {"code": result, "message": "The request failed."}}
         await anyio.to_thread.run_sync(_audit, access, name, args, result)
         return types.CallToolResult(
             content=[types.TextContent(type="text", text=json.dumps(data))], is_error=failed
@@ -318,9 +325,9 @@ def _build_server(app: FastAPI, access: tokens.TokenAccess) -> Server:
     return Server("business-mind", on_list_tools=on_list_tools, on_call_tool=on_call_tool)
 
 
-def _authenticate(raw: str) -> tokens.TokenAccess:
+def _authenticate(settings: Settings, raw: str) -> tokens.TokenAccess:
     with contextmanager(get_session)() as db:
-        access = tokens.authenticate(db, raw)
+        access = tokens.authenticate(db, settings, raw)
         enforce_or_429(
             db,
             key=f"mcp:{access.token.id}",
@@ -360,7 +367,7 @@ class McpEndpoint:
             refusal = _refusal(401, "TOKEN_INVALID", "An access token is required.")
         else:
             try:
-                access = await anyio.to_thread.run_sync(_authenticate, raw.strip())
+                access = await anyio.to_thread.run_sync(_authenticate, settings, raw.strip())
             except ApiError as error:
                 refusal = _refusal(error.status_code, error.code, error.message)
         if refusal is None and request.method != "POST":

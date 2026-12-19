@@ -56,6 +56,16 @@ def _memberships(db: OrmSession, user_id: UUID) -> dict[UUID, tuple[Membership, 
     return {tenant.id: (membership, tenant) for membership, tenant in rows}
 
 
+def _mfa_missing(settings: Settings, user: User, membership: Membership) -> bool:
+    """This organization role needs two-step sign-in and the person has not set it up."""
+    role = org_role_of(membership.role, membership.org_role)
+    return (
+        settings.identity_v2_enabled
+        and user.mfa_enrolled_at is None
+        and mfa_required(settings, user, role=role, membership=membership)
+    )
+
+
 def create_token(
     db: OrmSession,
     settings: Settings,
@@ -88,12 +98,7 @@ def create_token(
         membership, tenant = mine[tenant_id]
         if tenant.mcp_access_blocked:
             raise ApiError(403, "AI_ACCESS_BLOCKED", f"{tenant.name} does not allow AI access.")
-        role = org_role_of(membership.role, membership.org_role)
-        if (
-            settings.identity_v2_enabled
-            and user.mfa_enrolled_at is None
-            and mfa_required(settings, user, role=role, membership=membership)
-        ):
+        if _mfa_missing(settings, user, membership):
             raise ApiError(403, "MFA_REQUIRED", "Set up two-step sign-in first.")
     raw = TOKEN_MARKER + generate_session_token()
     row = ApiToken(
@@ -158,7 +163,7 @@ def revoke_token(db: OrmSession, user: User, token_id: UUID) -> None:
     db.commit()
 
 
-def authenticate(db: OrmSession, raw: str) -> TokenAccess:
+def authenticate(db: OrmSession, settings: Settings, raw: str) -> TokenAccess:
     """Resolve a raw token, or 401. The caller checks ``MCP_ENABLED``. Commits last use."""
     invalid = ApiError(401, "TOKEN_INVALID", "Access token is invalid, expired or revoked.")
     row = db.scalar(select(ApiToken).where(ApiToken.token_hash == hash_token(raw)))
@@ -173,8 +178,11 @@ def authenticate(db: OrmSession, raw: str) -> TokenAccess:
     )
     allowed = frozenset(
         tenant_id
-        for tenant_id, (_membership, tenant) in _memberships(db, user.id).items()
-        if tenant_id in covered and not tenant.mcp_access_blocked
+        for tenant_id, (membership, tenant) in _memberships(db, user.id).items()
+        if tenant_id in covered
+        and not tenant.mcp_access_blocked
+        # Checked on use too: a later promotion or the end of the grace period counts.
+        and not _mfa_missing(settings, user, membership)
     )
     if row.last_used_at is None or now - row.last_used_at >= _TOUCH_INTERVAL:
         row.last_used_at = now

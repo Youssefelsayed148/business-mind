@@ -1,6 +1,7 @@
 """``/mcp`` read tools: flag, token, level, organization, role, audit and rate limit."""
 
 import json
+from datetime import UTC, datetime, timedelta
 from typing import Any
 from uuid import UUID, uuid4
 
@@ -190,3 +191,34 @@ def test_allowlist_holds_only_existing_get_routes(mcp_app: FastAPI) -> None:
     paths = mcp_app.openapi()["paths"]
     assert all("get" in paths[route] for route in server.ALLOWED_ROUTES)
     assert "/mcp" not in paths
+
+
+def test_a_crashing_tool_is_audited_and_says_nothing(
+    mcp_app: FastAPI, db: Session, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def boom(call: Any) -> Any:
+        raise RuntimeError("internal detail")
+
+    monkeypatch.setitem(server.TOOLS, "list_organizations", (boom, "d", (), ()))
+    person, tenant_id = _person(mcp_app, db)
+    failed, data = _call(mcp_app, _token(person, [tenant_id]), "list_organizations")
+    assert failed and data["error"] == {"code": "INTERNAL_ERROR", "message": "The request failed."}
+    row = db.scalars(select(AuditEvent).where(AuditEvent.action == "mcp.tool_call")).one()
+    assert row.metadata_json["result"] == "INTERNAL_ERROR"
+
+
+def test_missing_mfa_is_checked_on_use(app: FastAPI, mcp_app: FastAPI, db: Session) -> None:
+    person, tenant_id = _person(mcp_app, db)
+    raw = _token(person, [tenant_id])
+    app.dependency_overrides[get_settings] = lambda: build_test_settings(
+        identity_v2_enabled=True, mcp_enabled=True, mfa_enforce_admins=True
+    )
+    assert not _call(app, raw, "list_bots", organization_id=str(tenant_id))[0]  # in grace
+    db.execute(
+        update(Membership)
+        .where(Membership.user_id == person.user_id)
+        .values(created_at=datetime.now(UTC) - timedelta(days=60))
+    )
+    db.commit()
+    failed, data = _call(app, raw, "list_bots", organization_id=str(tenant_id))
+    assert failed and data["error"]["code"] == "NOT_FOUND"
