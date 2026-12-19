@@ -146,3 +146,103 @@ textarea {
     display: inline-grid;
   }
 }
+
+.cell-value {
+  display: contents;
+}
+/* ==========================================================================================
+ * Tables become cards on phones (docs/PLAN-MOBILE.md, phase 3). A table opts in with
+ * data-stack on its scroll container (DataTable, RecordTable, the shadcn Table do this); each
+ * cell carries data-label with its column header. First column = card title; a cell with an
+ * empty label (an actions column) spans the full width. Every value and action stays visible.
+ * ========================================================================================== */
+@media (max-width: 640px) {
+  :is(.table-scroll, [data-slot="table-container"])[data-stack] {
+    overflow: visible;
+  }
+  :is(.table-scroll, [data-slot="table-container"])[data-stack] table {
+    display: block;
+    inline-size: 100%;
+    min-inline-size: 0;
+    border: 0;
+  }
+  :is(.table-scroll, [data-slot="table-container"])[data-stack] thead {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  :is(.table-scroll, [data-slot="table-container"])[data-stack] tbody {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  :is(.table-scroll, [data-slot="table-container"])[data-stack] tr {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 12px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--surface);
+  }
+  :is(.table-scroll, [data-slot="table-container"])[data-stack] td {
+    box-sizing: border-box;
+    inline-size: auto;
+    min-inline-size: 0;
+    max-inline-size: none !important;
+    min-block-size: 0;
+    display: grid !important;
+    grid-template-columns: minmax(0, 38%) minmax(0, 1fr);
+    column-gap: 12px;
+    padding: 0 !important;
+    border: 0 !important;
+    white-space: normal !important;
+    text-align: start;
+    overflow-wrap: anywhere;
+  }
+  :is(.table-scroll, [data-slot="table-container"])[data-stack] td::before {
+    content: attr(data-label);
+    color: var(--muted);
+    font-size: 0.75rem;
+    font-weight: 600;
+    line-height: 1.5;
+  }
+  /* Title cell, and cells with no label (actions), use the whole card width. */
+  :is(.table-scroll, [data-slot="table-container"])[data-stack] td:first-child,
+  :is(.table-scroll, [data-slot="table-container"])[data-stack] td[data-label=""],
+  :is(.table-scroll, [data-slot="table-container"])[data-stack] td:not([data-label]) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  :is(.table-scroll, [data-slot="table-container"])[data-stack] td:first-child {
+    font-weight: 600;
+  }
+  :is(.table-scroll, [data-slot="table-container"])[data-stack] td:first-child::before,
+  :is(.table-scroll, [data-slot="table-container"])[data-stack] td[data-label=""]::before,
+  :is(.table-scroll, [data-slot="table-container"])[data-stack] td:not([data-label])::before {
+    content: none;
+  }
+  :is(.table-scroll, [data-slot="table-container"])[data-stack] [data-stack-skip],
+  :is(.table-scroll, [data-slot="table-container"])[data-stack] [data-stack-dup] {
+    display: none !important;
+  }
+  :is(.table-scroll, [data-slot="table-container"])[data-stack] .cell-value {
+    display: block;
+    min-inline-size: 0;
+  }
+  :is(.table-scroll, [data-slot="table-container"])[data-stack] td :is(form, .row-actions, .inline-form) {
+    flex-wrap: wrap;
+  }
+  :is(.table-scroll, [data-slot="table-container"])[data-stack] td :is(input, select, textarea) {
+    max-inline-size: 100%;
+  }
+}
+@media (max-width: 640px) and (pointer: coarse) {
+  :is(.table-scroll, [data-slot="table-container"])[data-stack] td a:not(.link-button) {
+    display: inline-flex;
+    align-items: center;
+    min-block-size: 44px;
+    max-inline-size: 100%;
+  }
+}

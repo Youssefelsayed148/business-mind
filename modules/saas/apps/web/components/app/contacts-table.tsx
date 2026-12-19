@@ -76,7 +76,10 @@ export function ContactsTable({
               className="group cursor-pointer"
               onClick={(event) => openRow(event, href)}
             >
-              <TableCell className="max-w-0 min-w-40 px-3 py-2.5 sm:max-w-none">
+              <TableCell
+                data-label="Name"
+                className="max-w-0 min-w-40 px-3 py-2.5 sm:max-w-none"
+              >
                 <span className="flex items-center gap-3">
                   <InitialAvatar name={contact.display_name} />
                   <span className="flex min-w-0 flex-col items-start gap-0.5">
@@ -87,33 +90,39 @@ export function ContactsTable({
                     >
                       <bdi>{contact.display_name || "Unnamed contact"}</bdi>
                     </Link>
-                    <span className="max-w-full truncate text-xs text-muted-foreground md:hidden">
+                    <span
+                      data-stack-dup=""
+                      className="max-w-full truncate text-xs text-muted-foreground md:hidden"
+                    >
                       <bdi dir="ltr">{contact.email || contact.phone}</bdi>
                     </span>
-                    <span className="sm:hidden">
+                    <span data-stack-dup="" className="sm:hidden">
                       <ChannelBadges channels={channels} />
                     </span>
                   </span>
                 </span>
               </TableCell>
-              <TableCell className="hidden px-3 md:table-cell">
+              <TableCell data-label="Email" className="hidden px-3 md:table-cell">
                 <bdi dir="ltr">{contact.email}</bdi>
               </TableCell>
-              <TableCell className="hidden px-3 xl:table-cell">
+              <TableCell data-label="Phone" className="hidden px-3 xl:table-cell">
                 <bdi dir="ltr">{contact.phone}</bdi>
               </TableCell>
-              <TableCell className="hidden px-3 sm:table-cell">
+              <TableCell data-label="Channels" className="hidden px-3 sm:table-cell">
                 <span data-testid="contact-channels">
                   <ChannelBadges channels={channels} />
                 </span>
               </TableCell>
-              <TableCell className="px-3">
+              <TableCell data-label="Stage" className="px-3">
                 <LabelBadge value={contact.stage} />
               </TableCell>
-              <TableCell className="hidden px-3 text-muted-foreground lg:table-cell">
+              <TableCell data-label="Updated" className="hidden px-3 text-muted-foreground lg:table-cell">
                 {new Date(contact.updated_at).toLocaleDateString()}
               </TableCell>
-              <TableCell className="hidden w-8 px-2 text-muted-foreground sm:table-cell">
+              <TableCell
+                data-stack-skip=""
+                className="hidden w-8 px-2 text-muted-foreground sm:table-cell"
+              >
                 <ChevronRight
                   aria-hidden="true"
                   className="size-4 rtl:rotate-180"

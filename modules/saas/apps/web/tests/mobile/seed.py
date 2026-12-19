@@ -398,6 +398,19 @@ def seed_tokens_and_mfa(base: str, out: dict) -> None:
     out["mfa_email"], out["mfa_secret"] = MFA_EMAIL, secret
 
 
+def seed_failed_job(tenant_id: str, bot_id: str) -> None:
+    """Two failed jobs so the staff Operations page has a Retry button to press."""
+    from sqlalchemy.orm import Session
+
+    from app.db.models.knowledge import Job
+
+    with Session(_orm_engine()) as db:
+        for n in (1, 2):  # one per phone project: a retry turns the job into a pending one
+            db.add(Job(tenant_id=UUID(tenant_id), bot_id=UUID(bot_id), type="ingest_batch", status="failed",
+                       attempts=3, error=f"Source page returned 500 after 3 tries (phone test job {n})"))
+        db.commit()
+
+
 def seed_staff_data(staff: Api, base: str, out: dict) -> None:
     staff.login(STAFF_EMAIL)
     names = ["Cairo Smile Studio", "مركز الأمل لطب الأسنان - فرع المعادي", "Bayside Pharmacy Group International Holdings Ltd",
@@ -454,8 +467,15 @@ def main(base: str, out_path: str) -> None:
     staff.patch(f"/platform/tenants/{tenant_id}/plan",
                 json={"plan_label": "pro", "reason": "Phone test data needs room for members"})
 
-    # members: viewer + editor by invitation link, one still pending
-    for email, role in ((VIEWER_EMAIL, "viewer"), (EDITOR_EMAIL, "editor"), (INVITEE_EMAIL, "viewer")):
+    # members: viewer + editor by invitation link, one still pending; two more viewers that the
+    # phone flow specs change and remove (one per phone project, so reruns never collide)
+    for email, role in (
+        (VIEWER_EMAIL, "viewer"),
+        (EDITOR_EMAIL, "editor"),
+        ("flow360.mobile@example.com", "viewer"),
+        ("flow430.mobile@example.com", "viewer"),
+        (INVITEE_EMAIL, "viewer"),
+    ):
         inv = owner.post(f"{tid}/invitations", json={"email": email, "role": role, "expiry_days": 7})
         link = inv["link_path"]
         if email == INVITEE_EMAIL:
@@ -481,6 +501,7 @@ def main(base: str, out_path: str) -> None:
     seed_requests_and_sessions(owner, base, tid, out)
     seed_tokens_and_mfa(base, out)
     seed_staff_data(staff, base, out)
+    seed_failed_job(tenant_id, bot_id)
     json.dump(out, open(out_path, "w"), indent=2)
     print("[seed] done", flush=True)
 

@@ -45,7 +45,7 @@ export function RecordName({
       <InitialAvatar name={name} />
       <span className="flex min-w-0 flex-col items-start gap-0.5">
         {title}
-        {details}
+        {details && <span data-stack-dup="">{details}</span>}
       </span>
     </span>
   );
@@ -111,6 +111,7 @@ export function RecordTable<Row>({
             {columns.map((column, index) => (
               <TableCell
                 key={column.key}
+                data-label={column.header}
                 className={cn(
                   "px-3",
                   index === 0 && "max-w-0 min-w-40 py-2.5 sm:max-w-none",
@@ -121,7 +122,10 @@ export function RecordTable<Row>({
               </TableCell>
             ))}
             {clickable && (
-              <TableCell className="hidden w-8 px-2 text-muted-foreground sm:table-cell">
+              <TableCell
+                data-stack-skip=""
+                className="hidden w-8 px-2 text-muted-foreground sm:table-cell"
+              >
                 <ChevronRight
                   aria-hidden="true"
                   className="size-4 rtl:rotate-180"
