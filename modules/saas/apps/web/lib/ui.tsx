@@ -359,6 +359,9 @@ export type Column<Row> = {
   header: ReactNode;
   cell: (row: Row) => ReactNode;
   className?: string;
+  /** Label shown beside the value when the row becomes a card on a phone.
+   * Defaults to the header when that is plain text; "" for an actions column. */
+  label?: string;
 };
 /** Table that scrolls horizontally inside its own keyboard-focusable region
  * and never breaks words mid-word. */
@@ -369,6 +372,7 @@ export function DataTable<Row>({
   caption,
   empty,
   className,
+  stack = true,
   ...rest
 }: Omit<HTMLAttributes<HTMLDivElement>, "children"> & {
   columns: Column<Row>[];
@@ -376,6 +380,9 @@ export function DataTable<Row>({
   rowKey: (row: Row) => string;
   caption: string;
   empty?: ReactNode;
+  /** On a phone each row is a card with every value labelled. Pass false for a
+   * comparison table that must keep its columns (it then scrolls sideways). */
+  stack?: boolean;
 }) {
   if (!rows.length && empty) return <>{empty}</>;
   return (
@@ -384,6 +391,7 @@ export function DataTable<Row>({
       role="region"
       aria-label={caption}
       tabIndex={0}
+      data-stack={stack ? "" : undefined}
       {...rest}
     >
       <table>
@@ -401,8 +409,14 @@ export function DataTable<Row>({
           {rows.map((row) => (
             <tr key={rowKey(row)}>
               {columns.map((c) => (
-                <td key={c.key} className={c.className}>
-                  {c.cell(row)}
+                <td
+                  key={c.key}
+                  className={c.className}
+                  data-label={
+                    c.label ?? (typeof c.header === "string" ? c.header : "")
+                  }
+                >
+                  <span className="cell-value">{c.cell(row)}</span>
                 </td>
               ))}
             </tr>
