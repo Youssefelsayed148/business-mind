@@ -504,3 +504,14 @@ Next: privacy and terms wording, then deploy with the flag off when the owner sa
 ## MCP access: privacy and terms wording (2026-12-19)
 Claude Code. Branch `claude/mcp-legal-wording-2026-12-19` (stacked on the step 3 branch), draft PR; not merged, not deployed. A section on AI assistants connected by business staff in `app/privacy/page.tsx` and on connecting an assistant in `app/terms/page.tsx`; both dated 19 December 2026. Not legally reviewed. Describes read access only: rewrite before write tools ship.
 Checks: `typecheck`, `lint`, `check:logical-css` clean; `test:unit` 105 passed; `tests/privacy-terms.spec.ts` with a temporary config without the API setup: 3 passed.
+
+## MCP stages 2 and 3: plan (2026-12-19)
+Claude Code. PRs #110, #112, #113 and #114 merged into `main` on the owner's word (this supersedes "not merged" in the entries above); not deployed; CI not run on the merged `main`. Wrote `docs/PLAN-MCP-WRITE-OAUTH.md` (assistants that act, with approvals, and ChatGPT / Claude sign-in), approved by the owner the same day.
+Next: step 2 (sign-in).
+
+## MCP sign-in for ChatGPT and Claude: plan step 2 (2026-12-19)
+Claude Code, branch `claude/mcp-oauth-2026-12-19`, draft PR. Not merged, not deployed, not tried with the real ChatGPT or Claude.
+- OAuth 2.1 (public clients, PKCE S256, `iss`, resource check), dynamic registration and client metadata documents (only `claude.ai`, `chatgpt.com`), consent page `/connect/assistant`, migration `0051_mcp_oauth`, mail on every new connection. Flags `MCP_ENABLED` and `MCP_OAUTH_ENABLED` (both off) plus `MCP_PUBLIC_BASE_URL`.
+- Sign-in grants **read only**. Step 3 must give existing write/owner tokens no write areas by default.
+- Checks (throwaway pgvector:pg17, 127.0.0.1:15490/mcp): `pytest` on the MCP, invite, migration and route files: 92 passed before a test-helper fix, 3 failed (`test_tenant_route_matrix` viewer/editor/admin, 409 ALREADY_PROVISIONED, already on `main`, PR #111); the MCP files passed apart from 3 cases broken by that helper. Playwright `assistant-consent` + `ai-access`: 6 passed (mocked API). ruff, mypy, web typecheck and lint clean. A rerun with the two migration files after the fix: 59 passed, 1 failed (`test_identity_migrations` still expects head `0040_onboarding_state`, stale on `main`). Full suite not run.
+- Open, low: the rate limit trusts `X-Forwarded-For` (existing helper); unused registered clients and used codes are never cleaned up.
