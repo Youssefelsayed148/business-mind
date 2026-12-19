@@ -111,7 +111,11 @@ export function AiApprovals({ me }: { me: Me }) {
           >
             {waiting.length === 0 && <p>Nothing is waiting.</p>}
             {waiting.map((row) => (
-              <section key={row.id} data-testid="ai-pending">
+              <section
+                key={row.id}
+                data-testid="ai-pending"
+                className="ai-pending"
+              >
                 <h3>{words(row.tool)}</h3>
                 <p>{row.description}</p>
                 <p>
@@ -144,21 +148,23 @@ export function AiApprovals({ me }: { me: Me }) {
                       </div>
                     ))}
                 </dl>
-                <ConfirmAction
-                  title={`Approve: ${words(row.tool)}?`}
-                  description="It is carried out now, in your name."
-                  confirmLabel="Approve"
-                  onConfirm={() => void decide(org, row, "approve")}
-                >
-                  Approve
-                </ConfirmAction>{" "}
-                <Button
-                  variant="quiet"
-                  disabled={busy}
-                  onClick={() => void decide(org, row, "reject")}
-                >
-                  Reject
-                </Button>
+                <div className="ai-pending-actions">
+                  <ConfirmAction
+                    title={`Approve: ${words(row.tool)}?`}
+                    description="It is carried out now, in your name."
+                    confirmLabel="Approve"
+                    onConfirm={() => void decide(org, row, "approve")}
+                  >
+                    Approve
+                  </ConfirmAction>
+                  <Button
+                    variant="quiet"
+                    disabled={busy}
+                    onClick={() => void decide(org, row, "reject")}
+                  >
+                    Reject
+                  </Button>
+                </div>
               </section>
             ))}
             {org.activity.length > 0 && (

@@ -38,6 +38,7 @@ export default async function setup(): Promise<void> {
     MCP_OAUTH_ENABLED: "true",
     ENTITLEMENTS_ENFORCED: "true",
     ONBOARDING_WIZARD_ENABLED: "true",
+    DATA_UNIFICATION_ENABLED: "true", // /contacts/links (people across channels)
     COOKIE_SECURE: "false",
     MFA_SECRET_ENCRYPTION_KEYS: fernetKey(),
     UVICORN_LOG_LEVEL: "warning",

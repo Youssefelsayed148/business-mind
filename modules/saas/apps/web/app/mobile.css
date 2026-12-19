@@ -335,3 +335,128 @@ textarea {
     border-radius: 0;
   }
 }
+
+/* ---------------------------------------------------------------------------------------------
+ * Phase 5: remaining client pages (channels, insights, account, approvals, campaign detail).
+ * Appended section: page-specific phone fixes. Logical properties only.
+ * ------------------------------------------------------------------------------------------- */
+
+/* On a phone a switch row keeps its track at the top of a multi-line label (the checkbox rules
+ * above and in globals.css centre it, which puts it beside the middle of the hint text). */
+@media (max-width: 640px) {
+  .app-shell .ui-switch.ui-switch:has(> input),
+  .ui-switch.ui-switch.ui-switch:has(> input) {
+    align-items: flex-start;
+  }
+}
+@media (pointer: coarse) and (max-width: 640px) {
+  .ui-switch-track {
+    margin-block-start: 10px; /* centred on the first line of the 44px-high row */
+  }
+}
+
+/* A status label may wrap on a narrow screen instead of running past the edge. */
+.status-pill,
+.status-badge {
+  max-inline-size: 100%;
+  min-inline-size: 0;
+}
+@media (max-width: 640px) {
+  .status-pill.status-pill {
+    white-space: normal;
+    text-align: start;
+    overflow-wrap: anywhere;
+  }
+}
+
+/* Cards in a grid, and card titles, may shrink: a long unbroken name (template, bot) wraps. */
+.wa-grid > *,
+.wa-stack > * {
+  min-inline-size: 0;
+}
+.ui-card > header {
+  min-inline-size: 0;
+}
+.ui-card > header :is(h2, h3) {
+  overflow-wrap: anywhere;
+  min-inline-size: 0;
+}
+
+@media (max-width: 640px) {
+  /* Campaign, health and template counters: two per row instead of one card per row. */
+  .wa-metrics.wa-metrics,
+  .wa-metrics.wa-metrics-3,
+  .wa-metrics.wa-metrics-4 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-2);
+  }
+  .wa-metrics .stat-card {
+    padding: var(--space-3);
+    gap: var(--space-1);
+  }
+  .wa-metrics .stat-card > strong {
+    font-size: 1.4rem;
+    overflow-wrap: anywhere;
+  }
+
+  /* Account, AI access: one block per organization with its own separators. */
+  .account-page [data-testid^="ai-switches-"] {
+    display: grid;
+    gap: var(--space-1);
+    padding-block: var(--space-3);
+    border-block-start: 1px solid var(--border);
+  }
+  .account-page [data-testid^="ai-switches-"] .ui-switch {
+    padding-block: var(--space-1);
+  }
+
+  /* AI approvals: each waiting action is its own block; Approve and Reject share the row. */
+  .ai-pending {
+    display: grid;
+    gap: var(--space-3);
+    padding-block: var(--space-4);
+    border-block-start: 1px solid var(--border);
+  }
+  .ai-pending > :is(h3, h4, p, dl, pre) {
+    margin: 0;
+  }
+  .ai-pending dl > div {
+    display: grid;
+    gap: var(--space-1);
+    margin-block-end: var(--space-2);
+  }
+  .ai-pending dd {
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+  .ai-pending pre {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+  .ai-pending-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-2);
+  }
+  .ai-pending-actions > * {
+    inline-size: 100%;
+  }
+}
+.ai-pending-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+@media (max-width: 640px) {
+  .ai-pending-actions {
+    display: grid;
+  }
+}
+
+/* Ids and other unbroken strings in a card or table cell wrap instead of widening the page. */
+@media (max-width: 640px) {
+  .mono.mono {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+}
