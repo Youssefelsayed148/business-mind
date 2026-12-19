@@ -110,6 +110,7 @@ def create_app() -> FastAPI:
         linking_client_router,
         team_router,
         mcp_access_router,
+        mcp_approvals_router,
         tenants_router,
         tenant_data_router,
         bots_router,

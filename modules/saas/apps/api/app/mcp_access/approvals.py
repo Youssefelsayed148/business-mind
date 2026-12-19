@@ -12,10 +12,12 @@ from starlette.concurrency import run_in_threadpool
 
 from app.auth import cookies
 from app.core.audit import record_audit
+from app.core.config import Settings
 from app.core.errors import ApiError
 from app.core.tenancy import TenantContext, TenantContextDep
 from app.db.models import ApiToken, ApiTokenTenant, AuditEvent, McpAction, Tenant, User
 from app.identity.roles import org_role_of
+from app.mcp_access import tokens
 from app.mcp_access.actions import ACTIONS
 from app.mcp_access.actions.base import BadArguments, build_request
 from app.mcp_access.execute import ToolFailed, perform
@@ -115,7 +117,7 @@ def _claim(db: OrmSession, context: TenantContext, action_id: UUID, status: str)
     return row
 
 
-def _still_allowed(db: OrmSession, row: McpAction) -> bool:
+def _still_allowed(db: OrmSession, settings: Settings, row: McpAction) -> bool:
     """The connection and the organization still permit what was asked."""
     token = db.get(ApiToken, row.token_id)
     tenant = db.get(Tenant, row.tenant_id)
@@ -124,7 +126,12 @@ def _still_allowed(db: OrmSession, row: McpAction) -> bool:
         return False
     if token.expires_at <= datetime.now(UTC) or tenant.mcp_access_blocked:
         return False
-    covered = db.get(ApiTokenTenant, (token.id, tenant.id)) is not None
+    # The person who connected it must still be there, and still be allowed to.
+    requester = db.get(User, row.user_id)
+    if requester is None or not requester.is_active:
+        return False
+    covered = tenant.id in tokens.usable_tenants(db, settings, requester, {tenant.id})
+    covered = covered and db.get(ApiTokenTenant, (token.id, tenant.id)) is not None
     return covered and action.area not in tenant.mcp_blocked_areas and action.area in token.areas
 
 
@@ -135,22 +142,29 @@ async def approve_action(
     request: Request,
     context: TenantContextDep,
     _csrf: CsrfOk,
-) -> dict[str, str | None]:
+) -> dict[str, Any]:
     """Carry it out now, with the approver's own permissions."""
     db = context.db
     user_id = context.user.id
+    settings = context.settings
+    assert settings is not None  # always set by get_tenant_context
 
     def start() -> McpAction:
         row = db.get(McpAction, action_id)
-        if row is not None and row.tenant_id == context.tenant_id and not _still_allowed(db, row):
+        if (
+            row is not None
+            and row.tenant_id == context.tenant_id
+            and not _still_allowed(db, settings, row)
+        ):
             raise ApiError(409, "NO_LONGER_ALLOWED", "This connection may no longer do that.")
         return _claim(db, context, action_id, "running")
 
     row = await run_in_threadpool(start)
     code: str | None = None
+    data: Any = None
     try:
         built = build_request(ACTIONS[row.tool], row.tenant_id, row.arguments)
-        await perform(request.app, user_id, built)
+        data = await perform(request.app, user_id, built)
         status = "done"
     except ToolFailed as failed:
         status, code = "failed", failed.code
@@ -166,7 +180,9 @@ async def approve_action(
         db.commit()
 
     await run_in_threadpool(finish)
-    return {"status": status, "result_code": code}
+    # Shown to the person who approved (an invitation link, a case still open); the
+    # assistant never sees it.
+    return {"status": status, "result_code": code, "result": data}
 
 
 @router.post(_ACTIONS + "/{action_id}/reject")

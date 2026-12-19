@@ -34,13 +34,17 @@ export default function TermsPage() {
       </p>
       <h2>Connecting your own AI assistant</h2>
       <p>
-        You may connect an AI assistant to your account with an access token.
-        Keep the token private: anyone who holds it can use the access it grants.
-        You are responsible for your choice of assistant and provider, for having
-        the business&apos;s permission to share its information with them, and
-        for checking what the assistant tells you. Revoke a token if it may have
-        been exposed. We may limit or withdraw this access to protect the service
-        or its customers.
+        You may connect an AI assistant to your account by signing in from the
+        assistant or with an access token. It acts in your name: you are
+        responsible for what it does with the access you give, and for what you
+        approve for it. Read each request before approving it. Keep tokens
+        private: anyone who holds one can use the access it grants. You are
+        responsible for your choice of assistant and provider, for having the
+        business&apos;s permission to share its information and its
+        customers&apos; information with them, and for checking what the
+        assistant tells you. Revoke a connection if it may have been exposed. We
+        may limit or withdraw this access to protect the service or its
+        customers.
       </p>
       <h2>Account security and acceptable use</h2>
       <p>

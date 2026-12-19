@@ -46,33 +46,37 @@ export default function PrivacyPage() {
       <h2>AI assistants connected by business staff</h2>
       <p>
         A member of a business&apos;s team may connect an AI assistant they
-        choose, such as Claude, to Business Mind using a personal access token.
-        The assistant can then request information about the organizations
-        covered by that token, within the person&apos;s role and the access level
-        they selected. Depending on these, this includes organization details,
-        plan and usage, bot settings, the names and status of knowledge sources,
-        connected channel accounts, automations and their message wording,
-        campaign totals and analytics figures.
+        choose, such as Claude or ChatGPT, to Business Mind, by signing in or
+        with a personal access token. The assistant can then work with the
+        organizations covered by that connection, within the person&apos;s role,
+        the access level and the areas they selected. Depending on these, it can
+        read and change organization details, bot settings, knowledge, channel
+        accounts, automations, campaigns, templates, analytics and team
+        membership.
       </p>
       <p>
-        These connections do not give the assistant conversations, contact
-        records, leads or visitors&apos; questions. Text that the business itself
-        writes, such as bot settings or automation messages, is included as
-        written, including any contact details in it.
+        Conversations, contact records and follow-ups, which contain
+        customers&apos; personal data, are given to an assistant only after the
+        organization&apos;s Owner turns that area on and the person selects it
+        for the connection. It is off until then. Sending messages, publishing,
+        making a bot or automation live, starting campaigns, deleting,
+        disconnecting and team changes are carried out only after a person
+        approves them in Business Mind.
       </p>
       <p>
         Information the assistant receives is processed by that assistant&apos;s
         provider under the provider&apos;s own terms and privacy policy, which
         may involve processing in another country. We record who made each
-        request, which token and function were used, and the outcome, but not the
-        content returned.
+        request, which connection and function were used, and the outcome, but
+        not the content returned. We keep what an assistant asked to change, so
+        that it can be shown for approval.
       </p>
       <p>
-        An organization&apos;s Owner can turn AI access off for their
-        organization on the Account page. Tokens expire within 90 days and can be
-        revoked at any time. Turning access off or revoking a token stops further
-        requests; it does not remove information already received by the
-        assistant or its provider.
+        An organization&apos;s Owner can turn AI access, or any area of it, off
+        for their organization on the Account page. Connections end within 90
+        days and can be revoked at any time. Turning access off or revoking a
+        connection stops further requests; it does not remove information
+        already received by the assistant or its provider.
       </p>
       <h2>Access, retention and erasure</h2>
       <p>
