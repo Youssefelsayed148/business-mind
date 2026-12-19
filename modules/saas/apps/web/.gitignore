@@ -1,0 +1,5 @@
+
+# Phone harness output
+tests/mobile/.state/
+tests/mobile/screens/
+tests/mobile/summary.md

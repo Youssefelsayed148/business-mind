@@ -1,0 +1,115 @@
+import type { Page } from "@playwright/test";
+
+/** Smallest height (px) of a touch control; the plan asks for 44. */
+export const TAP_MIN = 44;
+/** Smallest text size (px) of an input; below this iOS zooms the page on focus. */
+export const INPUT_FONT_MIN = 16;
+
+export type CheckCode = "page-overflow" | "input-font" | "off-screen" | "tap-target";
+
+export interface Finding {
+  code: CheckCode;
+  detail: string;
+}
+
+/**
+ * Measures one rendered page. Runs inside the browser.
+ * - page-overflow: the document is wider than the screen (sideways page scroll).
+ * - input-font: a visible input, select or textarea has text under 16 px.
+ * - off-screen: a visible control sits partly outside the screen horizontally and its
+ *   scroll container is not marked `data-scroll-ok` (a swipeable row that shows an edge cue).
+ * - tap-target: a visible control is shorter than 44 px.
+ */
+export async function measure(page: Page): Promise<Finding[]> {
+  return page.evaluate(
+    ({ tapMin, fontMin }) => {
+      const out: { code: string; detail: string }[] = [];
+      const vw = document.documentElement.clientWidth;
+      const doc = document.documentElement;
+
+      const label = (el: Element): string => {
+        const e = el as HTMLElement;
+        const text = (e.getAttribute("aria-label") || e.innerText || e.getAttribute("placeholder") ||
+          e.getAttribute("name") || e.getAttribute("href") || "").trim().replace(/\s+/g, " ").slice(0, 40);
+        const cls = (e.className && typeof e.className === "string" ? e.className : "")
+          .split(/\s+/).filter(Boolean).slice(0, 2).join(".");
+        return `${el.tagName.toLowerCase()}${cls ? "." + cls : ""}${text ? ` "${text}"` : ""}`;
+      };
+      const visible = (el: Element): boolean => {
+        const e = el as HTMLElement;
+        if (!e.checkVisibility({ checkVisibilityCSS: true })) return false;
+        const r = e.getBoundingClientRect();
+        if (r.width < 2 || r.height < 2) return false;
+        // clip-based screen-reader-only text is not a control
+        return true;
+      };
+      const scrollOk = (el: Element): boolean => {
+        for (let p = el.parentElement; p; p = p.parentElement) {
+          if (p.hasAttribute("data-scroll-ok")) return true;
+        }
+        return false;
+      };
+      // True when an ancestor scrolls sideways (so the control is reachable by swiping, but
+      // still counts as off screen unless that ancestor is marked data-scroll-ok).
+      const inClip = (el: Element): boolean => {
+        for (let p = el.parentElement; p && p !== document.body; p = p.parentElement) {
+          const s = getComputedStyle(p);
+          if (/(auto|scroll|hidden|clip)/.test(s.overflowX) && p.scrollWidth > p.clientWidth + 1) {
+            const r = p.getBoundingClientRect();
+            const er = el.getBoundingClientRect();
+            if (er.right > r.right + 1 || er.left < r.left - 1) return true;
+          }
+        }
+        return false;
+      };
+
+      // 1. page overflow, with the widest culprits that are not inside a scroll box
+      const sw = Math.max(doc.scrollWidth, document.body.scrollWidth);
+      if (sw > vw + 1) {
+        const culprits: { el: Element; right: number }[] = [];
+        document.querySelectorAll("body *").forEach((el) => {
+          const r = el.getBoundingClientRect();
+          // Fixed elements (assistant button) follow a wide page; they are not its cause.
+          if (el.closest("[data-fixed-ok]") || getComputedStyle(el).position === "fixed") return;
+          if (r.right > vw + 1 && !inClip(el)) culprits.push({ el, right: r.right });
+        });
+        culprits.sort((a, b) => b.right - a.right);
+        const names = culprits.slice(0, 3).map((c) => `${label(c.el)} (right ${Math.round(c.right)})`);
+        out.push({ code: "page-overflow", detail: `page is ${sw} px wide on a ${vw} px screen; ${names.join(" | ")}` });
+      }
+
+      // 2. input font size
+      document.querySelectorAll("input, select, textarea").forEach((el) => {
+        const i = el as HTMLInputElement;
+        if (["hidden", "checkbox", "radio", "range", "color", "file", "submit", "button", "image"].includes(i.type)) return;
+        if (!visible(el)) return;
+        const size = parseFloat(getComputedStyle(el).fontSize);
+        if (size < fontMin - 0.01) out.push({ code: "input-font", detail: `${label(el)} is ${size} px` });
+      });
+
+      // 3. controls off screen / 4. tap targets
+      const controls = document.querySelectorAll(
+        "button, a[href], input, select, textarea, [role=button], [role=tab], [role=menuitem], [role=switch], [role=checkbox], [role=link]",
+      );
+      controls.forEach((el) => {
+        const i = el as HTMLInputElement;
+        if (i.type === "hidden") return;
+        // Visually hidden inputs (switches, file inputs) are measured through their label.
+        if (!visible(el)) return;
+        const r = el.getBoundingClientRect();
+        const style = getComputedStyle(el);
+        if ((r.left < -1 || r.right > vw + 1) && !scrollOk(el)) {
+          out.push({ code: "off-screen", detail: `${label(el)} at ${Math.round(r.left)}..${Math.round(r.right)} of ${vw}` });
+          return;
+        }
+        // Inline links inside running text are exempt from the size rule.
+        const inline = el.tagName === "A" && style.display === "inline";
+        if (!inline && r.height < tapMin - 0.5 && !el.closest("[data-tap-ok]")) {
+          out.push({ code: "tap-target", detail: `${label(el)} is ${Math.round(r.width)}x${Math.round(r.height)} px` });
+        }
+      });
+      return out;
+    },
+    { tapMin: TAP_MIN, fontMin: INPUT_FONT_MIN },
+  ) as Promise<Finding[]>;
+}

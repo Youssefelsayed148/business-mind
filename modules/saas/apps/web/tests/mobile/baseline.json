@@ -1,0 +1,635 @@
+{
+  "phone-360|accept-invite-bad": {
+    "input-font": 2,
+    "tap-target": 6
+  },
+  "phone-360|accept-invite-valid": {
+    "input-font": 2,
+    "tap-target": 6
+  },
+  "phone-360|account": {
+    "input-font": 6,
+    "tap-target": 27,
+    "off-screen": 2
+  },
+  "phone-360|account-ai-approvals": {
+    "tap-target": 6
+  },
+  "phone-360|account-mfa-setup": {
+    "input-font": 7,
+    "tap-target": 28,
+    "off-screen": 2
+  },
+  "phone-360|accounts": {
+    "tap-target": 27
+  },
+  "phone-360|analytics": {
+    "input-font": 1,
+    "tap-target": 6
+  },
+  "phone-360|assistant": {
+    "input-font": 1,
+    "tap-target": 12
+  },
+  "phone-360|automation": {
+    "input-font": 6,
+    "tap-target": 19
+  },
+  "phone-360|automation-new": {
+    "input-font": 4,
+    "tap-target": 19
+  },
+  "phone-360|automations": {
+    "input-font": 1,
+    "tap-target": 16
+  },
+  "phone-360|bot-conversation": {
+    "tap-target": 5
+  },
+  "phone-360|bot-conversations": {
+    "page-overflow": 1,
+    "tap-target": 11,
+    "off-screen": 1
+  },
+  "phone-360|bot-install": {
+    "tap-target": 14
+  },
+  "phone-360|bot-knowledge": {
+    "tap-target": 20
+  },
+  "phone-360|bot-overview": {
+    "input-font": 2,
+    "tap-target": 18
+  },
+  "phone-360|bot-playground": {
+    "input-font": 1,
+    "tap-target": 18
+  },
+  "phone-360|bot-settings": {
+    "input-font": 15,
+    "tap-target": 121,
+    "off-screen": 4
+  },
+  "phone-360|bots": {
+    "tap-target": 10
+  },
+  "phone-360|channels": {
+    "tap-target": 27
+  },
+  "phone-360|connect-instagram": {
+    "tap-target": 1
+  },
+  "phone-360|contact-links": {
+    "tap-target": 2
+  },
+  "phone-360|contact-profile": {
+    "input-font": 10,
+    "tap-target": 18
+  },
+  "phone-360|contacts": {
+    "input-font": 2,
+    "tap-target": 30
+  },
+  "phone-360|data-deletion": {
+    "page-overflow": 1
+  },
+  "phone-360|facebook": {
+    "tap-target": 4
+  },
+  "phone-360|facebook-campaigns": {
+    "tap-target": 4
+  },
+  "phone-360|facebook-pages": {
+    "tap-target": 11
+  },
+  "phone-360|forgot-password": {
+    "input-font": 1,
+    "tap-target": 2
+  },
+  "phone-360|history": {
+    "page-overflow": 1,
+    "input-font": 5,
+    "tap-target": 11,
+    "off-screen": 1
+  },
+  "phone-360|home": {
+    "input-font": 2,
+    "tap-target": 3
+  },
+  "phone-360|inbox": {
+    "input-font": 2,
+    "tap-target": 10
+  },
+  "phone-360|inbox-thread-ai": {
+    "tap-target": 11
+  },
+  "phone-360|inbox-thread-human": {
+    "input-font": 1,
+    "tap-target": 11
+  },
+  "phone-360|instagram": {
+    "tap-target": 13
+  },
+  "phone-360|instagram-account": {
+    "tap-target": 7
+  },
+  "phone-360|instagram-accounts": {
+    "tap-target": 13
+  },
+  "phone-360|instagram-automations": {
+    "input-font": 1,
+    "tap-target": 16
+  },
+  "phone-360|login": {
+    "input-font": 2,
+    "tap-target": 3
+  },
+  "phone-360|mfa-login": {
+    "input-font": 3,
+    "tap-target": 4
+  },
+  "phone-360|opt-in-bad": {
+    "input-font": 1,
+    "tap-target": 2
+  },
+  "phone-360|opt-in-valid": {
+    "input-font": 1,
+    "tap-target": 2
+  },
+  "phone-360|organizations": {
+    "tap-target": 5
+  },
+  "phone-360|overview": {
+    "tap-target": 22
+  },
+  "phone-360|platform": {
+    "input-font": 2,
+    "tap-target": 6
+  },
+  "phone-360|platform-audit": {
+    "tap-target": 2
+  },
+  "phone-360|platform-bots": {
+    "input-font": 4,
+    "tap-target": 7,
+    "off-screen": 12
+  },
+  "phone-360|platform-change-requests": {
+    "input-font": 2,
+    "tap-target": 6
+  },
+  "phone-360|platform-channels": {
+    "tap-target": 4
+  },
+  "phone-360|platform-client": {
+    "input-font": 4,
+    "tap-target": 16
+  },
+  "phone-360|platform-instagram": {
+    "input-font": 1,
+    "tap-target": 6
+  },
+  "phone-360|platform-instagram-accounts": {
+    "input-font": 1,
+    "tap-target": 6
+  },
+  "phone-360|platform-instagram-campaign-new": {
+    "input-font": 1,
+    "tap-target": 6
+  },
+  "phone-360|platform-instagram-campaigns": {
+    "input-font": 1,
+    "tap-target": 6
+  },
+  "phone-360|platform-instagram-conversations": {
+    "input-font": 3,
+    "tap-target": 8
+  },
+  "phone-360|platform-leads": {
+    "input-font": 4,
+    "tap-target": 7
+  },
+  "phone-360|platform-logs": {
+    "input-font": 3,
+    "tap-target": 5
+  },
+  "phone-360|platform-many": {
+    "tap-target": 2
+  },
+  "phone-360|platform-member": {
+    "input-font": 4,
+    "tap-target": 11
+  },
+  "phone-360|platform-members": {
+    "input-font": 8,
+    "tap-target": 9,
+    "off-screen": 5
+  },
+  "phone-360|platform-messages": {
+    "input-font": 3,
+    "tap-target": 5
+  },
+  "phone-360|platform-operations": {
+    "input-font": 2,
+    "tap-target": 6,
+    "off-screen": 3
+  },
+  "phone-360|platform-plans": {
+    "tap-target": 2,
+    "off-screen": 14
+  },
+  "phone-360|platform-signups": {
+    "tap-target": 3
+  },
+  "phone-360|register": {
+    "input-font": 3,
+    "tap-target": 4,
+    "off-screen": 1
+  },
+  "phone-360|reset-password-bad": {
+    "input-font": 2,
+    "tap-target": 5
+  },
+  "phone-360|reset-password-valid": {
+    "input-font": 2,
+    "tap-target": 5
+  },
+  "phone-360|settings-billing": {
+    "tap-target": 3
+  },
+  "phone-360|settings-data": {
+    "input-font": 1,
+    "tap-target": 6
+  },
+  "phone-360|settings-members": {
+    "page-overflow": 1,
+    "input-font": 5,
+    "tap-target": 8,
+    "off-screen": 9
+  },
+  "phone-360|settings-payment-needed": {
+    "tap-target": 2
+  },
+  "phone-360|settings-requests": {
+    "input-font": 2,
+    "tap-target": 5
+  },
+  "phone-360|settings-upgrade": {
+    "tap-target": 2
+  },
+  "phone-360|setup": {
+    "tap-target": 13
+  },
+  "phone-360|whatsapp": {
+    "input-font": 3,
+    "tap-target": 23
+  },
+  "phone-360|whatsapp-campaign": {
+    "tap-target": 8
+  },
+  "phone-360|whatsapp-campaign-new": {
+    "input-font": 6,
+    "tap-target": 17
+  },
+  "phone-360|whatsapp-campaigns": {
+    "tap-target": 12
+  },
+  "phone-360|whatsapp-contacts": {
+    "input-font": 3,
+    "tap-target": 23
+  },
+  "phone-360|whatsapp-health": {
+    "input-font": 2,
+    "tap-target": 17
+  },
+  "phone-360|whatsapp-qr": {
+    "input-font": 3,
+    "tap-target": 23
+  },
+  "phone-360|whatsapp-templates": {
+    "input-font": 1,
+    "tap-target": 18
+  },
+  "phone-360|widget-frame": {
+    "input-font": 1,
+    "tap-target": 6
+  },
+  "phone-360|widget-sample": {
+    "tap-target": 5
+  },
+  "phone-430|accept-invite-bad": {
+    "input-font": 2,
+    "tap-target": 6
+  },
+  "phone-430|accept-invite-valid": {
+    "input-font": 2,
+    "tap-target": 6
+  },
+  "phone-430|account": {
+    "input-font": 6,
+    "tap-target": 27,
+    "off-screen": 2
+  },
+  "phone-430|account-ai-approvals": {
+    "tap-target": 6
+  },
+  "phone-430|account-mfa-setup": {
+    "input-font": 7,
+    "tap-target": 28,
+    "off-screen": 2
+  },
+  "phone-430|accounts": {
+    "tap-target": 27
+  },
+  "phone-430|analytics": {
+    "input-font": 1,
+    "tap-target": 6
+  },
+  "phone-430|assistant": {
+    "input-font": 1,
+    "tap-target": 12
+  },
+  "phone-430|automation": {
+    "input-font": 6,
+    "tap-target": 19
+  },
+  "phone-430|automation-new": {
+    "input-font": 4,
+    "tap-target": 19
+  },
+  "phone-430|automations": {
+    "input-font": 1,
+    "tap-target": 16
+  },
+  "phone-430|bot-conversation": {
+    "tap-target": 5
+  },
+  "phone-430|bot-conversations": {
+    "page-overflow": 1,
+    "tap-target": 11,
+    "off-screen": 1
+  },
+  "phone-430|bot-install": {
+    "tap-target": 14
+  },
+  "phone-430|bot-knowledge": {
+    "tap-target": 20
+  },
+  "phone-430|bot-overview": {
+    "input-font": 2,
+    "tap-target": 18
+  },
+  "phone-430|bot-playground": {
+    "input-font": 1,
+    "tap-target": 18
+  },
+  "phone-430|bot-settings": {
+    "input-font": 15,
+    "tap-target": 122,
+    "off-screen": 3
+  },
+  "phone-430|bots": {
+    "tap-target": 10
+  },
+  "phone-430|channels": {
+    "tap-target": 27
+  },
+  "phone-430|connect-instagram": {
+    "tap-target": 1
+  },
+  "phone-430|contact-links": {
+    "tap-target": 2
+  },
+  "phone-430|contact-profile": {
+    "input-font": 10,
+    "tap-target": 18
+  },
+  "phone-430|contacts": {
+    "input-font": 2,
+    "tap-target": 30
+  },
+  "phone-430|facebook": {
+    "tap-target": 4
+  },
+  "phone-430|facebook-campaigns": {
+    "tap-target": 4
+  },
+  "phone-430|facebook-pages": {
+    "tap-target": 11
+  },
+  "phone-430|forgot-password": {
+    "input-font": 1,
+    "tap-target": 2
+  },
+  "phone-430|history": {
+    "page-overflow": 1,
+    "input-font": 5,
+    "tap-target": 11,
+    "off-screen": 1
+  },
+  "phone-430|home": {
+    "input-font": 2,
+    "tap-target": 3
+  },
+  "phone-430|inbox": {
+    "input-font": 2,
+    "tap-target": 10
+  },
+  "phone-430|inbox-thread-ai": {
+    "tap-target": 11
+  },
+  "phone-430|inbox-thread-human": {
+    "input-font": 1,
+    "tap-target": 11
+  },
+  "phone-430|instagram": {
+    "tap-target": 13
+  },
+  "phone-430|instagram-account": {
+    "tap-target": 7
+  },
+  "phone-430|instagram-accounts": {
+    "tap-target": 13
+  },
+  "phone-430|instagram-automations": {
+    "input-font": 1,
+    "tap-target": 16
+  },
+  "phone-430|login": {
+    "input-font": 2,
+    "tap-target": 3
+  },
+  "phone-430|mfa-login": {
+    "input-font": 3,
+    "tap-target": 4
+  },
+  "phone-430|opt-in-bad": {
+    "input-font": 1,
+    "tap-target": 2
+  },
+  "phone-430|opt-in-valid": {
+    "input-font": 1,
+    "tap-target": 2
+  },
+  "phone-430|organizations": {
+    "tap-target": 5
+  },
+  "phone-430|overview": {
+    "tap-target": 22
+  },
+  "phone-430|platform": {
+    "input-font": 2,
+    "tap-target": 6
+  },
+  "phone-430|platform-audit": {
+    "tap-target": 2
+  },
+  "phone-430|platform-bots": {
+    "input-font": 4,
+    "tap-target": 7,
+    "off-screen": 12
+  },
+  "phone-430|platform-change-requests": {
+    "input-font": 2,
+    "tap-target": 6
+  },
+  "phone-430|platform-channels": {
+    "tap-target": 4
+  },
+  "phone-430|platform-client": {
+    "input-font": 4,
+    "tap-target": 16
+  },
+  "phone-430|platform-instagram": {
+    "input-font": 1,
+    "tap-target": 6
+  },
+  "phone-430|platform-instagram-accounts": {
+    "input-font": 1,
+    "tap-target": 6
+  },
+  "phone-430|platform-instagram-campaign-new": {
+    "input-font": 1,
+    "tap-target": 6
+  },
+  "phone-430|platform-instagram-campaigns": {
+    "input-font": 1,
+    "tap-target": 6
+  },
+  "phone-430|platform-instagram-conversations": {
+    "input-font": 3,
+    "tap-target": 8
+  },
+  "phone-430|platform-leads": {
+    "input-font": 4,
+    "tap-target": 7
+  },
+  "phone-430|platform-logs": {
+    "input-font": 3,
+    "tap-target": 5
+  },
+  "phone-430|platform-many": {
+    "tap-target": 2
+  },
+  "phone-430|platform-member": {
+    "input-font": 4,
+    "tap-target": 11
+  },
+  "phone-430|platform-members": {
+    "input-font": 8,
+    "tap-target": 9,
+    "off-screen": 5
+  },
+  "phone-430|platform-messages": {
+    "input-font": 3,
+    "tap-target": 5
+  },
+  "phone-430|platform-operations": {
+    "input-font": 2,
+    "tap-target": 6,
+    "off-screen": 3
+  },
+  "phone-430|platform-plans": {
+    "tap-target": 2,
+    "off-screen": 14
+  },
+  "phone-430|platform-signups": {
+    "tap-target": 3
+  },
+  "phone-430|register": {
+    "input-font": 3,
+    "tap-target": 4,
+    "off-screen": 1
+  },
+  "phone-430|reset-password-bad": {
+    "input-font": 2,
+    "tap-target": 5
+  },
+  "phone-430|reset-password-valid": {
+    "input-font": 2,
+    "tap-target": 5
+  },
+  "phone-430|settings-billing": {
+    "tap-target": 3
+  },
+  "phone-430|settings-data": {
+    "input-font": 1,
+    "tap-target": 6
+  },
+  "phone-430|settings-members": {
+    "page-overflow": 1,
+    "input-font": 5,
+    "tap-target": 11,
+    "off-screen": 6
+  },
+  "phone-430|settings-payment-needed": {
+    "tap-target": 2
+  },
+  "phone-430|settings-requests": {
+    "input-font": 2,
+    "tap-target": 5
+  },
+  "phone-430|settings-upgrade": {
+    "tap-target": 2
+  },
+  "phone-430|setup": {
+    "tap-target": 13
+  },
+  "phone-430|whatsapp": {
+    "input-font": 3,
+    "tap-target": 23
+  },
+  "phone-430|whatsapp-campaign": {
+    "tap-target": 8
+  },
+  "phone-430|whatsapp-campaign-new": {
+    "input-font": 6,
+    "tap-target": 17
+  },
+  "phone-430|whatsapp-campaigns": {
+    "tap-target": 12
+  },
+  "phone-430|whatsapp-contacts": {
+    "input-font": 3,
+    "tap-target": 23
+  },
+  "phone-430|whatsapp-health": {
+    "input-font": 2,
+    "tap-target": 17
+  },
+  "phone-430|whatsapp-qr": {
+    "input-font": 3,
+    "tap-target": 23
+  },
+  "phone-430|whatsapp-templates": {
+    "input-font": 1,
+    "tap-target": 18
+  },
+  "phone-430|widget-frame": {
+    "input-font": 1,
+    "tap-target": 6
+  },
+  "phone-430|widget-sample": {
+    "tap-target": 5
+  }
+}
