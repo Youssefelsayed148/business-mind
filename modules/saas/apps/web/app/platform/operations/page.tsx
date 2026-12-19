@@ -102,6 +102,7 @@ export default function PlatformOperationsPage() {
             </p>
             <DataTable
               caption="Quota limits by plan"
+              stack={false}
               rows={Object.keys(quotas.plans.free)}
               rowKey={(limit) => limit}
               columns={[

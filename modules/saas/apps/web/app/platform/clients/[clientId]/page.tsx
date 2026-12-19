@@ -18,6 +18,7 @@ import {
   StatusBadge,
   TabPanel,
   Tabs,
+  FormSection,
 } from "@/lib/ui";
 import { ConfirmAction } from "@/lib/ui";
 import { OrganizationMembers, focusAfterRemoval } from "@/lib/staff-members";
@@ -446,14 +447,13 @@ export default function PlatformClientPage() {
                 <Button type="submit">Save override with reason</Button>
               </form>
             </section>
-            <section
+            <FormSection
               aria-label="Recent audit"
               data-testid="client-detail-audit"
-              className="form-section"
+              title="Recent audit"
+              collapsible
+              defaultCollapsed
             >
-              <header>
-                <h2>Recent audit</h2>
-              </header>
               {detail.recent_audit.length === 0 ? (
                 <p className="muted">No audit rows.</p>
               ) : (
@@ -466,7 +466,7 @@ export default function PlatformClientPage() {
                   ))}
                 </ul>
               )}
-            </section>
+            </FormSection>
           </TabPanel>
           <TabPanel idPrefix="org" tabId="Members" active={tab === "Members"}>
             <OrganizationMembers
