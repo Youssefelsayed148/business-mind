@@ -62,6 +62,13 @@ a list of connections with revoke, and an email when a new connection is made.
 The exact list per area is fixed when that step starts, against the routes then in `main`.
 Actions with no route are reported, not built as part of the tool.
 
+**As built (2026-12-19), differences from this table** (the code in
+`app/mcp_access/actions/` is the list): these need approval because they change what customers
+see or receive: `update_organization`, `update_bot`, `replace_knowledge` (also deletes the old file), channel AI
+settings (one tool per platform), `update_automation`, `update_campaign_draft`, creating a
+follow-up (it is later sent to the visitor). Not built, no suitable route: `get_connect_link`,
+`draft_reply`, choosing which bot answers a channel, editing a follow-up.
+
 ## 5. Design
 
 **Acting.** Same method as stage 1: each tool calls one existing route on an explicit

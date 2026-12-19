@@ -122,7 +122,7 @@ def test_only_the_owner_blocks_ai_access(mcp_app: FastAPI, db: Session) -> None:
     assert refused.status_code == 403
     done = owner.client.put(url, json={"blocked": True}, headers=csrf_headers(owner.client))
     assert done.status_code == 200, done.text
-    assert admin.client.get(url).json() == {"blocked": True}
+    assert admin.client.get(url).json() == {"blocked": True, "blocked_areas": ["inbox"]}
     db.expire_all()
     assert tokens.authenticate(db, build_test_settings(), raw).tenant_ids == frozenset()
     assert _create(admin, [tenant_id]).json()["error"]["code"] == "AI_ACCESS_BLOCKED"

@@ -123,6 +123,7 @@ def create_token(
     access_level: str,
     tenant_ids: list[UUID],
     expires_days: int = DEFAULT_LIFETIME_DAYS,
+    areas: list[str] | None = None,
 ) -> tuple[ApiToken, str]:
     """Returns the row and the raw token; the raw value is never stored. Commits."""
     name = name.strip()
@@ -138,6 +139,7 @@ def create_token(
         token_hash=hash_token(raw),
         prefix=raw[:10],
         access_level=access_level,
+        areas=sorted(set(areas or [])),
         expires_at=datetime.now(UTC) + timedelta(days=expires_days),
     )
     db.add(row)
@@ -195,6 +197,20 @@ def revoke_token(db: OrmSession, user: User, token_id: UUID) -> None:
     db.commit()
 
 
+def usable_tenants(
+    db: OrmSession, settings: Settings, user: User, covered: set[UUID]
+) -> frozenset[UUID]:
+    """Which covered organizations the person can use right now."""
+    return frozenset(
+        tenant_id
+        for tenant_id, (membership, tenant) in _memberships(db, user.id).items()
+        if tenant_id in covered
+        and not tenant.mcp_access_blocked
+        # Checked on use too: a later promotion or the end of the grace period counts.
+        and not _mfa_missing(settings, user, membership)
+    )
+
+
 def authenticate(db: OrmSession, settings: Settings, raw: str) -> TokenAccess:
     """Resolve a raw token, or 401. The caller checks ``MCP_ENABLED``. Commits last use."""
     invalid = ApiError(401, "TOKEN_INVALID", "Access token is invalid, expired or revoked.")
@@ -210,14 +226,7 @@ def authenticate(db: OrmSession, settings: Settings, raw: str) -> TokenAccess:
     covered = set(
         db.scalars(select(ApiTokenTenant.tenant_id).where(ApiTokenTenant.token_id == row.id))
     )
-    allowed = frozenset(
-        tenant_id
-        for tenant_id, (membership, tenant) in _memberships(db, user.id).items()
-        if tenant_id in covered
-        and not tenant.mcp_access_blocked
-        # Checked on use too: a later promotion or the end of the grace period counts.
-        and not _mfa_missing(settings, user, membership)
-    )
+    allowed = usable_tenants(db, settings, user, covered)
     if row.last_used_at is None or now - row.last_used_at >= _TOUCH_INTERVAL:
         row.last_used_at = now
         db.commit()

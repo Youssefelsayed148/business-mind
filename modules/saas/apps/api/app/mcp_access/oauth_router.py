@@ -178,8 +178,10 @@ class ConsentRequest(BaseModel):
 
 
 class ApproveRequest(ConsentRequest):
-    # Read only until the write tools ship, so no connection gains writing without consent.
-    access_level: Literal["read"]
+    access_level: Literal["read", "write", "owner"]
+    areas: list[Literal["bots", "channels", "campaigns", "inbox", "team"]] = Field(
+        default_factory=list, max_length=10
+    )
     tenant_ids: list[UUID] = Field(min_length=1, max_length=100)
 
 
@@ -195,7 +197,7 @@ class RedirectOut(BaseModel):
 def _checked(
     db: OrmSession, settings: Settings, body: ConsentRequest
 ) -> oauth.AuthorizationRequest:
-    params = body.model_dump(exclude={"access_level", "tenant_ids"}, exclude_none=True)
+    params = body.model_dump(exclude={"access_level", "tenant_ids", "areas"}, exclude_none=True)
     try:
         return oauth.check_request(db, settings, params)
     except oauth.OAuthError as error:
@@ -232,6 +234,7 @@ def approve(
         found,
         access_level=body.access_level,
         tenant_ids=body.tenant_ids,
+        areas=list(body.areas),
     )
     return RedirectOut(redirect_to=to)
 

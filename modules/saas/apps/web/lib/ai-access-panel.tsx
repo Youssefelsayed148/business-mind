@@ -6,10 +6,13 @@
  * off the routes answer 404 and the panel renders nothing.
  */
 
+import Link from "next/link";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 
 import {
   ACCESS_LEVELS,
+  AREAS,
+  DEFAULT_AREAS,
   CREDENTIALS_CHANGED,
   createToken,
   getAiAccess,
@@ -18,6 +21,7 @@ import {
   setAiAccess,
   type AccessLevel,
   type AccessToken,
+  type Area,
 } from "./ai-access";
 import { tenantSummary, type Me } from "./api";
 import {
@@ -34,6 +38,7 @@ interface Org {
   id: string;
   name: string;
   blocked: boolean;
+  blockedAreas: Area[];
   owner: boolean;
 }
 
@@ -51,6 +56,7 @@ export function AiAccessPanel({ me }: { me: Me }) {
   const [level, setLevel] = useState<AccessLevel>("read");
   const [chosen, setChosen] = useState<string[]>([]);
   const [days, setDays] = useState(30);
+  const [areas, setAreas] = useState<Area[]>(DEFAULT_AREAS);
   const [created, setCreated] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -72,6 +78,7 @@ export function AiAccessPanel({ me }: { me: Me }) {
             id: membership.tenant_id,
             name: membership.tenant_name,
             blocked: access.blocked,
+            blockedAreas: access.blocked_areas ?? [],
             owner,
           };
         }),
@@ -111,6 +118,7 @@ export function AiAccessPanel({ me }: { me: Me }) {
         name: name.trim(),
         access_level: level,
         tenant_ids: tenantIds,
+        areas,
         expires_days: days,
       });
       setCreated(reply.token);
@@ -146,6 +154,19 @@ export function AiAccessPanel({ me }: { me: Me }) {
     }
   }
 
+  async function allowArea(org: Org, area: Area, allowed: boolean) {
+    setError(null);
+    const next = allowed
+      ? org.blockedAreas.filter((value) => value !== area)
+      : [...org.blockedAreas, area];
+    try {
+      await setAiAccess(org.id, org.blocked, next);
+      await load();
+    } catch (caught) {
+      setError(messageOf(caught, "Could not change AI access."));
+    }
+  }
+
   if (tokens === null)
     return error ? <Notice message={error} tone="error" scope="item" /> : null;
   const owned = orgs.filter((org) => org.owner);
@@ -158,6 +179,9 @@ export function AiAccessPanel({ me }: { me: Me }) {
         An access token lets an AI assistant work in the organizations you
         choose. It never gets more than your own role there. Changing your
         password or signing out other devices revokes every token.
+      </p>
+      <p>
+        <Link href="/account/ai-approvals">Approvals and AI activity</Link>
       </p>
       {error && <Notice message={error} tone="error" scope="item" />}
       {created && (
@@ -287,6 +311,25 @@ export function AiAccessPanel({ me }: { me: Me }) {
             )}
           </Field>
           <fieldset>
+            <legend>What it may use</legend>
+            {AREAS.map((area) => (
+              <label key={area.value}>
+                <input
+                  type="checkbox"
+                  checked={areas.includes(area.value)}
+                  onChange={(event) =>
+                    setAreas((current) =>
+                      event.target.checked
+                        ? [...current, area.value]
+                        : current.filter((value) => value !== area.value),
+                    )
+                  }
+                />{" "}
+                {area.label}
+              </label>
+            ))}
+          </fieldset>
+          <fieldset>
             <legend>Organizations</legend>
             {orgs.map((org) => (
               <label key={org.id}>
@@ -330,13 +373,29 @@ export function AiAccessPanel({ me }: { me: Me }) {
         <div data-testid="ai-access-owned">
           <h3>Organizations you own</h3>
           {owned.map((org) => (
-            <Switch
-              key={org.id}
-              checked={!org.blocked}
-              onChange={(allowed) => void allow(org, allowed)}
-              label={<>Allow AI access to {org.name}</>}
-              hint="When off, no member's token can reach this organization."
-            />
+            <div key={org.id} data-testid={`ai-switches-${org.id}`}>
+              <Switch
+                checked={!org.blocked}
+                onChange={(allowed) => void allow(org, allowed)}
+                label={<>Allow AI access to {org.name}</>}
+                hint="When off, no member's token can reach this organization."
+              />
+              {!org.blocked &&
+                AREAS.map((area) => (
+                  <Switch
+                    key={area.value}
+                    checked={!org.blockedAreas.includes(area.value)}
+                    onChange={(allowed) =>
+                      void allowArea(org, area.value, allowed)
+                    }
+                    label={
+                      <>
+                        {area.label} in {org.name}
+                      </>
+                    }
+                  />
+                ))}
+            </div>
           ))}
         </div>
       )}

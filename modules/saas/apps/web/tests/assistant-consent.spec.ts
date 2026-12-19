@@ -34,7 +34,10 @@ async function mock(page: Page, sent: unknown[], signedIn = true) {
               is_platform_staff: false,
               memberships: [membership(T1, "Acme"), membership(T2, "Beta")],
             })
-          : json({ error: { code: "UNAUTHENTICATED", message: "Sign in" } }, 401),
+          : json(
+              { error: { code: "UNAUTHENTICATED", message: "Sign in" } },
+              401,
+            ),
       );
     if (path === "account/oauth/check")
       return route.fulfill(
@@ -74,6 +77,7 @@ test("approves read access to the chosen organizations", async ({ page }) => {
       code_challenge_method: "S256",
       state: "s1",
       access_level: "read",
+      areas: ["bots", "channels", "campaigns", "team"],
       tenant_ids: [T1],
     },
   ]);

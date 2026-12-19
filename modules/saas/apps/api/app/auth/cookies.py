@@ -15,7 +15,7 @@ from app.db.models import Session, User
 from app.db.session import get_session
 from app.identity.sessions import enforce_session_policy
 
-# Set only by app.mcp_access.server on its in-process reads; a network client cannot set scope keys.
+# (user id, method), set only by app.mcp_access.execute; a network client cannot set scope keys.
 MCP_USER_SCOPE_KEY = "business_mind.mcp_user_id"
 CSRF_HEADER_NAME = "X-CSRF-Token"
 SESSION_COOKIE_NAME = "chatbot_session"  # keep in sync with Settings.session_cookie_name default
@@ -73,6 +73,8 @@ def ensure_csrf_cookie(request: Request, response: Response, settings: Settings)
 
 def require_csrf(request: Request, settings: Annotated[Settings, Depends(get_settings)]) -> None:
     """Double-submit check for cookie-authenticated writes (docs/06)."""
+    if request.scope.get(MCP_USER_SCOPE_KEY) is not None:
+        return  # in-process MCP call: no cookie exists, and no network client can set this
     cookie_token = request.cookies.get(settings.csrf_cookie_name) or ""
     header_token = request.headers.get(CSRF_HEADER_NAME) or ""
     if not cookie_token or not header_token:
@@ -89,10 +91,11 @@ def get_current_user(
     settings: Annotated[Settings, Depends(get_settings)],
 ) -> User:
     """Resolve the user from the server-side session cookie or fail with 401."""
-    mcp_user_id = request.scope.get(MCP_USER_SCOPE_KEY)
-    if mcp_user_id is not None:
-        user = db.get(User, mcp_user_id)
-        if request.method != "GET" or user is None or not user.is_active:
+    marker = request.scope.get(MCP_USER_SCOPE_KEY)
+    if marker is not None:
+        user_id, method = marker
+        user = db.get(User, user_id)
+        if request.method != method or user is None or not user.is_active:
             raise ApiError(401, "UNAUTHENTICATED", "Authentication required.")
         return user
     token = read_session_token(request, settings)

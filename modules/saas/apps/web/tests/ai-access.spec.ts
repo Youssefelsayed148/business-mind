@@ -122,9 +122,12 @@ test("only an owned organization has the switch", async ({ page }) => {
   await mock(page, { calls });
   await page.goto("/account");
   const owned = page.getByTestId("ai-access-owned");
+  // One switch for the organization and one per area.
+  await expect(owned.getByRole("switch")).toHaveCount(6);
+  const all = owned.getByRole("switch", { name: "Allow AI access to Acme" });
+  await all.click();
+  await expect(all).not.toBeChecked();
   await expect(owned.getByRole("switch")).toHaveCount(1);
-  await owned.getByRole("switch", { name: /Acme/ }).click();
-  await expect(owned.getByRole("switch", { name: /Acme/ })).not.toBeChecked();
   await expect(
     page.getByTestId("ai-access-panel").getByRole("checkbox", { name: /Acme/ }),
   ).toBeDisabled();
@@ -139,4 +142,54 @@ test("nothing is shown while the feature is off", async ({ page }) => {
   await expect.poll(() => calls.includes("GET account/tokens")).toBe(true);
   await expect(page.getByTestId("ai-access-panel")).toHaveCount(0);
   expect(calls.some((call) => call.includes("mcp-access"))).toBe(false);
+});
+
+test("a waiting request shows what will be sent and runs only when approved", async ({
+  page,
+}) => {
+  const calls: string[] = [];
+  let status = "pending";
+  await mock(page, { calls });
+  await page.route("**/api/v1/tenants/*/mcp-a*/**", async (route) => {
+    calls.push(`${route.request().method()} approve`);
+    status = "done";
+    await route.fulfill(json({ status, result_code: null }));
+  });
+  await page.route("**/api/v1/tenants/*/mcp-actions", (route) =>
+    route.fulfill(
+      json(
+        route.request().url().includes(T1)
+          ? [
+              {
+                id: "a1",
+                tool: "send_reply",
+                description: "Send a reply to a customer.",
+                arguments: { organization_id: T1, text: "Your order is ready" },
+                status,
+                result_code: null,
+                connection: "Claude",
+                requested_by: "o@example.com",
+                created_at: "2026-12-19T00:00:00Z",
+                expires_at: "2026-12-20T00:00:00Z",
+              },
+            ]
+          : [],
+      ),
+    ),
+  );
+  await page.route("**/api/v1/tenants/*/mcp-activity", (route) =>
+    route.fulfill(json([])),
+  );
+  await page.goto("/account/ai-approvals");
+  const org = page.getByTestId(`ai-approvals-${T1}`);
+  await expect(org).toContainText("Your order is ready");
+  expect(calls).not.toContain("POST approve");
+
+  await org.getByRole("button", { name: "Approve", exact: true }).click();
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: "Approve" })
+    .click();
+  await expect(org).toContainText("Nothing is waiting.");
+  expect(calls).toContain("POST approve");
 });
