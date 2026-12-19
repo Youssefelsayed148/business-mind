@@ -504,3 +504,7 @@ Next: privacy and terms wording, then deploy with the flag off when the owner sa
 ## MCP access: privacy and terms wording (2026-12-19)
 Claude Code. Branch `claude/mcp-legal-wording-2026-12-19` (stacked on the step 3 branch), draft PR; not merged, not deployed. A section on AI assistants connected by business staff in `app/privacy/page.tsx` and on connecting an assistant in `app/terms/page.tsx`; both dated 19 December 2026. Not legally reviewed. Describes read access only: rewrite before write tools ship.
 Checks: `typecheck`, `lint`, `check:logical-css` clean; `test:unit` 105 passed; `tests/privacy-terms.spec.ts` with a temporary config without the API setup: 3 passed.
+
+## MCP stages 2 and 3: plan (2026-12-19)
+Claude Code. PRs #110, #112, #113 and #114 merged into `main` on the owner's word (this supersedes "not merged" in the entries above); not deployed; CI not run on the merged `main`. Wrote `docs/PLAN-MCP-WRITE-OAUTH.md` (assistants that act, with approvals, and ChatGPT / Claude sign-in), approved by the owner the same day.
+Next: step 2 (sign-in).
