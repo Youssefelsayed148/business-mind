@@ -1,0 +1,147 @@
+/* Phone foundations (docs/PLAN-MOBILE.md, phase 1). Loaded last, so these win over screen CSS.
+ * Logical properties only (RTL). New rules use two breakpoints: 640px (phone) and 900px (small tablet).
+ * Touch rules use `pointer: coarse`, so a narrow desktop window keeps the desktop sizes. */
+
+/* Nothing may widen the page: flex and grid children may shrink below their content. */
+.field,
+.inline-form > *,
+.form-section > *,
+.ui-card,
+.workspace-content > * {
+  min-inline-size: 0;
+}
+select,
+input,
+textarea {
+  max-inline-size: 100%;
+}
+/* The screen-reader-only table caption is absolutely positioned: keep it inside its scroll box. */
+.table-scroll,
+[data-slot="table-container"] {
+  position: relative;
+}
+
+/* Long unbroken text (addresses, ids, URLs) wraps instead of widening the page. */
+.legal-address,
+.wrap-anywhere {
+  overflow-wrap: anywhere;
+}
+
+@media (pointer: coarse) {
+  /* iOS Safari zooms the page when a field with text under 16px gets focus. */
+  input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"], [type="color"]),
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
+  /* 44px touch targets. Inline links inside running text are left alone. */
+  :is(
+      button,
+      [role="button"],
+      [role="tab"],
+      [role="menuitem"],
+      select,
+      input:not([type="checkbox"], [type="radio"], [type="range"], [type="hidden"]),
+      textarea,
+      a.link-button,
+      a.recent-btn-open,
+      .ui-section-nav a,
+      .bot-nav-bot a,
+      a.setup-list-cta,
+      a.setup-cta,
+      .nav-drawer a,
+      .section-tabs a,
+      .bot-nav-tabs a
+    ) {
+    min-block-size: 44px !important;
+  }
+  /* A checkbox or radio is tapped through its label. */
+  label:has(> input[type="checkbox"], > input[type="radio"]) {
+    min-block-size: 44px;
+    align-items: center;
+  }
+  /* Switches keep their look; the touch area is extended around them. */
+  button[role="switch"] {
+    position: relative;
+  }
+  button[role="switch"]::after {
+    content: "";
+    position: absolute;
+    inset-block: -13px;
+    inset-inline: -6px;
+  }
+}
+
+/* One swipeable row for tabs and section menus: edge fades show that there is more. */
+@media (max-width: 900px) {
+  /* Doubled class: screen stylesheets that load later set flex-wrap on the same elements. */
+  .swipe-row.swipe-row {
+    display: flex;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x proximity;
+    scrollbar-width: none;
+    max-inline-size: 100%;
+    min-inline-size: 0;
+  }
+  .swipe-row::-webkit-scrollbar {
+    display: none;
+  }
+  .swipe-row > * {
+    flex: none;
+    scroll-snap-align: start;
+    white-space: nowrap;
+  }
+  .swipe-row[data-fade-start="true"][data-fade-end="true"] {
+    mask-image: linear-gradient(to right, transparent, #000 1.5rem, #000 calc(100% - 1.5rem), transparent);
+  }
+  .swipe-row[data-fade-start="true"][data-fade-end="false"] {
+    mask-image: linear-gradient(to right, transparent, #000 1.5rem);
+  }
+  .swipe-row[data-fade-start="false"][data-fade-end="true"] {
+    mask-image: linear-gradient(to right, #000 calc(100% - 1.5rem), transparent);
+  }
+  .swipe-row:dir(rtl)[data-fade-start="true"][data-fade-end="true"] {
+    mask-image: linear-gradient(to left, transparent, #000 1.5rem, #000 calc(100% - 1.5rem), transparent);
+  }
+  .swipe-row:dir(rtl)[data-fade-start="true"][data-fade-end="false"] {
+    mask-image: linear-gradient(to left, transparent, #000 1.5rem);
+  }
+  .swipe-row:dir(rtl)[data-fade-start="false"][data-fade-end="true"] {
+    mask-image: linear-gradient(to left, #000 calc(100% - 1.5rem), transparent);
+  }
+  .channel-tabbar > .swipe-row {
+    flex: 1 1 100%;
+  }
+
+}
+
+.icon-button.header-assistant {
+  display: none;
+  place-items: center;
+}
+
+@media (max-width: 640px) {
+  /* Navigation drawer: wider rows, a real close button. */
+  .nav-drawer {
+    inline-size: min(340px, 92vw);
+    padding-block-end: max(var(--space-5), env(safe-area-inset-bottom));
+  }
+  /* The assistant button: out of the way of the safe area, and hidden where a message box
+   * or a save bar sits at the bottom. The top bar has an Assistant button on phones. */
+  .assistant-dock {
+    inset-block-end: max(var(--space-4), env(safe-area-inset-bottom));
+    inset-inline-end: max(var(--space-4), env(safe-area-inset-right));
+  }
+  .assistant-dock .assistant-fab {
+    inline-size: 48px;
+    block-size: 48px;
+  }
+  .assistant-dock[data-quiet] .assistant-fab {
+    display: none;
+  }
+  .icon-button.header-assistant {
+    display: inline-grid;
+  }
+}

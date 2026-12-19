@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 
 import { ChannelIcon } from "@/lib/channel-icon";
+import { useSwipeRow } from "@/lib/swipe-row";
 
 import "@/app/section-tabs.css";
 
@@ -39,10 +40,17 @@ export function SectionTabs({
   channel?: { key: string; name: string };
 }) {
   const pathname = usePathname() ?? "";
+  const row = useSwipeRow<HTMLElement>();
   return (
     <div className="channel-tabbar">
       {channel && <ChannelBadge channel={channel.key} name={channel.name} />}
-      <nav className="section-tabs" aria-label={label} data-testid={testId}>
+      <nav
+        ref={row}
+        className="section-tabs swipe-row"
+        data-scroll-ok
+        aria-label={label}
+        data-testid={testId}
+      >
         {tabs.map((tab) => {
           const active = tabIsActive(pathname, tab);
           return (

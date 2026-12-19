@@ -68,7 +68,7 @@ export default function DataDeletionPage() {
       <h2>Check the status</h2>
       <p>
         If you have a confirmation code, the status page is{" "}
-        {`${API_PUBLIC_BASE}/api/meta/compliance/status/<confirmation code>`}. It
+        <span className="wrap-anywhere">{`${API_PUBLIC_BASE}/api/meta/compliance/status/<confirmation code>`}</span>. It
         shows only whether the request is pending or completed, with no personal
         details.
       </p>

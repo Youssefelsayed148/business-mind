@@ -548,3 +548,11 @@ Baseline today (finding counts, `tests/mobile/baseline.json`): 360 px: tap-targe
 Not measured: staff Instagram campaign detail and stats (need the Many proxy; skipped), the on-screen keyboard, landscape, iOS Safari. Staff Channels shows "Unexpected server error" on this base (PR #117 not merged).
 Environment used: PostgreSQL 16 with pgvector installed in the container (no Docker), Python 3.13 venv from `requirements-dev.lock`, throwaway database `mobile_test` on 127.0.0.1:15570.
 Next: phase 1 (shared foundations).
+
+## Phone layout, phase 1: shared foundations (2026-12-19)
+Claude Code, branch `claude/mobile-p1-foundations` (from `claude/mobile-p0-harness`), draft PR based on the phase 0 branch. Merge order: P0, then P1. No API code, no Instagram receive/dispatch/send code changed.
+Done: `app/mobile.css` (touch sizing under `pointer: coarse`: inputs 16 px, controls 44 px; swipeable one-line tab rows; wrap-anywhere; safe-area assistant button), `lib/swipe-row.tsx` used by section tabs, bot nav, WhatsApp tabs, `Tabs`, `SectionNav`; assistant button hidden on busy screens (inbox, bot settings/knowledge/playground, automations, campaign editor, contact profile) with a header icon on phones instead; contact profile form no longer squashed; automation account radios and data-deletion URL no longer overflow. Harness: overflow culprit finder, measure-before-screenshot, baseline merge mode.
+Measured (phone-360 / 430, same numbers): page-overflow 0 (was 4/3), input-font 0 (was 153), off-screen 39 (was 54/50), tap-target 28 (was 945/949 — part of this is the new measuring order, the old numbers were taken after the full-page screenshot reset touch emulation). What is left is all table-related: Phase 3 (shared tables) and Phase 6 (staff).
+Checks: typecheck, lint, check:logical-css clean; unit tests 105 passed; desktop specs contacts, phase4c-whatsapp, c-bot-settings: 42 passed, 2 failed — both failures also fail without these changes (a no-connected-number link check and a QR-code test that needs a blocked host `qr.example.test`).
+Not checked: real iPhone/Android; desktop 1280 viewed on 5 routes only.
+Next: phases 2 to 6 (parallel where files do not overlap), then 7.

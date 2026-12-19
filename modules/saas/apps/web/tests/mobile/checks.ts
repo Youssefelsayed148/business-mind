@@ -67,11 +67,23 @@ export async function measure(page: Page): Promise<Finding[]> {
       const sw = Math.max(doc.scrollWidth, document.body.scrollWidth);
       if (sw > vw + 1) {
         const culprits: { el: Element; right: number }[] = [];
+        const fixedUp = (el: Element): boolean => {
+          for (let p: Element | null = el; p && p !== document.body; p = p.parentElement) {
+            if (getComputedStyle(p).position === "fixed") return true;
+          }
+          return false;
+        };
         document.querySelectorAll("body *").forEach((el) => {
           const r = el.getBoundingClientRect();
           // Fixed elements (assistant button) follow a wide page; they are not its cause.
-          if (el.closest("[data-fixed-ok]") || getComputedStyle(el).position === "fixed") return;
+          if (fixedUp(el)) return;
           if (r.right > vw + 1 && !inClip(el)) culprits.push({ el, right: r.right });
+          // Text that runs past its own box (a long unbroken word or address).
+          const h = el as HTMLElement;
+          if (h.scrollWidth > h.clientWidth + 1 && h.clientWidth > 0 && getComputedStyle(h).overflowX === "visible" &&
+              r.left + h.scrollWidth > vw + 1 && !inClip(el)) {
+            culprits.push({ el, right: r.left + h.scrollWidth });
+          }
         });
         culprits.sort((a, b) => b.right - a.right);
         const names = culprits.slice(0, 3).map((c) => `${label(c.el)} (right ${Math.round(c.right)})`);
@@ -94,9 +106,15 @@ export async function measure(page: Page): Promise<Finding[]> {
       controls.forEach((el) => {
         const i = el as HTMLInputElement;
         if (i.type === "hidden") return;
+        // Hidden from people and screen readers on purpose (the sign-up honeypot).
+        if (el.closest('[aria-hidden="true"]')) return;
         // Visually hidden inputs (switches, file inputs) are measured through their label.
         if (!visible(el)) return;
-        const r = el.getBoundingClientRect();
+        let r = el.getBoundingClientRect();
+        // A checkbox or radio is tapped through its label: measure the label when there is one.
+        if ((i.type === "checkbox" || i.type === "radio") && i.labels && i.labels.length > 0) {
+          r = i.labels[0].getBoundingClientRect();
+        }
         const style = getComputedStyle(el);
         if ((r.left < -1 || r.right > vw + 1) && !scrollOk(el)) {
           out.push({ code: "off-screen", detail: `${label(el)} at ${Math.round(r.left)}..${Math.round(r.right)} of ${vw}` });
