@@ -236,21 +236,53 @@ export function FormSection({
   description,
   className,
   children,
+  collapsible,
+  defaultCollapsed,
   ...rest
 }: Omit<HTMLAttributes<HTMLElement>, "title"> & {
   title: ReactNode;
   description?: ReactNode;
+  /** On a phone (below 640 px) the section folds to its heading; wide screens never fold it.
+   * A section that holds an invalid field opens by itself, and a link to its id opens it. */
+  collapsible?: boolean;
+  defaultCollapsed?: boolean;
 }) {
   const id = useId();
+  const [collapsed, setCollapsed] = useState(
+    Boolean(collapsible && defaultCollapsed),
+  );
+  const sectionId = rest.id;
+  useEffect(() => {
+    if (!collapsible || !sectionId) return;
+    const open = (event: MouseEvent) => {
+      const link = (event.target as HTMLElement).closest?.('a[href^="#"]');
+      if (link?.getAttribute("href") === `#${sectionId}`) setCollapsed(false);
+    };
+    document.addEventListener("click", open);
+    return () => document.removeEventListener("click", open);
+  }, [collapsible, sectionId]);
   return (
     <section
       className={cx("form-section", className)}
       aria-labelledby={id}
+      data-collapsible={collapsible ? "" : undefined}
+      data-collapsed={collapsible && collapsed ? "" : undefined}
       {...rest}
     >
       <header>
         <h2 id={id}>{title}</h2>
         {description && <p>{description}</p>}
+        {collapsible && (
+          <button
+            type="button"
+            className="fs-toggle"
+            aria-expanded={!collapsed}
+            aria-labelledby={id}
+            onClick={() => setCollapsed(!collapsed)}
+          >
+            <Icon name="chevron-down" size={16} />
+          </button>
+        )}
       </header>
       {children}
     </section>
