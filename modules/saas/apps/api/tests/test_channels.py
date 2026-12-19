@@ -533,3 +533,35 @@ def test_channel_reference_must_be_a_safe_path_segment(app: Any, db: Session) ->
         json={"many_channel_ref": "../x"},
     )
     assert patched.status_code == 422, patched.text
+
+
+def test_staff_routes_accept_native_connections_without_many_url(app: Any, db: Session) -> None:
+    _configure_channel_key(app)
+    users = seeded_tenant(app, db, prefix="channel-native", plan_label="business")
+    bot = make_bot(users)
+    staff = users.as_user("staff")
+    connection = ChannelConnection(
+        tenant_id=users.tenant_id,
+        bot_id=UUID(bot["id"]),
+        channel="whatsapp",
+        display_name="Native WhatsApp",
+        mode="native",
+        many_base_url=None,
+        secret_ciphertext=None,
+    )
+    db.add(connection)
+    db.commit()
+    path = f"/channel-connections/{connection.id}"
+
+    listing = _platform_call(staff, "GET", f"/channel-connections?tenant_id={users.tenant_id}")
+    assert listing.status_code == 200, listing.text
+    assert [item["many_base_url"] for item in listing.json()["items"]] == [None]
+
+    detail = _platform_call(staff, "GET", path)
+    assert detail.status_code == 200, detail.text
+    assert detail.json()["many_base_url"] is None
+
+    for action in ("pause", "resume", "check-health", "revoke"):
+        response = _platform_call(staff, "POST", f"{path}/{action}")
+        assert response.status_code == 200, f"{action}: {response.text}"
+        assert response.json()["many_base_url"] is None

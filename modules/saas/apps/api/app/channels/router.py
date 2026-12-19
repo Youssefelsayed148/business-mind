@@ -113,7 +113,7 @@ class StaffConnectionOut(BaseModel):
     bot_id: UUID
     channel: ChannelName
     display_name: str
-    many_base_url: str
+    many_base_url: str | None  # NULL for native connections
     many_channel_ref: str | None
     status: ConnectionStatus
     ai_enabled: bool
