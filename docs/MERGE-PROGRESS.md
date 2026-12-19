@@ -578,3 +578,25 @@ Phone spec `tests/mobile/phone-flows-forms.spec.ts` (360 and 430): save bot sett
 Existing spec changed: `c-bot-settings` "preview stays accessible ... at 375px" now opens the Appearance and Messages sections first (they fold below 640 px).
 Checks: typecheck, lint, logical CSS clean; desktop specs c-bot-settings, knowledge, contacts, w4-automations, w1-onboarding, b6-settings: 61 passed after that fix.
 Not checked: on-screen keyboard over the sheets and sticky bars on a real phone; strict harness at 430 for this phase (run in phase 7).
+
+## Phone layout, phase 5: remaining client pages (2026-12-19)
+Claude Code (helper), branch `claude/mobile-p5-client-pages` (from `claude/mobile-p4-forms`), draft PR #126. Merge order: P0 #120, P1 #121, P2 #122, P3 #123, P4 #124, P5 #126, P6 #125, P7. No API code, no Instagram code changed.
+Done: new harness check `text-clipped` (text cut by the screen edge or an overflow box); `page-overflow` also counts `.workspace-content`; contact-links data seeded. Fixes: account/AI-access switch rows, WhatsApp health and campaign counters (two per row), template names wrap, `BarList` no longer widens the page, AI approvals blocks and full-width Approve/Reject, staff Bots UUID wrap. Phone spec `phone-flows-pages.spec.ts`: accept invitation, create AI token, reject approval, automation keyword and test comment.
+Checks: strict harness 360 and 430: 0 findings; typecheck, lint, logical CSS, unit 105 clean; desktop specs account, overview, channel-insights, phase4c-whatsapp, b4-dashboards, ai-access: pass except the 2 phase4c-whatsapp failures that also fail without changes.
+Not checked: 1280 px pixel comparison (reasoned from CSS), real phones, MFA setup completion, contact-link erase/retry (call Many). `/verify-email` with the seeded token shows "invalid or expired" (not investigated).
+
+## Phone layout, phase 6: staff console (2026-12-19)
+Claude Code (helper), branch `claude/mobile-p6-staff` (from `claude/mobile-p4-forms`), draft PR #125. No API code, no Instagram code changed.
+Done: staff screens phone block (`app/staff-screens.css`): tighter cards, wrapping ids and emails, quota 2-per-row, full-width filters; client detail "Recent audit" folds; plan-limits table keeps its columns and scrolls sideways (`DataTable stack={false}`). Phone spec `phone-flows-staff.spec.ts`: create organization, bot, user, change plan.
+Checks: strict harness on 20 staff routes at both phones: no findings; desktop specs platform, staff-bots, staff-members, phase4d-staff: pass; `meta-leads-staff` 5 failures that also fail without the changes (not investigated). Staff Channels needs PR #117 (500 on this base).
+Not checked: staff Instagram campaign pages (need the Many proxy), real phones.
+
+## Phone layout, phase 7: widget, final run, checklist (2026-12-19)
+Claude Code, branch `claude/mobile-p7-final` (P5 + P6 merged), draft PR based on `claude/mobile-p4-forms`; merge after P5 and P6 (it contains both, so it may also be merged alone after P4). No API code, no Instagram code changed.
+Done: `phone-flows-widget.spec.ts` (real `loader.js` on a host page: bubble, open panel inside the screen, composer font 16 px, close); `DataTable stack={false}` marks its scroll region `data-scroll-ok` (found by the first full strict run: the plan-limits table was reported as clipped); `docs/MOBILE-CHECKLIST.md`; harness doc updated.
+Final run, merged P5+P6+P7, `MOBILE_STRICT=1`, phone-360 + phone-430: 216 passed, 4 skipped (staff Instagram, no Many proxy), 2 failed (platform-operations, text-clipped, fixed in this branch and rerun: 4 passed). Not re-run as one full pass after that one-line fix.
+Other checks: typecheck, lint, logical CSS, unit 105 clean; desktop specs widget-layout, widget-panel, widget-domain, platform, staff-bots, phase4d-staff: 40 passed.
+Not checked: real iPhone/Android (see checklist), on-screen keyboard, landscape, truly cross-origin widget embed (Chrome blocks it on loopback).
+Open owner decisions: raw ISO "Last activity" timestamps on staff lists wrap (changing the format changes desktop); plan-limits table scrolls instead of cards; tags already on a conversation do not show on open (needs a backend change); `platform.spec` "staff create an organization" is flaky (duplicate `platform-staff-badge` test id); `/verify-email` seeded token.
+Next: owner walks `docs/MOBILE-CHECKLIST.md`, merges in order, fixes what the real phones show.
+Blockers: none.

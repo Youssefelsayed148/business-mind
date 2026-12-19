@@ -424,6 +424,7 @@ export function DataTable<Row>({
       aria-label={caption}
       tabIndex={0}
       data-stack={stack ? "" : undefined}
+      data-scroll-ok={stack ? undefined : ""}
       {...rest}
     >
       <table>
