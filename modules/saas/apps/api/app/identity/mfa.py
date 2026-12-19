@@ -253,7 +253,7 @@ def status(db: OrmSession, settings: Settings, user: User) -> dict[str, object]:
 
 def reset(db: OrmSession, *, actor: User, tenant_id: UUID, target: User, was_role: str) -> None:
     """Remove a person's MFA (the caller has checked authority). Audited, sessions revoked."""
-    from app.identity.sessions import revoke_user_sessions
+    from app.identity.sessions import revoke_user_api_tokens, revoke_user_sessions
 
     row = db.get(UserMfa, target.id)
     if row is not None:
@@ -272,3 +272,4 @@ def reset(db: OrmSession, *, actor: User, tenant_id: UUID, target: User, was_rol
         metadata={"target_role": was_role},
     )
     revoke_user_sessions(db, target.id)
+    revoke_user_api_tokens(db, target.id)

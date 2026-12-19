@@ -65,6 +65,8 @@ CHANNEL_PLATFORM_ROUTE_ROLES = {
 # routes (IDENTITY_V2_ENABLED, Phase 3) and the people-across-channels routes
 # (DATA_UNIFICATION_ENABLED, Phase 5).
 FLAG_ON_ONLY_ROUTES = {
+    ("GET", "/api/v1/tenants/{tenant_id}/mcp-access"),
+    ("PUT", "/api/v1/tenants/{tenant_id}/mcp-access"),
     ("GET", "/api/v1/tenants/{tenant_id}/customer-links"),
     ("GET", "/api/v1/tenants/{tenant_id}/contacts/{contact_id}/customer-links"),
     ("POST", "/api/v1/tenants/{tenant_id}/customer-links/{link_id}/erase"),
@@ -519,7 +521,7 @@ def test_exact_route_contract_and_operator_knowledge(app: Any) -> None:
         for method, operation in methods.items()
         if method.upper() in {"GET", "POST", "PUT", "PATCH", "DELETE"}
     }
-    assert len(actual) == len(TENANT_ROUTE_ROLES) == 178
+    assert len(actual) == len(TENANT_ROUTE_ROLES) == 180
     assert actual == TENANT_ROUTE_ROLES
     base = "/api/v1/tenants/{tenant_id}/bots/{bot_id}"
     for suffix in (

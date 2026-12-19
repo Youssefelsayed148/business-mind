@@ -98,6 +98,10 @@ class Tenant(Base):
     id: Mapped[UUID] = mapped_column(primary_key=True)
     name: Mapped[str] = mapped_column(Text, nullable=False)
     slug: Mapped[str] = mapped_column(Text, nullable=False, unique=True)
+    # The Owner's refusal of AI (MCP) access (0050).
+    mcp_access_blocked: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, server_default=text("false")
+    )
     # Message retention override (P4-04, docs/14 §7): NULL = deployment default.
     retention_days: Mapped[int | None] = mapped_column()
     # Internal plan label for platform operations (P7-01); entitlements are

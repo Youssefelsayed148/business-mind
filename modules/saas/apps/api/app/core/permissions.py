@@ -28,6 +28,9 @@ _WA_OUTREACH_ROUTES: tuple[tuple[str, str, str], ...] = (
 
 TENANT_ROUTE_ROLES: dict[tuple[str, str], str] = {
     ("GET", "/api/v1/tenants/{tenant_id}/customer-overview"): "admin",
+    # MCP (404 while MCP_ENABLED is off). Legacy roles have no Owner: staff only there.
+    ("GET", "/api/v1/tenants/{tenant_id}/mcp-access"): "viewer",
+    ("PUT", "/api/v1/tenants/{tenant_id}/mcp-access"): "platform_staff_only",
     ("POST", "/api/v1/tenants/{tenant_id}/customer-links/{link_id}/erase"): "admin",
     ("GET", "/api/v1/tenants/{tenant_id}/erasure-cases"): "admin",
     ("POST", "/api/v1/tenants/{tenant_id}/erasure-cases/{case_id}/retry"): "admin",
@@ -320,6 +323,8 @@ TENANT_ROUTE_PERMISSIONS: dict[tuple[str, str], str] = {
     ("PATCH", _T + "/team/members/{user_id}"): "team.manage",
     ("DELETE", _T + "/team/members/{user_id}"): "team.manage",
     ("GET", _T + "/agency/grants"): "agency.view",
+    ("GET", _T + "/mcp-access"): "org.read",
+    ("PUT", _T + "/mcp-access"): "org.ai_access",
     ("POST", _T + "/team/members/{user_id}/mfa-reset"): "team.manage_admins",
     ("POST", _T + "/agency/grants"): "agency.manage",
     ("DELETE", _T + "/agency/grants/{grant_id}"): "agency.manage",
