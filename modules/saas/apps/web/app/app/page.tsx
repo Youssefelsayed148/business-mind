@@ -193,14 +193,25 @@ export default function OrgSelectorPage() {
           ))}
         </ul>
       )}
-      {/* One organization per client account: the form is only for someone without one. */}
+      {!loading && !error && me?.organization_limit && (
+        <p data-testid="agency-usage">
+          <StatusBadge value="Agency" /> {me.organizations_used ?? 0} of{" "}
+          {me.organization_limit} organizations
+        </p>
+      )}
+      {/* One organization per client account, more for an agency account. */}
       {!loading &&
         !error &&
         me &&
-        me.memberships.length === 0 &&
+        (me.memberships.length === 0 ||
+          (me.organizations_used ?? 1) < (me.organization_limit ?? 1)) &&
         selfServeSignup && (
           <section aria-label="Create organization">
-            <h2>Create organization</h2>
+            <h2>
+              {me.memberships.length === 0
+                ? "Create organization"
+                : "New organization"}
+            </h2>
             <form onSubmit={onCreate}>
               <Field label="Name">
                 {(control) => (
