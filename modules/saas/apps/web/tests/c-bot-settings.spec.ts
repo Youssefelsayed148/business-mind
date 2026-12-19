@@ -250,6 +250,9 @@ for (const viewport of [
     ).toBe(viewport.width);
 
     await page.getByLabel("Assistant name").fill("Live assistant");
+    // Below 640 px the sections fold; open Messages to reach the welcome text.
+    if (!viewport.sticky)
+      await page.getByRole("button", { name: "Messages", exact: true }).click();
     await page.locator('[name="welcome_en"]').fill("A live welcome");
     await expect(inner.locator(".widget-title")).toHaveText("Live assistant");
     await expect(inner.getByText("A live welcome")).toBeVisible();
@@ -260,6 +263,8 @@ for (const viewport of [
         body: '<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32"><circle cx="16" cy="16" r="16"/></svg>',
       }),
     );
+    if (!viewport.sticky)
+      await page.getByRole("button", { name: "Appearance", exact: true }).click();
     await page
       .getByLabel("Widget avatar (public http(s) image URL)")
       .fill(avatar);

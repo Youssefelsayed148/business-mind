@@ -570,3 +570,11 @@ Done: below 640 px every `DataTable`, `RecordTable`, `ContactsTable`, the shadcn
 Phone spec `tests/mobile/phone-flows-tables.spec.ts`: change a member's role, remove a member, sign out other devices (account), retry a failed job (staff operations): passed at 360 and 430. Seed now adds two extra members and two failed jobs.
 Checks: typecheck, lint, check:logical-css, unit 105 passed; desktop specs contacts, group-a-members, w4-automations, account, phase4e-identity, platform: 30 passed, 1 failed once and passed on rerun (`platform.spec` "staff create an organization": two elements carry `data-testid=platform-staff-badge`, strict-mode race, not caused by this change; it passed 3 of 4 times with the change and on a clean tree).
 Not checked: screen readers with the card layout (table semantics are lost below 640 px in some browsers), real phones.
+
+## Phone layout, phase 4: forms, dialogs, editors (2026-12-19)
+Claude Code, branch `claude/mobile-p4-forms` (from `claude/mobile-p3-tables`), draft PR based on the phase 3 branch. Merge order: P0, P1, P2, P3, P4. No API code, no Instagram code changed.
+Done: `FormSection collapsible defaultCollapsed` folds a section to its heading below 640 px (a section with an invalid field stays open; a jump link to it opens it); used on bot settings (Identity open, the rest folded; the "Live preview" jump link stays the way to the preview). Setup checklist starts collapsed to one line on phones. Dialogs (native `<dialog>` and the Radix/shadcn dialog) are bottom sheets below 640 px with a scrolling body and sticky action row; save bars sit above the home indicator.
+Phone spec `tests/mobile/phone-flows-forms.spec.ts` (360 and 430): save bot settings, upload and ingest a knowledge file, create a contact in the sheet, create an automation draft, create a WhatsApp campaign draft: 10 passed. Strict harness at 360: no findings.
+Existing spec changed: `c-bot-settings` "preview stays accessible ... at 375px" now opens the Appearance and Messages sections first (they fold below 640 px).
+Checks: typecheck, lint, logical CSS clean; desktop specs c-bot-settings, knowledge, contacts, w4-automations, w1-onboarding, b6-settings: 61 passed after that fix.
+Not checked: on-screen keyboard over the sheets and sticky bars on a real phone; strict harness at 430 for this phase (run in phase 7).

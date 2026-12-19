@@ -485,6 +485,7 @@ export default function BotSettingsPage() {
         >
           <FormSection
             id="identity"
+            collapsible
             title="Identity"
             description="How the assistant introduces itself and the business it speaks for."
           >
@@ -606,6 +607,8 @@ export default function BotSettingsPage() {
 
           <FormSection
             id="appearance"
+            collapsible
+            defaultCollapsed
             title="Appearance"
             description="Colour, avatar, position and the widget theme."
             data-testid="settings-appearance"
@@ -690,6 +693,8 @@ export default function BotSettingsPage() {
 
           <FormSection
             id="messages"
+            collapsible
+            defaultCollapsed
             title="Messages"
             description="What visitors see when the widget opens."
           >
@@ -755,6 +760,8 @@ export default function BotSettingsPage() {
 
           <FormSection
             id="handoff"
+            collapsible
+            defaultCollapsed
             title="Contact & handoff"
             description="Where customers are sent when the assistant cannot help."
           >
@@ -820,6 +827,8 @@ export default function BotSettingsPage() {
 
           <FormSection
             id="access"
+            collapsible
+            defaultCollapsed
             title="Access"
             description="Which websites may show this widget."
           >
@@ -847,6 +856,8 @@ export default function BotSettingsPage() {
           {canEdit && (
             <FormSection
               id="ai"
+              collapsible
+              defaultCollapsed
               title="AI"
               description="Tone and rules are saved with Save settings. The AI tier below saves immediately on its own."
             >
