@@ -15,6 +15,8 @@ from app.db.models import Session, User
 from app.db.session import get_session
 from app.identity.sessions import enforce_session_policy
 
+# Set only by app.mcp_access.server on its in-process reads; a network client cannot set scope keys.
+MCP_USER_SCOPE_KEY = "business_mind.mcp_user_id"
 CSRF_HEADER_NAME = "X-CSRF-Token"
 SESSION_COOKIE_NAME = "chatbot_session"  # keep in sync with Settings.session_cookie_name default
 CSRF_COOKIE_NAME = "chatbot_csrf"  # keep in sync with Settings.csrf_cookie_name default
@@ -87,6 +89,12 @@ def get_current_user(
     settings: Annotated[Settings, Depends(get_settings)],
 ) -> User:
     """Resolve the user from the server-side session cookie or fail with 401."""
+    mcp_user_id = request.scope.get(MCP_USER_SCOPE_KEY)
+    if mcp_user_id is not None:
+        user = db.get(User, mcp_user_id)
+        if request.method != "GET" or user is None or not user.is_active:
+            raise ApiError(401, "UNAUTHENTICATED", "Authentication required.")
+        return user
     token = read_session_token(request, settings)
     if token is None:
         raise ApiError(401, "UNAUTHENTICATED", "Authentication required.")

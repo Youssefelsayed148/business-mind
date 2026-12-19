@@ -1,7 +1,7 @@
 # Plan: MCP access for Claude and ChatGPT
 
 Status: APPROVED by the owner 2026-12-19, with the recommended answers to section 7 (items 1 to 3).
-Steps 0 to 2 are built; `/mcp` itself is not (step 3).
+Steps 0 to 3 are built.
 
 ## 1. Goal
 
@@ -92,6 +92,12 @@ Chosen per token, together with the list of organizations.
 
 A tool fails with a plain message where the person's role does not allow the route.
 
+Connect Claude Code (the token is shown once on the Account page):
+
+```
+claude mcp add --transport http business-mind https://<API host>/mcp --header "Authorization: Bearer <token>"
+```
+
 ### Stage 2: write (`write` and `owner`)
 
 `create_bot`, `update_bot`, `add_knowledge`, `publish_knowledge`, `create_automation`,
@@ -149,5 +155,6 @@ Throwaway database only (`APP_ENV=test`, `TEST_DATABASE_URL` set explicitly).
 2. **Your account.** If your everyday account is platform staff, use a separate normal
    account for client work. OK?
 3. **Approval default** (section 2): keep it, or let `owner` tokens send and delete directly?
-4. **Live channels.** Before step 3, confirm whether connected channels on the server are
-   read from the native Meta tables, from Many through the proxy, or both.
+4. **Live channels** (step 3): `list_channels` reads the native Meta accounts and the
+   platform's channel connections. Automations and campaigns read the native tables. Nothing
+   is read through the Many proxy, so anything connected only in Many is not listed.

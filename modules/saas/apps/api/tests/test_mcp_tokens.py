@@ -45,7 +45,7 @@ def _create(person: Person, tenant_ids: list[UUID], **body: Any) -> Any:
 def _refused(db: Session, raw: str) -> bool:
     db.expire_all()
     try:
-        tokens.authenticate(db, raw)
+        tokens.authenticate(db, build_test_settings(), raw)
     except ApiError as error:
         assert error.status_code == 401
         return True
@@ -76,7 +76,7 @@ def test_token_is_shown_once_and_only_its_hash_is_stored(
     listed = person.client.get(TOKENS).json()
     assert [t["access_level"] for t in listed] == [level]
     assert "token" not in listed[0]
-    access = tokens.authenticate(db, raw)
+    access = tokens.authenticate(db, build_test_settings(), raw)
     assert access.tenant_ids == {tenant_id} and access.user.id == person.user_id
     assert [a["tenant_id"] for a in audit_actions(db, "mcp.token_created")] == [tenant_id]
 
@@ -109,7 +109,7 @@ def test_removed_membership_cuts_that_organization_only(mcp_app: FastAPI, db: Se
     raw = _create(person, [first, second]).json()["token"]
     db.execute(update(Membership).where(Membership.tenant_id == first).values(status="revoked"))
     db.commit()
-    assert tokens.authenticate(db, raw).tenant_ids == {second}
+    assert tokens.authenticate(db, build_test_settings(), raw).tenant_ids == {second}
 
 
 def test_only_the_owner_blocks_ai_access(mcp_app: FastAPI, db: Session) -> None:
@@ -124,7 +124,7 @@ def test_only_the_owner_blocks_ai_access(mcp_app: FastAPI, db: Session) -> None:
     assert done.status_code == 200, done.text
     assert admin.client.get(url).json() == {"blocked": True}
     db.expire_all()
-    assert tokens.authenticate(db, raw).tenant_ids == frozenset()
+    assert tokens.authenticate(db, build_test_settings(), raw).tenant_ids == frozenset()
     assert _create(admin, [tenant_id]).json()["error"]["code"] == "AI_ACCESS_BLOCKED"
     assert len(audit_actions(db, "mcp.access_blocked")) == 1
 
