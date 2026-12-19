@@ -523,3 +523,19 @@ Security review: 2 high and 4 medium findings, all fixed with regression tests i
 Checks, throwaway pgvector pg17 on 127.0.0.1:15490, `APP_ENV=test`: `tests/test_mcp_*.py` and `tests/test_migrations.py` passed (failures from the first run fixed and rerun alone); `tests/test_tenant_route_matrix.py`: viewer/editor/admin fail with 409 `ALREADY_PROVISIONED` as on `main` (PR #111), so routes after `POST /tenants` are unchecked for those roles. ruff, mypy (291 files), web typecheck, lint, logical CSS clean; Playwright `ai-access` and `assistant-consent` 7 passed (mocked API). Full suites not run, as asked.
 Not built (no suitable route): connect link, stored reply draft, choosing a channel's bot, editing a follow-up, creating organizations.
 Before turning on: deploy with migrations, `MCP_ENABLED`, `MCP_OAUTH_ENABLED`, `MCP_PUBLIC_BASE_URL`, `CLIENT_OWNED_BOTS_ENABLED`; then try claude.ai and ChatGPT for real (never done), and check which ChatGPT plan allows tools that change things.
+
+## MCP deployed with flags on (2026-12-19)
+Claude Code, on the owner's word ("Yes, deploy"). galaxy `/opt/business-mind` moved from `0a16d55` to `main` `6e2f8ae`; SaaS database `0048` to `0052_mcp_actions`. Added to `.env.saas`: `MCP_ENABLED=true`, `MCP_OAUTH_ENABLED=true`, `MCP_PUBLIC_BASE_URL=https://api.business-mind.theosirislabs.com` (`CLIENT_OWNED_BOTS_ENABLED` was already true). No host or Caddy change; Many containers not recreated.
+Backup first: `backups/backup_20261219T154121Z` (both databases, plus `env.saas.before-mcp`); restore not drilled, no offsite copy made.
+Checked after `scripts/platform.sh up --build` (log `/root/bm-mcp-deploy.log`): API `/ready` 200; web `/privacy`, `/account/ai-approvals`, `/connect/assistant` 200; both OAuth metadata documents 200; `POST /mcp` without a token 401 with `WWW-Authenticate`; no ERROR or Traceback lines in saas-api or saas-worker just after start.
+Not yet done: a real sign-in from claude.ai or ChatGPT. Rollback: set the two `ENABLED` flags to false and recreate saas-api.
+## Phone layout: audit and plan (2026-12-19)
+Claude Code. Wrote `docs/PLAN-MOBILE.md` (waiting for the owner's OK); no app code changed, nothing committed. Rendered 81 routes at 390 px (measured at 360 px) against a local production build and a throwaway pgvector container on 127.0.0.1:15570 (`mobile_test`, `ENVIRONMENT=test`), removed afterwards. No tests run besides `check:logical-css` (OK).
+Also found: staff `/platform/channels` returns 500 when a native connection exists (`StaffConnectionOut.many_base_url`).
+Next: owner answers the three questions in the plan, then Phase 0.
+
+## Agency accounts (2026-12-19)
+Claude Code, branch `claude/agency-account-2026-12-19`, draft PR; not merged, not deployed. Plan approved by the owner ("Build it").
+Built: `users.organization_limit` (migration `0053_organization_limit`, default 1); creation (`POST /tenants` and self-service provisioning) refuses past the limit; platform staff turn an account into an agency (limit 10) from a client's page, audited as `platform.user.agency_changed` (`PATCH /api/v1/platform/users/{user_id}/agency`); "Your organizations" shows "Agency", "n of 10" and "New organization". New organizations get the free plan and the creator is Owner. Joining by invitation is not limited.
+Checks, throwaway pgvector pg17 on 127.0.0.1:15492, `APP_ENV=test`: 15 related test files, 112 passed, 4 failed; the migration failure was caused by this change, fixed, and `test_migrations`, `test_agency_accounts`, `test_tenants`, `test_platform` then 25 passed. The other 3 are `test_tenant_route_matrix` viewer/editor/admin 409 `ALREADY_PROVISIONED`, as on `main` (PR #111). ruff, mypy, web typecheck, lint, logical CSS clean; Playwright `agency-account` 2 passed (mocked API). Full suites not run.
+Note: `signup_guards`' per-IP limit on creating organizations (default 5 an hour) applies to agency accounts too when `SIGNUP_GUARDS_ENABLED` is on.

@@ -496,6 +496,39 @@ export default function PlatformClientPage() {
                       cell: (member) => member.email,
                     },
                     {
+                      key: "agency",
+                      header: "Agency account",
+                      cell: (member) => (
+                        <ConfirmAction
+                          title={
+                            member.agency
+                              ? "Turn agency off"
+                              : "Make this an agency account"
+                          }
+                          description={
+                            member.agency
+                              ? `${member.email} keeps their organizations but cannot create more.`
+                              : `${member.email} will be able to create organizations, up to 10 in total.`
+                          }
+                          onConfirm={() => {
+                            void api
+                              .platformSetAgency(member.user_id, !member.agency)
+                              .then(() => api.platformTenantDetail(clientId))
+                              .then(setDetail)
+                              .catch((caught) =>
+                                setError(
+                                  caught instanceof Error
+                                    ? caught.message
+                                    : "Agency change failed.",
+                                ),
+                              );
+                          }}
+                        >
+                          {member.agency ? "Agency: on" : "Make agency"}
+                        </ConfirmAction>
+                      ),
+                    },
+                    {
                       key: "role",
                       header: "Role",
                       cell: (member) => (

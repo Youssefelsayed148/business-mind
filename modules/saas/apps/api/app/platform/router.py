@@ -48,6 +48,7 @@ from app.platform.bots import bot_summary
 from app.platform.staff import PlatformStaffDep
 from app.quotas.rag import counts_toward_message_quota
 from app.quotas.service import PLACEHOLDER_PLAN_LIMITS, PLAN_LABELS
+from app.tenants.service import AGENCY_ORGANIZATION_LIMIT
 
 router = APIRouter(prefix="/api/v1/platform")
 
@@ -595,6 +596,7 @@ def platform_tenant_detail(
             "email": str(member.email),
             "role": membership.role,
             "status": membership.status,
+            "agency": member.organization_limit > 1,
         }
         for membership, member in db.execute(
             select(Membership, User)
@@ -718,3 +720,36 @@ def platform_provisioning_csv(
         ["request_id", "mode", "status", "tenant_id", "actor", "payload", "error", "created_at"],
         rows,
     )
+
+
+class AgencyUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    agency: bool
+
+
+@router.patch("/users/{user_id}/agency")
+def platform_set_agency(
+    user_id: UUID,
+    payload: AgencyUpdate,
+    staff: PlatformStaffDep,
+    db: DbSession,
+    _: CsrfOk,
+) -> dict[str, Any]:
+    """Turning it off keeps the organizations; it only stops new ones."""
+    user = db.get(User, user_id)
+    if user is None or user.is_platform_staff:
+        raise ApiError(404, "NOT_FOUND", "Resource not found.")
+    limit = AGENCY_ORGANIZATION_LIMIT if payload.agency else 1
+    if user.organization_limit != limit:
+        user.organization_limit = limit
+        record_audit(
+            db,
+            action="platform.user.agency_changed",
+            tenant_id=None,
+            actor_user_id=staff.id,
+            target_type="user",
+            target_id=str(user.id),
+            metadata={"organization_limit": limit},
+        )
+        db.commit()
+    return {"user_id": str(user.id), "agency": payload.agency, "organization_limit": limit}

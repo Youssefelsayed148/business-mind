@@ -59,12 +59,17 @@ class User(Base):
     locked_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     legacy_many_user_id: Mapped[UUID | None] = mapped_column()
     last_login_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Above 1: an agency account, which may create organizations up to this many.
+    organization_limit: Mapped[int] = mapped_column(
+        Integer, nullable=False, server_default=text("1")
+    )
     # W1.2: when the owner of the address proved control of it (NULL = not verified).
     email_verified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
     __table_args__ = (
         UniqueConstraint("legacy_many_user_id", name="uq_users_legacy_many_user_id"),
         CheckConstraint("failed_login_count >= 0", name="ck_users_failed_login_count"),
+        CheckConstraint("organization_limit >= 1", name="ck_users_organization_limit"),
     )
 
     memberships: Mapped[list["Membership"]] = relationship(back_populates="user")

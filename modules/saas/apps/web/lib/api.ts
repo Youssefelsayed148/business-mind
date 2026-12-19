@@ -307,6 +307,9 @@ export interface Me {
   memberships: Membership[];
   /** Present only while email verification is on (W1.2). */
   email_verified?: boolean;
+  /** Agency accounts only: how many organizations they may have, and have. */
+  organization_limit?: number;
+  organizations_used?: number;
 }
 
 export function authConfig(): Promise<{
@@ -641,6 +644,7 @@ export interface PlatformTenantDetail {
     email: string;
     role: string;
     status: string;
+    agency?: boolean;
   }>;
   pending_invitations: Array<{ id: string; email: string; role: string }>;
   recent_audit: Array<{
@@ -805,10 +809,13 @@ export async function rotateChannelSecret(
 export async function connectChannelDelegation(
   connectionId: string,
 ): Promise<PlatformChannelConnection & { delegation: "enabled" }> {
-  return api(`platform/channel-connections/${connectionId}/connect-delegation`, {
-    method: "POST",
-    body: {},
-  });
+  return api(
+    `platform/channel-connections/${connectionId}/connect-delegation`,
+    {
+      method: "POST",
+      body: {},
+    },
+  );
 }
 
 /** Staff "Check now": one signed pull to Many; returns the updated state. */
@@ -1634,6 +1641,16 @@ export async function platformTenantDetail(
   tenantId: string,
 ): Promise<PlatformTenantDetail> {
   return api<PlatformTenantDetail>(`platform/tenants/${tenantId}`);
+}
+
+export async function platformSetAgency(
+  userId: string,
+  agency: boolean,
+): Promise<void> {
+  await api(`platform/users/${userId}/agency`, {
+    method: "PATCH",
+    body: { agency },
+  });
 }
 
 export async function platformCreateOrganization(payload: {
@@ -2630,7 +2647,9 @@ export const acceptInviteNewAccount = (token: string, password: string) =>
 
 // --- W1: email verification and setup wizard -------------------------------
 
-export function verifyEmail(token: string): Promise<{ email_verified: boolean }> {
+export function verifyEmail(
+  token: string,
+): Promise<{ email_verified: boolean }> {
   return api("auth/verify-email", { method: "POST", body: { token } });
 }
 
@@ -2639,11 +2658,7 @@ export function resendVerification(): Promise<{ message: string }> {
 }
 
 export type SetupStepKey =
-  | "profile"
-  | "channels"
-  | "documents"
-  | "bot"
-  | "test";
+  "profile" | "channels" | "documents" | "bot" | "test";
 /** Screen checklist items derived by the API, on top of the five steps. */
 export type SetupCheckKey =
   | "channel_whatsapp"
@@ -2657,9 +2672,7 @@ export type SetupCheckKey =
   | "automation_on"
   | "automation_ran";
 export type SetupLock =
-  | "workspace_pending"
-  | "not_available_yet"
-  | "email_unverified";
+  "workspace_pending" | "not_available_yet" | "email_unverified";
 export interface SetupStep {
   key: SetupStepKey;
   status: "done" | "todo" | "skipped";
@@ -2680,10 +2693,19 @@ export interface SetupState {
 export function setupState(tenantId: string): Promise<SetupState> {
   return api(`onboarding/${tenantId}`);
 }
-export function setupSkip(tenantId: string, step: SetupStepKey | SetupCheckKey): Promise<SetupState> {
-  return api(`onboarding/${tenantId}/steps/${step}/skip`, { method: "POST", body: {} });
+export function setupSkip(
+  tenantId: string,
+  step: SetupStepKey | SetupCheckKey,
+): Promise<SetupState> {
+  return api(`onboarding/${tenantId}/steps/${step}/skip`, {
+    method: "POST",
+    body: {},
+  });
 }
-export function setupUnskip(tenantId: string, step: SetupStepKey | SetupCheckKey): Promise<SetupState> {
+export function setupUnskip(
+  tenantId: string,
+  step: SetupStepKey | SetupCheckKey,
+): Promise<SetupState> {
   return api(`onboarding/${tenantId}/steps/${step}/skip`, { method: "DELETE" });
 }
 export function setupDismiss(tenantId: string): Promise<SetupState> {
@@ -2695,6 +2717,8 @@ export function setupReopen(tenantId: string): Promise<SetupState> {
 
 /** Whether the Assistant is turned on for this person in this organization (off = 404). */
 export async function assistantEnabled(tenantId: string): Promise<boolean> {
-  const status = await api<{ enabled?: boolean }>(`assistant/${tenantId}/status`);
+  const status = await api<{ enabled?: boolean }>(
+    `assistant/${tenantId}/status`,
+  );
   return status?.enabled === true;
 }

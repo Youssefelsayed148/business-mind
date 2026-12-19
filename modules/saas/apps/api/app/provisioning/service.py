@@ -28,7 +28,7 @@ from app.core.config import Settings, get_settings
 from app.core.errors import ApiError
 from app.db.models import Invitation, Membership, ProvisioningRequest, Tenant, User
 from app.quotas.plans import PLAN_LABELS
-from app.tenants.service import require_no_organization
+from app.tenants.service import require_organization_room
 
 ADMIN_INVITATION_EXPIRY_DAYS = 7  # docs/14 §19 default
 _MAX_FILES = 20
@@ -223,7 +223,7 @@ class ProvisioningService:
                 "result": _public_result(prior.result),
                 "replayed": True,
             }
-        require_no_organization(self.db, actor.id)
+        require_organization_room(self.db, actor.id)
         row = ProvisioningRequest(
             id=generate_request_id(),
             actor_user_id=actor.id,
