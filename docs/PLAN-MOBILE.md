@@ -1,6 +1,6 @@
 # Plan: the whole web app on a phone
 
-Status: **approved by the owner 2026-12-19; no phase started.** No app code changed. Written 2026-12-19 on `main` `6e2f8ae`.
+Status: **approved by the owner 2026-12-19; phases run in order, see `docs/MERGE-PROGRESS.md`.** Written 2026-12-19 on `main` `6e2f8ae`.
 Goal: every page and feature of `modules/saas/apps/web` can be opened and used on a phone as on desktop.
 
 ## 1. Scope
