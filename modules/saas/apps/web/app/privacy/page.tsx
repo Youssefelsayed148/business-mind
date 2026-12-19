@@ -9,7 +9,7 @@ export default function PrivacyPage() {
   return (
     <main style={{ maxWidth: 800, margin: "0 auto", padding: "48px 24px" }}>
       <h1>Privacy notice</h1>
-      <p>Updated 11 December 2026</p>
+      <p>Updated 19 December 2026</p>
       <h2>Who uses your information</h2>
       <p>
         The business whose chatbot you use determines why it collects your
@@ -42,6 +42,37 @@ export default function PrivacyPage() {
         inaccurate. The business can arrange a human handoff; the service is for
         that business&apos;s support, rather than a general-purpose assistant.
         Information is not used to train our own general-purpose AI model.
+      </p>
+      <h2>AI assistants connected by business staff</h2>
+      <p>
+        A member of a business&apos;s team may connect an AI assistant they
+        choose, such as Claude, to Business Mind using a personal access token.
+        The assistant can then request information about the organizations
+        covered by that token, within the person&apos;s role and the access level
+        they selected. Depending on these, this includes organization details,
+        plan and usage, bot settings, the names and status of knowledge sources,
+        connected channel accounts, automations and their message wording,
+        campaign totals and analytics figures.
+      </p>
+      <p>
+        These connections do not give the assistant conversations, contact
+        records, leads or visitors&apos; questions. Text that the business itself
+        writes, such as bot settings or automation messages, is included as
+        written, including any contact details in it.
+      </p>
+      <p>
+        Information the assistant receives is processed by that assistant&apos;s
+        provider under the provider&apos;s own terms and privacy policy, which
+        may involve processing in another country. We record who made each
+        request, which token and function were used, and the outcome, but not the
+        content returned.
+      </p>
+      <p>
+        An organization&apos;s Owner can turn AI access off for their
+        organization on the Account page. Tokens expire within 90 days and can be
+        revoked at any time. Turning access off or revoking a token stops further
+        requests; it does not remove information already received by the
+        assistant or its provider.
       </p>
       <h2>Access, retention and erasure</h2>
       <p>

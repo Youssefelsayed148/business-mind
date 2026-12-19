@@ -500,3 +500,7 @@ Held up: flag off answers 404; JSON-RPC batches refused (the rate limit counts r
 Fixed: (1) a tool that crashed left no audit row; (2) the two-step sign-in rule was checked when a token was created but not when used. After the fixes, 6 related files: 60 passed; ruff and mypy clean.
 Left for the owner (low): no email or notice when a token is created; no rate limit on requests with a wrong token (tokens are long random values); removing and re-inviting a person, or unblocking an organization, brings an unexpired token's access back.
 Next: privacy and terms wording, then deploy with the flag off when the owner says.
+
+## MCP access: privacy and terms wording (2026-12-19)
+Claude Code. Branch `claude/mcp-legal-wording-2026-12-19` (stacked on the step 3 branch), draft PR; not merged, not deployed. A section on AI assistants connected by business staff in `app/privacy/page.tsx` and on connecting an assistant in `app/terms/page.tsx`; both dated 19 December 2026. Not legally reviewed. Describes read access only: rewrite before write tools ship.
+Checks: `typecheck`, `lint`, `check:logical-css` clean; `test:unit` 105 passed; `tests/privacy-terms.spec.ts` with a temporary config without the API setup: 3 passed.
