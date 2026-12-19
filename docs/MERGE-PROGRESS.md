@@ -476,6 +476,12 @@ Checks, throwaway pgvector pg17 container, `APP_ENV=test`, related tests only (o
 Not run: the whole backend and web suites (a full backend run was started and stopped), production build, phone width for the new screens. A test elsewhere that gives one user a second organization would now fail.
 
 
+## MCP access: Account page section (2026-12-19)
+Claude Code. Step 2 of `docs/PLAN-MCP-ACCESS.md`, branch `claude/mcp-account-ui-2026-12-19` on top of PR 110, draft PR; not merged, not deployed.
+"AI access" on `/account`: create a token (level, organizations, 7/30/90 days, shown once), revoke, and the Owner's allow switch per owned organization. Hidden while `MCP_ENABLED` is off and for platform staff.
+Checks: `npx playwright test -c playwright.ai.config.ts` (mocked API) 4 passed; `tests/account.spec.ts` against the real API with the flag off 5 passed; a temporary walkthrough against the real API with `MCP_ENABLED` and `IDENTITY_V2_ENABLED` on passed (throwaway container on 127.0.0.1:15491, then removed; spec not kept); `typecheck`, `lint`, `check:logical-css` clean; `test:unit` 105 passed. Full Playwright suite not run.
+Next: step 3 (`/mcp` read tools). Privacy and terms wording is still to do.
+
 ## MCP access: plan and access tokens (2026-12-19)
 Claude Code. Owner approved `docs/PLAN-MCP-ACCESS.md` (read, write or owner access for Claude and ChatGPT across the client organizations one person belongs to). Branch `claude/mcp-tokens-2026-12-19`, draft PR; not merged, not deployed. No Instagram code.
 Built: step 0 test (one account invited into two organizations, `tests/test_multi_org_invites.py`); step 1: migration `0050_api_tokens`, token service and routes, the Owner's block switch, flag `MCP_ENABLED` (default off).

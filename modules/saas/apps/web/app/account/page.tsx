@@ -11,6 +11,7 @@ import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 
 import { AccountForm } from "@/lib/account";
+import { AiAccessPanel } from "@/lib/ai-access-panel";
 import { AppShell } from "@/lib/app-header";
 import { MfaPanel, SessionsPanel } from "@/lib/security-panels";
 import { useSession } from "@/lib/session";
@@ -42,6 +43,7 @@ export default function AccountPage() {
         <AccountForm />
         <MfaPanel />
         <SessionsPanel />
+        {!me.is_platform_staff && <AiAccessPanel me={me} />}
       </main>
     </AppShell>
   );

@@ -9,6 +9,7 @@
 
 import { useState } from "react";
 
+import { CREDENTIALS_CHANGED } from "./ai-access";
 import * as api from "./api";
 import { PasswordField } from "./password-field";
 import { Button, Field, FormSection } from "./ui";
@@ -45,6 +46,7 @@ export function AccountForm() {
       // Success: this session was rotated server-side, every other session
       // of the user is signed out.
       setChanged(true);
+      window.dispatchEvent(new Event(CREDENTIALS_CHANGED));
       setCurrentPassword("");
       setNewPassword("");
       setConfirmPassword("");

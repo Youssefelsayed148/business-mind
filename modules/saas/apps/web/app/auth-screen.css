@@ -126,6 +126,30 @@
   align-self: flex-start;
   min-block-size: var(--control-height);
 }
+.ai-token-form,
+.ai-token-created,
+.account-page [data-testid="ai-access-owned"] {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin-block-start: var(--space-4);
+}
+.ai-token-form fieldset {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+}
+.ai-token-form > button[type="submit"] {
+  align-self: flex-start;
+}
+.ai-token-created input {
+  inline-size: 100%;
+  font-family: monospace;
+}
 .auth-message {
   margin: 0;
   padding: var(--space-3) var(--space-4);
