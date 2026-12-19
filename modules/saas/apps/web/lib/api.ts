@@ -1066,7 +1066,7 @@ export async function addInboxTag(
   tenantId: string,
   conversationId: string,
   tag: string,
-): Promise<void> {
+): Promise<{ tags: string[] }> {
   return api(`tenants/${tenantId}/inbox/${conversationId}/tags`, {
     method: "POST",
     body: { tag },
@@ -1077,7 +1077,7 @@ export async function removeInboxTag(
   tenantId: string,
   conversationId: string,
   tag: string,
-): Promise<void> {
+): Promise<{ tags: string[] }> {
   return api(
     `tenants/${tenantId}/inbox/${conversationId}/tags/${encodeURIComponent(tag)}`,
     { method: "DELETE" },

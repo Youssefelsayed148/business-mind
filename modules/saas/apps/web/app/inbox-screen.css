@@ -1968,3 +1968,162 @@
 .inbox-list-panel .advanced-filters[open] {
   grid-column: 1 / -1;
 }
+
+/* ==========================================================================================
+ * Phone layout (docs/PLAN-MOBILE.md, phase 2). List first, then a full-screen thread with a
+ * one-line header; the details pane becomes a bottom sheet below 1025 px (it used to be
+ * display:none there although its toggle was still shown).
+ * ========================================================================================== */
+.context-sheet-backdrop,
+.context-sheet-head {
+  display: none;
+}
+.conversation-pane .phone-icon-only {
+  display: inline;
+}
+@media (max-width: 1024px) {
+  .inbox-workspace.is-three-pane > .conversation-context-pane {
+    display: flex;
+    position: fixed;
+    inset-inline: 0;
+    inset-block-end: 0;
+    z-index: 60;
+    box-sizing: border-box;
+    max-block-size: 85dvh;
+    padding: var(--space-4);
+    padding-block-end: calc(var(--space-4) + env(safe-area-inset-bottom, 0px));
+    border: 0;
+    border-block-start: 1px solid var(--border-strong);
+    border-start-start-radius: var(--radius);
+    border-start-end-radius: var(--radius);
+    background: var(--bg);
+    box-shadow: 0 -8px 32px rgb(0 0 0 / 0.18);
+  }
+  .context-sheet-backdrop {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 59;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: rgb(0 0 0 / 0.4);
+    cursor: default;
+  }
+  .context-sheet-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+  }
+  .context-sheet-head h2 {
+    margin: 0;
+    font-size: 1rem;
+  }
+}
+
+@media (max-width: 900px) {
+  /* The thread owns the screen: hide the "Conversations" title and tabs. */
+  .conv-module[data-thread] > .page-header {
+    display: none;
+  }
+  .inbox-workspace.is-three-pane,
+  .inbox-workspace.is-three-pane.with-details,
+  .inbox-workspace.is-three-pane.details-collapsed {
+    display: flex;
+    flex-direction: column;
+    /* app header (58px) + page padding; the composer stays visible at the bottom. */
+    block-size: calc(100dvh - 5.5rem - env(safe-area-inset-bottom, 0px));
+    border-radius: var(--radius);
+  }
+  .inbox-workspace.is-three-pane > .conversation-pane {
+    flex: 1 1 auto;
+    min-block-size: 0;
+    gap: 0;
+  }
+  .inbox-workspace .conversation-pane > .inbox-thread-scroll {
+    overflow-y: auto;
+    min-block-size: 0;
+    padding-inline: var(--space-3);
+  }
+  .inbox-workspace .conversation-pane .conversation-head {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 4px var(--space-2);
+    padding: 6px var(--space-2);
+    border: 0;
+    border-block-end: 1px solid var(--border);
+    border-radius: 0;
+  }
+  .inbox-workspace .conversation-pane .conversation-head-left,
+  .inbox-workspace .conversation-pane .conversation-title-block {
+    display: contents;
+  }
+  .inbox-workspace .conversation-pane .head-back {
+    grid-area: 1 / 1;
+    min-inline-size: 44px;
+    padding-inline: 0;
+    justify-content: center;
+  }
+  .inbox-workspace .conversation-pane .head-back > span {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .inbox-workspace .conversation-pane .conversation-title-text {
+    grid-area: 1 / 2;
+    font-size: 1rem;
+  }
+  .inbox-workspace .conversation-pane .conversation-head-actions {
+    grid-area: 1 / 3;
+    display: flex;
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 6px;
+  }
+  .inbox-workspace .conversation-pane .conversation-head-actions > button {
+    flex: none;
+    padding-inline: 12px;
+    white-space: nowrap;
+  }
+  .inbox-workspace .conversation-pane .conversation-head-actions > .head-resolve {
+    display: none;
+  }
+  .inbox-workspace .conversation-pane .context-toggle-button {
+    inline-size: 44px;
+    block-size: 44px;
+  }
+  .inbox-workspace .conversation-pane .context-toggle-label {
+    display: none;
+  }
+  .inbox-workspace .conversation-pane .conversation-meta-chips,
+  .inbox-workspace .conversation-pane .conversation-meta-chips {
+    grid-area: 2 / 1 / 3 / -1;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .inbox-workspace .conversation-pane .conversation-meta-chips::-webkit-scrollbar {
+    display: none;
+  }
+  .inbox-workspace .conversation-pane .unified-composer {
+    border-inline: 0;
+    border-block-end: 0;
+    border-radius: 0;
+    padding-block-end: env(safe-area-inset-bottom, 0px);
+  }
+}
+
+/* Resolve lives in the header on wide screens and in the details sheet on phones. */
+.context-sheet-resolve {
+  display: none;
+}
+@media (max-width: 900px) {
+  .context-sheet-resolve {
+    display: flex;
+  }
+}
