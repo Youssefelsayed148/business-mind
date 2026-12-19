@@ -523,3 +523,14 @@ Security review: 2 high and 4 medium findings, all fixed with regression tests i
 Checks, throwaway pgvector pg17 on 127.0.0.1:15490, `APP_ENV=test`: `tests/test_mcp_*.py` and `tests/test_migrations.py` passed (failures from the first run fixed and rerun alone); `tests/test_tenant_route_matrix.py`: viewer/editor/admin fail with 409 `ALREADY_PROVISIONED` as on `main` (PR #111), so routes after `POST /tenants` are unchecked for those roles. ruff, mypy (291 files), web typecheck, lint, logical CSS clean; Playwright `ai-access` and `assistant-consent` 7 passed (mocked API). Full suites not run, as asked.
 Not built (no suitable route): connect link, stored reply draft, choosing a channel's bot, editing a follow-up, creating organizations.
 Before turning on: deploy with migrations, `MCP_ENABLED`, `MCP_OAUTH_ENABLED`, `MCP_PUBLIC_BASE_URL`, `CLIENT_OWNED_BOTS_ENABLED`; then try claude.ai and ChatGPT for real (never done), and check which ChatGPT plan allows tools that change things.
+
+## MCP deployed with flags on (2026-12-19)
+Claude Code, on the owner's word ("Yes, deploy"). galaxy `/opt/business-mind` moved from `0a16d55` to `main` `6e2f8ae`; SaaS database `0048` to `0052_mcp_actions`. Added to `.env.saas`: `MCP_ENABLED=true`, `MCP_OAUTH_ENABLED=true`, `MCP_PUBLIC_BASE_URL=https://api.business-mind.theosirislabs.com` (`CLIENT_OWNED_BOTS_ENABLED` was already true). No host or Caddy change; Many containers not recreated.
+Backup first: `backups/backup_20261219T154121Z` (both databases, plus `env.saas.before-mcp`); restore not drilled, no offsite copy made.
+Checked after `scripts/platform.sh up --build` (log `/root/bm-mcp-deploy.log`): API `/ready` 200; web `/privacy`, `/account/ai-approvals`, `/connect/assistant` 200; both OAuth metadata documents 200; `POST /mcp` without a token 401 with `WWW-Authenticate`; no ERROR or Traceback lines in saas-api or saas-worker just after start.
+Not yet done: a real sign-in from claude.ai or ChatGPT. Rollback: set the two `ENABLED` flags to false and recreate saas-api.
+
+## Phone layout: audit and plan (2026-12-19)
+Claude Code. Wrote `docs/PLAN-MOBILE.md` (waiting for the owner's OK); no app code changed, nothing committed. Rendered 81 routes at 390 px (measured at 360 px) against a local production build and a throwaway pgvector container on 127.0.0.1:15570 (`mobile_test`, `ENVIRONMENT=test`), removed afterwards. No tests run besides `check:logical-css` (OK).
+Also found: staff `/platform/channels` returns 500 when a native connection exists (`StaffConnectionOut.many_base_url`).
+Update the same day: the owner approved the plan and will run all phases (0 to 7) from a cloud session on GitHub. A local Phase 0 helper was stopped before it wrote anything. Staff Channels 500 fixed on branch `claude/fix-staff-channels-500-2026-12-19` (draft PR, not merged or deployed). Next: Phase 0. Open: which real phone(s) the owner will test on.
