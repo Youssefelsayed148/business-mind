@@ -131,6 +131,10 @@ class Settings(BaseSettings):
     client_owned_bots_enabled: bool = False
     # MCP access tokens and the AI access switch (docs/PLAN-MCP-ACCESS.md). Off: 404.
     mcp_enabled: bool = False
+    # ChatGPT / Claude sign-in (OAuth) on top of MCP. Off: 404. MCP_PUBLIC_BASE_URL is the
+    # public API origin that serves /mcp.
+    mcp_oauth_enabled: bool = False
+    mcp_public_base_url: str = "http://localhost:8000"
     # W6: read-only AI assistant over the organization's own data (ADR pending; off = 404).
     assistant_enabled: bool = False
     # HMAC key for confirmation tokens of assistant proposals. Required while the flag is on.

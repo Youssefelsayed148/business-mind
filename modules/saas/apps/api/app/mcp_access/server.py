@@ -33,7 +33,7 @@ from app.core.ratelimit import enforce_or_429
 from app.db.models import Membership, Tenant
 from app.db.session import get_session
 from app.identity.roles import org_role_of
-from app.mcp_access import tokens
+from app.mcp_access import oauth, tokens
 
 logger = logging.getLogger(__name__)
 RATE_LIMIT_PER_MINUTE = 120
@@ -343,8 +343,14 @@ def _authenticate(settings: Settings, raw: str) -> tokens.TokenAccess:
         return access
 
 
-def _refusal(status: int, code: str, message: str) -> Response:
-    headers = {"WWW-Authenticate": "Bearer"} if status == 401 else None
+def _refusal(settings: Settings, status: int, code: str, message: str) -> Response:
+    headers = None
+    if status == 401:
+        challenge = "Bearer"
+        if settings.mcp_oauth_enabled:
+            where = oauth.issuer(settings) + "/.well-known/oauth-protected-resource/mcp"
+            challenge = f'Bearer resource_metadata="{where}"'
+        headers = {"WWW-Authenticate": challenge}
     return JSONResponse({"error": {"code": code, "message": message}}, status, headers)
 
 
@@ -362,14 +368,14 @@ class McpEndpoint:
             refusal = JSONResponse({"detail": "Not Found"}, 404)
         elif "origin" in request.headers:
             # Command-line clients send none. A browser page has no business here.
-            refusal = _refusal(403, "FORBIDDEN", "Browser requests are not accepted.")
+            refusal = _refusal(settings, 403, "FORBIDDEN", "Browser requests are not accepted.")
         elif scheme.lower() != "bearer" or not raw.strip():
-            refusal = _refusal(401, "TOKEN_INVALID", "An access token is required.")
+            refusal = _refusal(settings, 401, "TOKEN_INVALID", "An access token is required.")
         else:
             try:
                 access = await anyio.to_thread.run_sync(_authenticate, settings, raw.strip())
             except ApiError as error:
-                refusal = _refusal(error.status_code, error.code, error.message)
+                refusal = _refusal(settings, error.status_code, error.code, error.message)
         if refusal is None and request.method != "POST":
             # Stateless: there is no stream to open with GET and no session to DELETE.
             refusal = JSONResponse({"detail": "Method Not Allowed"}, 405, {"Allow": "POST"})
