@@ -475,6 +475,11 @@ def test_every_openapi_route_role_and_cross_tenant(
                 assert response.status_code == 404, (role, method, template, response.text)
                 assert response.json() == {"detail": "Not Found"}
                 continue
+            if (method, template) == ("POST", "/api/v1/tenants") and role != "staff":
+                # One organization per client account: these members already have one.
+                assert response.status_code == 409, (role, method, template, response.text)
+                assert response.json()["error"]["code"] == "ALREADY_PROVISIONED"
+                continue
             assert (
                 (200 <= response.status_code < 300) if allowed else response.status_code == 403
             ), (role, method, template, minimum, response.status_code, response.text)
