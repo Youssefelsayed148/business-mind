@@ -1,7 +1,7 @@
 # Plan: MCP access for Claude and ChatGPT
 
 Status: APPROVED by the owner 2026-12-19, with the recommended answers to section 7 (items 1 to 3).
-Steps 0 and 1 are built; `/mcp` itself is not (step 3).
+Steps 0 to 2 are built; `/mcp` itself is not (step 3).
 
 ## 1. Goal
 

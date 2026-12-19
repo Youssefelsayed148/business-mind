@@ -8,6 +8,7 @@
 
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 
+import { CREDENTIALS_CHANGED } from "./ai-access";
 import * as api from "./api";
 import { cleanCode, deviceLabel } from "./identity";
 import {
@@ -209,6 +210,7 @@ export function SessionsPanel() {
     setError(null);
     try {
       const reply = await api.revokeOtherSessions();
+      window.dispatchEvent(new Event(CREDENTIALS_CHANGED));
       setNotice(
         reply.revoked === 1
           ? "1 other session was signed out."
