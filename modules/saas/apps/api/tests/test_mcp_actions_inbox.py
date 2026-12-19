@@ -121,7 +121,7 @@ def test_sending_deleting_and_takeover_wait_for_a_person(mcp_app: FastAPI, db: S
         f"/api/v1/tenants/{tenant_id}/mcp-actions/{approvals['delete_contact']}/approve",
         headers=csrf_headers(person.client),
     )
-    assert response.json() == {"status": "done", "result_code": None}, response.text
+    assert response.json() == {"status": "done", "result_code": None, "result": None}, response.text
     db.expire_all()
     assert db.get(Contact, contact_id) is None
 

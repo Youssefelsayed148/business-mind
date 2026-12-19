@@ -17,7 +17,7 @@ from app.core.errors import ApiError
 from app.core.tenancy import TenantContext, TenantContextDep
 from app.db.models import ApiToken, ApiTokenTenant, AuditEvent, McpAction, Tenant, User
 from app.identity.roles import org_role_of
-from app.mcp_access import tokens
+from app.mcp_access import permissions, preview, tokens
 from app.mcp_access.actions import ACTIONS
 from app.mcp_access.actions.base import BadArguments, build_request
 from app.mcp_access.execute import ToolFailed, perform
@@ -36,6 +36,7 @@ class ActionOut(BaseModel):
     tool: str
     description: str
     arguments: dict[str, Any]
+    preview: dict[str, Any] | None
     status: str
     result_code: str | None
     connection: str
@@ -81,6 +82,7 @@ def list_actions(_on: McpOn, context: TenantContextDep) -> list[ActionOut]:
             tool=row.tool,
             description=ACTIONS[row.tool].description if row.tool in ACTIONS else row.tool,
             arguments=row.arguments,
+            preview=row.preview,
             status="expired" if row.status == "pending" and row.expires_at <= now else row.status,
             result_code=row.result_code,
             connection=name,
@@ -94,7 +96,8 @@ def list_actions(_on: McpOn, context: TenantContextDep) -> list[ActionOut]:
 
 def _claim(db: OrmSession, context: TenantContext, action_id: UUID, status: str) -> McpAction:
     """Move one pending action on, exactly once. Commits."""
-    row = db.get(McpAction, action_id, with_for_update=True)
+    # populate_existing: the row may already be loaded; decide on what is locked, not on that.
+    row = db.get(McpAction, action_id, with_for_update=True, populate_existing=True)
     if row is None or row.tenant_id != context.tenant_id or not row.approval:
         raise ApiError(404, "NOT_FOUND", "Resource not found.")
     if row.user_id != context.user.id and not _sees_all(context):
@@ -132,6 +135,10 @@ def _still_allowed(db: OrmSession, settings: Settings, row: McpAction) -> bool:
         return False
     covered = tenant.id in tokens.usable_tenants(db, settings, requester, {tenant.id})
     covered = covered and db.get(ApiTokenTenant, (token.id, tenant.id)) is not None
+    try:
+        permissions.require_route(db, settings, row.user_id, row.tenant_id, action)
+    except ApiError:
+        return False
     return covered and action.area not in tenant.mcp_blocked_areas and action.area in token.areas
 
 
@@ -148,6 +155,33 @@ async def approve_action(
     user_id = context.user.id
     settings = context.settings
     assert settings is not None  # always set by get_tenant_context
+
+    def waiting() -> McpAction | None:
+        row = db.get(McpAction, action_id)
+        if row is None or row.tenant_id != context.tenant_id or row.status != "pending":
+            return None
+        if row.user_id != user_id and not _sees_all(context):
+            return None
+        return row
+
+    pending = await run_in_threadpool(waiting)
+    if pending is not None and pending.fingerprint is not None and pending.tool in ACTIONS:
+        try:
+            _, now_seen = await preview.snapshot(
+                request.app,
+                pending.user_id,
+                ACTIONS[pending.tool],
+                pending.tenant_id,
+                pending.arguments,
+            )
+        except ToolFailed:
+            now_seen = None
+        if now_seen != pending.fingerprint:
+            raise ApiError(
+                409,
+                "TARGET_CHANGED",
+                "It changed after the assistant asked. Reject this and ask again.",
+            )
 
     def start() -> McpAction:
         row = db.get(McpAction, action_id)

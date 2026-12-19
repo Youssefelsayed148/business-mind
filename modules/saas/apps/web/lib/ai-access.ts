@@ -23,9 +23,8 @@ export const AREAS: { value: Area; label: string }[] = [
   { value: "team", label: "Team and organization" },
 ];
 
-/** A read-only connection changes nothing, so only the inbox area means anything to it. */
-export const areasFor = (level: AccessLevel) =>
-  level === "read" ? AREAS.filter((area) => area.value === "inbox") : AREAS;
+/** Preselected for a new connection. Customer data is always the person's own choice. */
+export const DEFAULT_AREAS: Area[] = ["bots", "channels", "campaigns", "team"];
 
 export interface AccessToken {
   id: string;
@@ -72,6 +71,7 @@ export interface PendingAction {
   tool: string;
   description: string;
   arguments: Record<string, unknown>;
+  preview: Record<string, unknown> | null;
   status: string;
   result_code: string | null;
   connection: string;

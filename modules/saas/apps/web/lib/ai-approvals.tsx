@@ -119,6 +119,15 @@ export function AiApprovals({ me }: { me: Me }) {
                   <bdi dir="ltr">{row.requested_by}</bdi>,{" "}
                   {new Date(row.created_at).toLocaleString()}
                 </p>
+                {row.preview && (
+                  <>
+                    <h4>What it applies to</h4>
+                    <pre data-testid="ai-preview" dir="auto">
+                      {JSON.stringify(row.preview, null, 2)}
+                    </pre>
+                  </>
+                )}
+                <h4>What was asked</h4>
                 <dl>
                   {Object.entries(row.arguments)
                     .filter(([name]) => name !== "organization_id")

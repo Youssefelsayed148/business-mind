@@ -227,9 +227,7 @@ def test_loopback_port_is_free(oauth_app: FastAPI) -> None:
     assert response.status_code == 302
 
 
-def test_consent_needs_sign_in_csrf_and_own_organizations(
-    oauth_app: FastAPI, db: Session
-) -> None:
+def test_consent_needs_sign_in_csrf_and_own_organizations(oauth_app: FastAPI, db: Session) -> None:
     person, mine = _member(oauth_app, db)
     other = make_tenant(db, "Other")
     client_id = _register(oauth_app).json()["client_id"]

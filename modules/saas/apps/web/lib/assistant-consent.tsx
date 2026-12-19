@@ -10,7 +10,8 @@ import { useCallback, useEffect, useState, type FormEvent } from "react";
 
 import {
   ACCESS_LEVELS,
-  areasFor,
+  AREAS,
+  DEFAULT_AREAS,
   getAiAccess,
   type AccessLevel,
   type Area,
@@ -45,7 +46,7 @@ export function AssistantConsent({
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [level, setLevel] = useState<AccessLevel>("read");
-  const [areas, setAreas] = useState<Area[]>([]);
+  const [areas, setAreas] = useState<Area[]>(DEFAULT_AREAS);
 
   const load = useCallback(async () => {
     let memberships;
@@ -101,9 +102,7 @@ export function AssistantConsent({
       return setError("Choose at least one organization.");
     void answer("approve", {
       access_level: level,
-      areas: areasFor(level)
-        .map((area) => area.value)
-        .filter((value) => areas.includes(value)),
+      areas,
       tenant_ids: chosen,
     });
   }
@@ -156,7 +155,7 @@ export function AssistantConsent({
         </label>
         <fieldset>
           <legend>What it may use</legend>
-          {areasFor(level).map((area) => (
+          {AREAS.map((area) => (
             <label key={area.value}>
               <input
                 type="checkbox"

@@ -12,7 +12,7 @@ import { useCallback, useEffect, useState, type FormEvent } from "react";
 import {
   ACCESS_LEVELS,
   AREAS,
-  areasFor,
+  DEFAULT_AREAS,
   CREDENTIALS_CHANGED,
   createToken,
   getAiAccess,
@@ -56,7 +56,7 @@ export function AiAccessPanel({ me }: { me: Me }) {
   const [level, setLevel] = useState<AccessLevel>("read");
   const [chosen, setChosen] = useState<string[]>([]);
   const [days, setDays] = useState(30);
-  const [areas, setAreas] = useState<Area[]>([]);
+  const [areas, setAreas] = useState<Area[]>(DEFAULT_AREAS);
   const [created, setCreated] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -118,9 +118,7 @@ export function AiAccessPanel({ me }: { me: Me }) {
         name: name.trim(),
         access_level: level,
         tenant_ids: tenantIds,
-        areas: areasFor(level)
-          .map((area) => area.value)
-          .filter((value) => areas.includes(value)),
+        areas,
         expires_days: days,
       });
       setCreated(reply.token);
@@ -314,7 +312,7 @@ export function AiAccessPanel({ me }: { me: Me }) {
           </Field>
           <fieldset>
             <legend>What it may use</legend>
-            {areasFor(level).map((area) => (
+            {AREAS.map((area) => (
               <label key={area.value}>
                 <input
                   type="checkbox"

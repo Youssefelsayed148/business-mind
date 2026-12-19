@@ -16,7 +16,7 @@ from app.core.errors import ApiError
 from app.core.ratelimit import enforce_or_429
 from app.db.models import McpAction, Tenant
 from app.db.session import get_session
-from app.mcp_access import approvals, tokens
+from app.mcp_access import approvals, permissions, preview, tokens
 from app.mcp_access.actions.base import Action, BadArguments, Request, build_request
 from app.mcp_access.execute import ToolFailed, perform
 
@@ -52,6 +52,22 @@ def _brief(access_level: str, data: Any) -> Any:
     return None
 
 
+def _requester_may(
+    settings: Settings, access: tokens.TokenAccess, action: Action, tenant_id: UUID
+) -> None:
+    """Nobody may ask for what they could not do themselves."""
+    with contextmanager(get_session)() as db:
+        tenant = db.get(Tenant, tenant_id)
+        if tenant is None or action.area in tenant.mcp_blocked_areas:
+            raise ToolFailed(
+                "AREA_BLOCKED", "The organization's Owner has not turned this on for assistants."
+            )
+        try:
+            permissions.require_route(db, settings, access.user.id, tenant_id, action)
+        except ApiError as error:
+            raise ToolFailed(error.code, error.message) from None
+
+
 def _prepare(
     access: tokens.TokenAccess,
     action: Action,
@@ -59,6 +75,7 @@ def _prepare(
     args: dict[str, Any],
     key: str | None,
     web: str,
+    seen: tuple[dict[str, Any] | None, str | None],
 ) -> tuple[UUID | None, dict[str, Any] | None]:
     """Returns (row to finish, ready answer). Commits."""
     with contextmanager(get_session)() as db:
@@ -119,6 +136,8 @@ def _prepare(
             tool=action.name,
             arguments=args,
             approval=action.approval,
+            preview=seen[0],
+            fingerprint=seen[1],
             status="pending" if action.approval else "running",
             idempotency_key=key,
             expires_at=now + approvals.PENDING_LIFETIME,
@@ -167,8 +186,12 @@ async def run(
     if key is not None and not (isinstance(key, str) and 1 <= len(key) <= 100):
         raise ToolFailed("VALIDATION_ERROR", "idempotency_key is 1 to 100 characters.")
     web = settings.public_base_url.rstrip("/")
+    seen: tuple[dict[str, Any] | None, str | None] = (None, None)
+    if action.approval:
+        await anyio.to_thread.run_sync(_requester_may, settings, access, action, tenant_id)
+        seen = await preview.snapshot(app, access.user.id, action, tenant_id, stored)
     row_id, answer = await anyio.to_thread.run_sync(
-        _prepare, access, action, tenant_id, stored, key, web
+        _prepare, access, action, tenant_id, stored, key, web, seen
     )
     if answer is not None:
         return answer

@@ -157,6 +157,8 @@ ACTIONS: tuple[Action, ...] = (
         description="Rename the organization.",
         method="PATCH",
         route=ORG,
+        # The name shows in invitation emails and on the approval screen.
+        approval=True,
         # The name must stay required: the route reads a missing one as a retention change.
         body={"name": _NAME},
         required=("name",),

@@ -44,6 +44,9 @@ def upgrade() -> None:
         sa.Column("tool", sa.Text(), nullable=False),
         sa.Column("arguments", postgresql.JSONB(), nullable=False),
         sa.Column("approval", sa.Boolean(), nullable=False),
+        # What the approver is shown, and a hash of the target as it was then.
+        sa.Column("preview", postgresql.JSONB(), nullable=True),
+        sa.Column("fingerprint", sa.Text(), nullable=True),
         sa.Column("status", sa.Text(), nullable=False),
         sa.Column("result_code", sa.Text(), nullable=True),
         sa.Column("result", postgresql.JSONB(), nullable=True),

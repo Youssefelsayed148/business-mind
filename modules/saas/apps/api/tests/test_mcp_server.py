@@ -14,6 +14,7 @@ from sqlalchemy.orm import Session
 from app.core.config import get_settings
 from app.db.models import AuditEvent, Bot, Membership
 from app.mcp_access import server
+from app.mcp_access.actions import ACTIONS
 from tests.conftest import build_test_settings
 from tests.helpers import csrf_headers
 from tests.identity_helpers import Person, join, make_person, make_tenant
@@ -46,7 +47,12 @@ def _person(app: FastAPI, db: Session, role: str = "admin") -> tuple[Person, UUI
 def _token(person: Person, tenant_ids: list[UUID], level: str = "read") -> str:
     response = person.client.post(
         "/api/v1/account/tokens",
-        json={"name": "t", "access_level": level, "tenant_ids": [str(t) for t in tenant_ids]},
+        json={
+            "name": "t",
+            "access_level": level,
+            "tenant_ids": [str(t) for t in tenant_ids],
+            "areas": ["bots", "channels", "campaigns", "team"],
+        },
         headers=csrf_headers(person.client),
     )
     assert response.status_code == 201, response.text
@@ -104,7 +110,11 @@ def test_levels(mcp_app: FastAPI, db: Session, level: str) -> None:
     bot_id = _bot(db, tenant_id)
     raw = _token(person, [tenant_id], level)
     directory = ["list_organizations", "list_bots"]
-    assert _tools(mcp_app, raw) == (directory if level == "write" else list(server.TOOLS))
+    offered = _tools(mcp_app, raw)
+    reading = directory if level == "write" else list(server.TOOLS)
+    assert offered[: len(reading)] == reading
+    changing = {name for name in offered if name in ACTIONS and not ACTIONS[name].reads}
+    assert bool(changing) == (level != "read")
     failed, orgs = _call(mcp_app, raw, "list_organizations")
     assert not failed and orgs["organizations"] == [
         {"organization_id": str(tenant_id), "name": "Clinic", "my_role": "admin"}

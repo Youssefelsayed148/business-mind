@@ -103,6 +103,15 @@ class _Call:
             raise
 
 
+def _require_area(tenant_id: UUID, area: str) -> None:
+    with contextmanager(get_session)() as db:
+        tenant = db.get(Tenant, tenant_id)
+        if tenant is None or area in tenant.mcp_blocked_areas:
+            raise ToolFailed(
+                "AREA_BLOCKED", "The organization's Owner has not turned this on for assistants."
+            )
+
+
 def _my_organizations(user_id: UUID, tenant_ids: frozenset[UUID]) -> list[dict[str, Any]]:
     with contextmanager(get_session)() as db:
         rows = db.execute(
@@ -222,9 +231,25 @@ TOOLS: dict[str, tuple[Handler, str, tuple[str, ...], tuple[str, ...]]] = {
 }
 
 
+# The area each read tool belongs to; the two directory tools (names and IDs) have none.
+_READ_AREAS = {
+    "get_organization": "team",
+    "get_bot": "bots",
+    "list_knowledge": "bots",
+    "get_analytics": "bots",
+    "list_channels": "channels",
+    "list_automations": "channels",
+    "list_campaigns": "campaigns",
+}
+
+
 def tools_for(access_level: str, areas: list[str] | None = None) -> list[str]:
     """``write`` sees only the directory: it can name things but not read them."""
-    reading = list(_DIRECTORY) if access_level == "write" else list(TOOLS)
+    reading = [
+        name
+        for name in (_DIRECTORY if access_level == "write" else TOOLS)
+        if name in _DIRECTORY or _READ_AREAS[name] in (areas or [])
+    ]
     acting_names = [
         name
         for name, action in ACTIONS.items()
@@ -296,7 +321,12 @@ def _build_server(app: FastAPI, settings: Settings, access: tokens.TokenAccess) 
             if name in ACTIONS:
                 data = await acting.run(app, settings, access, ACTIONS[name], args)
             else:
-                data = await TOOLS[name][0](_Call(app, access, args))
+                call = _Call(app, access, args)
+                if name in _READ_AREAS:
+                    await anyio.to_thread.run_sync(
+                        _require_area, call.organization(), _READ_AREAS[name]
+                    )
+                data = await TOOLS[name][0](call)
         except ToolFailed as error:
             result, failed = error.code, True
             data = {"error": {"code": error.code, "message": error.message}}

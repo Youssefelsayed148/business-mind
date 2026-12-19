@@ -77,7 +77,7 @@ test("approves read access to the chosen organizations", async ({ page }) => {
       code_challenge_method: "S256",
       state: "s1",
       access_level: "read",
-      areas: [],
+      areas: ["bots", "channels", "campaigns", "team"],
       tenant_ids: [T1],
     },
   ]);
