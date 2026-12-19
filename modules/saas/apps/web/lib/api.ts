@@ -731,7 +731,7 @@ export interface PlatformChannelConnection {
   bot_id: string;
   channel: string;
   display_name: string;
-  many_base_url: string;
+  many_base_url: string | null;
   many_channel_ref: string | null;
   status: string;
   ai_enabled: boolean;

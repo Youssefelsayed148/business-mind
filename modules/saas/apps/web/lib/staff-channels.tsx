@@ -481,7 +481,9 @@ export function OrganizationChannels({
                     <br />
                     Last event: {when(connection.last_event_at, "none yet")}
                     <br />
-                    <span dir="ltr">{connection.many_base_url}</span>
+                    <span dir="ltr">
+                      {connection.many_base_url ?? "Native connection"}
+                    </span>
                     {connection.many_channel_ref && (
                       <>
                         {" "}
