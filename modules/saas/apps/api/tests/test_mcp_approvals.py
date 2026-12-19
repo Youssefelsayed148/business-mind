@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 from app.core.config import get_settings
 from app.db.models import Bot, Membership
 from tests.conftest import build_test_settings
+from tests.helpers import csrf_headers
 from tests.test_mcp_actions_bots import _approve, _connect
 from tests.test_mcp_server import _bot, _call
 
@@ -47,7 +48,7 @@ def test_approving_works_with_identity_v2_off(legacy_app: FastAPI, db: Session) 
     _, queued = _call(
         legacy_app, token, "archive_bot", organization_id=str(tenant_id), bot_id=str(bot_id)
     )
-    assert _approve(person, tenant_id, queued).status_code == 200
+    assert _approve(person, tenant_id, queued)["status"] == "done"
 
 
 def test_a_request_from_someone_who_left_cannot_run(v2_app: FastAPI, db: Session) -> None:
@@ -61,10 +62,11 @@ def test_a_request_from_someone_who_left_cannot_run(v2_app: FastAPI, db: Session
             Membership.tenant_id == tenant_id, Membership.user_id == person.user_id
         )
     ).one()
-    membership.status = "disabled"
+    membership.status = "revoked"
     db.commit()
     # The requester is also the only approver here, so the organization is now hidden.
-    assert _approve(person, tenant_id, queued).status_code == 404
+    url = f"/api/v1/tenants/{tenant_id}/mcp-actions/{queued['approval_id']}/approve"
+    assert person.client.post(url, headers=csrf_headers(person.client)).status_code == 404
     bot = db.get_one(Bot, bot_id)
     db.refresh(bot)
     assert bot.status != "archived"
