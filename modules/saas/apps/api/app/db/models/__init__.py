@@ -2,7 +2,7 @@
 
 from app.db.models.types import CITEXT, TSVECTOR
 
-from .api_tokens import ApiToken, ApiTokenTenant
+from .api_tokens import ApiToken, ApiTokenTenant, OAuthClient, OAuthCode
 from .billing import BillingAccount, BillingEvent
 from .channels import ChannelConnection, ChannelEvent
 from .chat import (
@@ -58,6 +58,8 @@ from .widget import RateLimitCounter, VisitorSession
 __all__ = [
     "ApiToken",
     "ApiTokenTenant",
+    "OAuthClient",
+    "OAuthCode",
     "BillingAccount",
     "BillingEvent",
     "CustomerLink",

@@ -4,6 +4,7 @@ A token never grants more than its person holds: the organizations it covers are
 re-checked on every use against active membership and the organization's block.
 """
 
+import logging
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from uuid import UUID
@@ -17,9 +18,11 @@ from app.core.config import Settings
 from app.core.errors import ApiError
 from app.db.models import ApiToken, ApiTokenTenant, Membership, Tenant, User
 from app.identity.email_verification import require_verified
+from app.identity.mailer import MailMessage, get_mailer
 from app.identity.roles import org_role_of
 from app.identity.sso import mfa_required
 
+logger = logging.getLogger(__name__)
 ACCESS_LEVELS = ("read", "write", "owner")
 DEFAULT_LIFETIME_DAYS = 30
 MAX_LIFETIME_DAYS = 90
@@ -66,26 +69,16 @@ def _mfa_missing(settings: Settings, user: User, membership: Membership) -> bool
     )
 
 
-def create_token(
-    db: OrmSession,
-    settings: Settings,
-    user: User,
-    *,
-    name: str,
-    access_level: str,
-    tenant_ids: list[UUID],
-    expires_days: int = DEFAULT_LIFETIME_DAYS,
-) -> tuple[ApiToken, str]:
-    """Returns the row and the raw token; the raw value is never stored. Commits."""
+def check_grant(
+    db: OrmSession, settings: Settings, user: User, access_level: str, tenant_ids: list[UUID]
+) -> set[UUID]:
+    """May this person give this access? Returns the organizations; locks against the limit."""
     if user.is_platform_staff:
         raise ApiError(403, "FORBIDDEN", "Platform staff accounts cannot create access tokens.")
     require_verified(settings, user)
-    name = name.strip()
     wanted = set(tenant_ids)
-    if not name or access_level not in ACCESS_LEVELS or not wanted:
-        raise ApiError(422, "VALIDATION_ERROR", "Name, access level and organizations are needed.")
-    if not 1 <= expires_days <= MAX_LIFETIME_DAYS:
-        raise ApiError(422, "VALIDATION_ERROR", f"Expiry is 1 to {MAX_LIFETIME_DAYS} days.")
+    if access_level not in ACCESS_LEVELS or not wanted:
+        raise ApiError(422, "VALIDATION_ERROR", "Access level and organizations are needed.")
     # Serialize per user so two requests cannot both pass the limit.
     db.execute(select(User.id).where(User.id == user.id).with_for_update(key_share=True))
     live = db.scalar(select(func.count()).select_from(ApiToken).where(*_live(user.id)))
@@ -100,6 +93,44 @@ def create_token(
             raise ApiError(403, "AI_ACCESS_BLOCKED", f"{tenant.name} does not allow AI access.")
         if _mfa_missing(settings, user, membership):
             raise ApiError(403, "MFA_REQUIRED", "Set up two-step sign-in first.")
+    return wanted
+
+
+def notify_new_connection(settings: Settings, user: User, name: str, access_level: str) -> None:
+    """Tell the person about a new connection. A mail failure never undoes it."""
+    try:
+        get_mailer(settings).send(
+            MailMessage(
+                kind="assistant_connected",
+                to=user.email,
+                subject="A new AI assistant connection",
+                body=(
+                    f'"{name}" was connected to your account with {access_level} access. '
+                    "If this was not you, revoke it on the Account page and change your password."
+                ),
+            )
+        )
+    except Exception:
+        logger.exception("could not send the new connection notice")
+
+
+def create_token(
+    db: OrmSession,
+    settings: Settings,
+    user: User,
+    *,
+    name: str,
+    access_level: str,
+    tenant_ids: list[UUID],
+    expires_days: int = DEFAULT_LIFETIME_DAYS,
+) -> tuple[ApiToken, str]:
+    """Returns the row and the raw token; the raw value is never stored. Commits."""
+    name = name.strip()
+    if not name:
+        raise ApiError(422, "VALIDATION_ERROR", "A name is needed.")
+    if not 1 <= expires_days <= MAX_LIFETIME_DAYS:
+        raise ApiError(422, "VALIDATION_ERROR", f"Expiry is 1 to {MAX_LIFETIME_DAYS} days.")
+    wanted = check_grant(db, settings, user, access_level, tenant_ids)
     raw = TOKEN_MARKER + generate_session_token()
     row = ApiToken(
         user_id=user.id,
@@ -123,6 +154,7 @@ def create_token(
             metadata={"access_level": access_level, "expires_days": expires_days},
         )
     db.commit()
+    notify_new_connection(settings, user, name, access_level)
     return row, raw
 
 
@@ -169,6 +201,8 @@ def authenticate(db: OrmSession, settings: Settings, raw: str) -> TokenAccess:
     row = db.scalar(select(ApiToken).where(ApiToken.token_hash == hash_token(raw)))
     now = datetime.now(UTC)
     if row is None or row.revoked_at is not None or row.expires_at <= now:
+        raise invalid
+    if row.access_expires_at is not None and row.access_expires_at <= now:
         raise invalid
     user = db.get(User, row.user_id)
     if user is None or not user.is_active or user.is_platform_staff:

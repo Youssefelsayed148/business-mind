@@ -33,6 +33,7 @@ from app.knowledge.router import router as knowledge_router
 from app.linking.client_router import router as linking_client_router
 from app.linking.router import audit_router as linking_audit_router
 from app.linking.router import router as linking_router
+from app.mcp_access.oauth_router import router as mcp_oauth_router
 from app.mcp_access.router import router as mcp_access_router
 from app.mcp_access.server import install_mcp
 from app.meta.automations.router import router as meta_automations_router
@@ -167,6 +168,7 @@ def create_app() -> FastAPI:
     application.include_router(linking_client_router)
     application.include_router(team_router)
     application.include_router(mcp_access_router)
+    application.include_router(mcp_oauth_router)
     application.include_router(tenants_router)
     application.include_router(tenant_data_router)
     application.include_router(bots_router)
