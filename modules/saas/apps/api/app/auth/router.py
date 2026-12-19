@@ -25,6 +25,7 @@ from app.db.session import get_session
 from app.identity import email_verification
 from app.identity import login as identity_login
 from app.identity.sessions import session_owner
+from app.tenants.service import organizations_used
 
 router = APIRouter(prefix="/api/v1/auth", tags=["auth"])
 
@@ -213,7 +214,10 @@ def _me_response(service: AuthService, user: User, settings: Settings) -> MeResp
         )
         for membership, tenant in service.memberships_of(user.id)
     ]
+    agency = user.organization_limit > 1 and not user.is_platform_staff
     return MeResponse(
+        organization_limit=user.organization_limit if agency else None,
+        organizations_used=organizations_used(service.db, user.id) if agency else None,
         id=user.id,
         email=user.email,
         is_platform_staff=user.is_platform_staff,
