@@ -54,6 +54,7 @@ from .knowledge import (
 from .linking import CustomerLink, ErasureCase, ManyChannelClaim
 from .meta import ChannelCredential, MetaChannelAccount, OAuthState, ScheduledTask
 from .operations import ChangeRequest, OrganizationDeletion
+from .tickets import RefundRequest, Ticket, TicketNote
 from .widget import RateLimitCounter, VisitorSession
 
 __all__ = [
@@ -112,10 +113,13 @@ __all__ = [
     "Message",
     "ProvisioningRequest",
     "RateLimitCounter",
+    "RefundRequest",
     "Session",
     "Source",
     "SourcePage",
     "Tenant",
+    "Ticket",
+    "TicketNote",
     "TSVECTOR",
     "UsageEvent",
     "User",
