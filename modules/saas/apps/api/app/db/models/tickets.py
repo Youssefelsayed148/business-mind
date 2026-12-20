@@ -70,9 +70,10 @@ class Ticket(Base):
         ForeignKey("tenants.id", ondelete="CASCADE"), nullable=False
     )
     number: Mapped[int] = mapped_column(Integer, nullable=False)
-    contact_id: Mapped[UUID | None] = mapped_column(ForeignKey("contacts.id", ondelete="SET NULL"))
+    # Erasure: the ticket (with notes and refund requests) goes with its person/conversation.
+    contact_id: Mapped[UUID | None] = mapped_column(ForeignKey("contacts.id", ondelete="CASCADE"))
     conversation_id: Mapped[UUID | None] = mapped_column(
-        ForeignKey("conversations.id", ondelete="SET NULL")
+        ForeignKey("conversations.id", ondelete="CASCADE")
     )
     category: Mapped[str] = mapped_column(Text, nullable=False)
     status: Mapped[str] = mapped_column(

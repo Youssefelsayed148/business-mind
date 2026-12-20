@@ -10,18 +10,20 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Callable
+from datetime import datetime, timedelta
 from typing import TYPE_CHECKING
 from uuid import UUID
 
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session as OrmSession
 
-from app.agent import ledger, messages, store, verification
+from app.agent import ledger, messages, prompts, store, verification
 from app.agent.context import AgentContext
 from app.agent.ledger import Outcome
 from app.agent.loop import AgentResult, run_agent, save_turn
 from app.chat.providers import ChatModel
 from app.core.config import Settings
-from app.db.models import AgentAction, AgentSettings, Bot, Conversation, Message
+from app.db.models import AgentAction, AgentSettings, AgentTurn, Bot, Conversation, Message
 
 if TYPE_CHECKING:
     from app.chat.service import ChatReply
@@ -110,6 +112,22 @@ def shadow_after(
 
 
 # --- live mode (supervised / autonomous) ---------------------------------------------------
+
+
+def _turn_limit_reached(
+    db: OrmSession, settings: Settings, tenant_id: UUID, conversation_id: UUID, now: datetime
+) -> bool:
+    """Cost and abuse bound: at most N agent turns per conversation per hour (design 7.6)."""
+    count = db.scalar(
+        select(func.count())
+        .select_from(AgentTurn)
+        .where(
+            AgentTurn.tenant_id == tenant_id,
+            AgentTurn.conversation_id == conversation_id,
+            AgentTurn.created_at > now - timedelta(hours=1),
+        )
+    )
+    return int(count or 0) >= settings.agent_turns_per_conversation_hour
 
 
 def live_mode(
@@ -224,6 +242,15 @@ def live_reply(
             return _reply(result.reply, language, handover=handover, turn_id=turn.id)
         # Not a code for an open request: let the agent handle the message normally.
 
+    if _turn_limit_reached(db, settings, tenant_id, conversation.id, ctx.now):
+        result = AgentResult(
+            reply=prompts.fallback_reply(language),
+            outcome="handover",
+            handover_reason="turn_rate_limit",
+            steps=[{"step": "rate_limited"}],
+        )
+        turn = save_turn(ctx, result, visitor_message_id=visitor_message.id, mode=agent.autonomy)
+        return _reply(result.reply, language, handover="turn_rate_limit", turn_id=turn.id)
     result = run_agent(ctx, question=question, history=history, model=model)
     answer = result.reply
     if result.outcome == "reply":

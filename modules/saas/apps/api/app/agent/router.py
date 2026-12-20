@@ -295,3 +295,49 @@ def decide_action(
     )
     db.commit()
     return {"id": str(action.id), "status": action.status, "result_code": action.result_code}
+
+
+@router.get("/{tenant_id}/stats")
+def agent_stats(
+    tenant_id: UUID,
+    db: DbSession,
+    settings: CurrentSettings,
+    user: CurrentUser,
+    days: int = 7,
+) -> dict[str, Any]:
+    """Monitoring (design phase 6): turns, outcomes, handover reasons, actions by status."""
+    from datetime import timedelta
+
+    from sqlalchemy import func
+
+    tenant, _ = gate(db, settings, user, tenant_id, "analytics.read")
+    days = max(1, min(days, 90))
+    since = datetime.now(UTC) - timedelta(days=days)
+    turns = db.execute(
+        select(AgentTurn.mode, AgentTurn.outcome, func.count(), func.sum(AgentTurn.model_calls))
+        .where(AgentTurn.tenant_id == tenant.id, AgentTurn.created_at >= since)
+        .group_by(AgentTurn.mode, AgentTurn.outcome)
+    ).all()
+    reasons = db.execute(
+        select(AgentTurn.handover_reason, func.count())
+        .where(
+            AgentTurn.tenant_id == tenant.id,
+            AgentTurn.created_at >= since,
+            AgentTurn.handover_reason.is_not(None),
+        )
+        .group_by(AgentTurn.handover_reason)
+    ).all()
+    actions = db.execute(
+        select(AgentAction.tool, AgentAction.status, func.count())
+        .where(AgentAction.tenant_id == tenant.id, AgentAction.created_at >= since)
+        .group_by(AgentAction.tool, AgentAction.status)
+    ).all()
+    return {
+        "days": days,
+        "turns": [
+            {"mode": m, "outcome": o, "count": int(c), "model_calls": int(calls or 0)}
+            for m, o, c, calls in turns
+        ],
+        "handover_reasons": {str(r): int(c) for r, c in reasons},
+        "actions": [{"tool": t, "status": s, "count": int(c)} for t, s, c in actions],
+    }

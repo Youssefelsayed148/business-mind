@@ -386,6 +386,12 @@ def validate_startup_settings(settings: Settings) -> None:
         or len(settings.agent_signing_key.get_secret_value()) < 32
     ):
         raise RuntimeError("AGENT_ENABLED needs AGENT_SIGNING_KEY (at least 32 characters).")
+    if (
+        settings.agent_enabled
+        and settings.environment == "production"
+        and settings.agent_store_encryption_keys is None
+    ):
+        raise RuntimeError("AGENT_ENABLED in production needs AGENT_STORE_ENCRYPTION_KEYS.")
     if settings.email_verification_required and not settings.email_verification_enabled:
         raise RuntimeError("EMAIL_VERIFICATION_REQUIRED needs EMAIL_VERIFICATION_ENABLED.")
     if (

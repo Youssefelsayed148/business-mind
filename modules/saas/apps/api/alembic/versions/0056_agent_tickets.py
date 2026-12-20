@@ -38,8 +38,10 @@ def upgrade() -> None:
         sa.Column("id", _UUID, primary_key=True),
         _tenant(),
         sa.Column("number", sa.Integer(), nullable=False),
-        _set_null("contact_id", "contacts"),
-        _set_null("conversation_id", "conversations"),
+        # Erasure: a ticket goes with the person or conversation it is about (notes and
+        # refund requests cascade from the ticket).
+        sa.Column("contact_id", _UUID, sa.ForeignKey("contacts.id", ondelete="CASCADE")),
+        sa.Column("conversation_id", _UUID, sa.ForeignKey("conversations.id", ondelete="CASCADE")),
         sa.Column("category", sa.Text(), nullable=False),
         sa.Column("status", sa.Text(), nullable=False, server_default=sa.text("'open'")),
         sa.Column("priority", sa.Text(), nullable=False, server_default=sa.text("'normal'")),
