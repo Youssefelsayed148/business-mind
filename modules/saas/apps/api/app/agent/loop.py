@@ -68,6 +68,8 @@ def run_agent(
     ctx: AgentContext, *, question: str, history: list[dict[str, str]], model: ChatModel
 ) -> AgentResult:
     result = AgentResult(reply="", outcome="reply")
+    ctx.tool_calls.clear()  # per-turn limits
+    ctx.proposals.clear()
     messages = _messages(ctx, history, question)
     repaired = False
     while True:

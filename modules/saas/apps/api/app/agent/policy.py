@@ -25,7 +25,19 @@ class Decision:
 
 
 def tool_enabled(ctx: AgentContext, name: str) -> bool:
-    return name in ALWAYS_ON or name in (ctx.agent.tools or [])
+    enabled = ctx.agent.tools or []
+    if name in ALWAYS_ON or name in enabled:
+        return True
+    from app.agent.tools.registry import REGISTRY
+
+    tool = REGISTRY.get(name)
+    if tool is None or tool.tier != "identity":
+        return False
+    # Verification tools come with any enabled tool that needs a verified customer.
+    needed = max((REGISTRY[t].verify for t in enabled if t in REGISTRY), default=0)
+    if name in ("send_verification_code", "check_verification_code"):
+        return needed >= 2  # one-time codes only matter for level-2 tools
+    return needed >= 1
 
 
 def check(ctx: AgentContext, tool: Tool) -> Decision:

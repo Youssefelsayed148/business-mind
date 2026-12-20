@@ -2,7 +2,15 @@
 
 from app.db.models.types import CITEXT, TSVECTOR
 
-from .agent import AgentAction, AgentRef, AgentSettings, AgentTurn
+from .agent import (
+    AgentAction,
+    AgentCode,
+    AgentRef,
+    AgentSettings,
+    AgentTurn,
+    AgentVerification,
+    AgentVerificationAttempt,
+)
 from .api_tokens import ApiToken, ApiTokenTenant, McpAction, OAuthClient, OAuthCode
 from .billing import BillingAccount, BillingEvent
 from .channels import ChannelConnection, ChannelEvent
@@ -58,6 +66,9 @@ from .widget import RateLimitCounter, VisitorSession
 
 __all__ = [
     "AgentAction",
+    "AgentCode",
+    "AgentVerification",
+    "AgentVerificationAttempt",
     "AgentRef",
     "AgentSettings",
     "AgentTurn",

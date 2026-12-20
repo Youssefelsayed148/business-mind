@@ -167,3 +167,93 @@ class AgentAction(Base):
         Index("ix_agent_actions_tenant", "tenant_id", "created_at"),
         Index("ix_agent_actions_conversation", "conversation_id", "status"),
     )
+
+
+class AgentVerification(Base):
+    """Who the customer in ONE conversation is, as far as the store is concerned (design 7.1).
+
+    Level 1 carries to the same contact's later conversations for 30 days; level 2 never
+    carries and lasts ``l2_until`` only. A level-0 row is a short negative cache (no store
+    match for the WhatsApp number), so the store is not asked on every message.
+    """
+
+    __tablename__ = "agent_verifications"
+
+    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
+    tenant_id: Mapped[UUID] = mapped_column(
+        ForeignKey("tenants.id", ondelete="CASCADE"), nullable=False
+    )
+    conversation_id: Mapped[UUID] = mapped_column(
+        ForeignKey("conversations.id", ondelete="CASCADE"), nullable=False
+    )
+    contact_id: Mapped[UUID | None] = mapped_column(ForeignKey("contacts.id", ondelete="CASCADE"))
+    store_customer_id: Mapped[str | None] = mapped_column(Text)
+    level: Mapped[int] = mapped_column(Integer, nullable=False)
+    method: Mapped[str] = mapped_column(Text, nullable=False)
+    verified_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=utcnow
+    )
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    l2_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+    __table_args__ = (
+        UniqueConstraint("conversation_id", name="uq_agent_verifications_conversation"),
+        CheckConstraint("level IN (0, 1, 2)", name="ck_agent_verifications_level"),
+        Index("ix_agent_verifications_contact", "tenant_id", "contact_id", "verified_at"),
+    )
+
+
+class AgentVerificationAttempt(Base):
+    """Every verification check or code attempt, for lockouts (see verification.py)."""
+
+    __tablename__ = "agent_verification_attempts"
+
+    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
+    tenant_id: Mapped[UUID] = mapped_column(
+        ForeignKey("tenants.id", ondelete="CASCADE"), nullable=False
+    )
+    conversation_id: Mapped[UUID] = mapped_column(
+        ForeignKey("conversations.id", ondelete="CASCADE"), nullable=False
+    )
+    contact_id: Mapped[UUID | None] = mapped_column(ForeignKey("contacts.id", ondelete="CASCADE"))
+    kind: Mapped[str] = mapped_column(Text, nullable=False)
+    success: Mapped[bool] = mapped_column(Boolean, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=utcnow
+    )
+
+    __table_args__ = (
+        CheckConstraint("kind IN ('order_match', 'code')", name="ck_agent_attempts_kind"),
+        Index("ix_agent_attempts_conversation", "conversation_id", "created_at"),
+        Index("ix_agent_attempts_contact", "tenant_id", "contact_id", "created_at"),
+    )
+
+
+class AgentCode(Base):
+    """A one-time 6-digit code for level 2, sent only to contact details on the store record."""
+
+    __tablename__ = "agent_codes"
+
+    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
+    tenant_id: Mapped[UUID] = mapped_column(
+        ForeignKey("tenants.id", ondelete="CASCADE"), nullable=False
+    )
+    conversation_id: Mapped[UUID] = mapped_column(
+        ForeignKey("conversations.id", ondelete="CASCADE"), nullable=False
+    )
+    store_customer_id: Mapped[str] = mapped_column(Text, nullable=False)
+    code_hash: Mapped[str] = mapped_column(Text, nullable=False)
+    channel: Mapped[str] = mapped_column(Text, nullable=False)
+    attempts: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=0, server_default=text("0")
+    )
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=utcnow
+    )
+
+    __table_args__ = (
+        CheckConstraint("channel IN ('email', 'sms')", name="ck_agent_codes_channel"),
+        Index("ix_agent_codes_conversation", "conversation_id", "created_at"),
+    )

@@ -32,9 +32,7 @@ def _run(ctx: AgentContext, args: dict[str, Any]) -> ToolResult:
 TOOL = Tool(
     name="search_knowledge",
     tier="read",
-    description=(
-        'search_knowledge {"query": str} — policies, FAQ, menu, hours, delivery info'
-    ),
+    description=('search_knowledge {"query": str} — policies, FAQ, menu, hours, delivery info'),
     args={"query": Arg("str", max_len=300)},
     run=_run,
     max_per_turn=2,
