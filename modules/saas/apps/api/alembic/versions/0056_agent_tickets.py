@@ -1,7 +1,7 @@
 """v2 agent tickets, ticket notes and refund requests (docs/V2-AGENT-DESIGN.md, phases 3 and 5).
 
 Revision ID: 0056_agent_tickets
-Revises: 0054_agent_core
+Revises: 0055_agent_store
 
 Additive only: three new tables, no change to existing ones. Refund requests record a request
 and a staff decision; nothing here moves money (V-D4).
@@ -13,7 +13,7 @@ from sqlalchemy.dialects import postgresql
 from alembic import op
 
 revision = "0056_agent_tickets"
-down_revision = "0054_agent_core"
+down_revision = "0055_agent_store"
 branch_labels = None
 depends_on = None
 

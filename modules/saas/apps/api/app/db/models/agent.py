@@ -257,3 +257,40 @@ class AgentCode(Base):
         CheckConstraint("channel IN ('email', 'sms')", name="ck_agent_codes_channel"),
         Index("ix_agent_codes_conversation", "conversation_id", "created_at"),
     )
+
+
+STORE_KINDS = ("shopify", "custom")
+STORE_STATUSES = ("active", "error", "disabled")
+
+
+class AgentStoreConnection(Base):
+    """At most one store per tenant (migration 0055). ``credential_encrypted`` is a Fernet
+    token made with AGENT_STORE_ENCRYPTION_KEYS; it is never logged, returned or audited."""
+
+    __tablename__ = "agent_store_connections"
+
+    tenant_id: Mapped[UUID] = mapped_column(
+        ForeignKey("tenants.id", ondelete="CASCADE"), primary_key=True
+    )
+    kind: Mapped[str] = mapped_column(Text, nullable=False)
+    # Shopify: shop domain (name.myshopify.com). Custom: https base URL.
+    endpoint: Mapped[str] = mapped_column(Text, nullable=False)
+    credential_encrypted: Mapped[str] = mapped_column(Text, nullable=False)
+    api_version: Mapped[str | None] = mapped_column(Text)
+    status: Mapped[str] = mapped_column(
+        Text, nullable=False, default="active", server_default=text("'active'")
+    )
+    last_error_code: Mapped[str | None] = mapped_column(Text)
+    created_by: Mapped[UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    updated_by: Mapped[UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=utcnow
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=utcnow
+    )
+
+    __table_args__ = (
+        CheckConstraint("kind IN ('shopify', 'custom')", name="ck_agent_store_kind"),
+        CheckConstraint("status IN ('active', 'error', 'disabled')", name="ck_agent_store_status"),
+    )
