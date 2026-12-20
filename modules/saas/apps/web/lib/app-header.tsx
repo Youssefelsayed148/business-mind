@@ -19,6 +19,7 @@ import { useMetaNative } from "./meta/hooks";
 import { BillingBanner } from "./billing-ui";
 import { useCapabilities } from "./capabilities";
 import { ASSISTANT_TOGGLE } from "./assistant-launcher";
+import { useAgentAvailable } from "./agent-state";
 
 /** Icon for a Business Mind channel menu entry (menu.ts is data only). */
 function menuSymbol(entry: MenuEntry) {
@@ -98,6 +99,8 @@ export function AppShell({
   // Phase B4: lock states only while the API reports enforcement on (off = 404 = null).
   const { status: billing } = useEntitlements(platform ? undefined : tenantId);
   const base = `/app/${tenantId}`;
+  // v2 agent: the entry appears only when GET /agent/{tenant}/settings answers 200 (off = 404).
+  const agentOn = useAgentAvailable(platform ? undefined : tenantId);
   // The Assistant entry appears only when the API says it is on for this person (off = 404).
   useEffect(() => {
     if (platform || !tenantId) return;
@@ -230,6 +233,32 @@ export function AppShell({
                   href: `${base}/assistant`,
                   symbol: <Icon name="sparkle" />,
                 },
+              ]
+            : []),
+          // Its own sidebar section; the pages are also tabs inside the Agent screen.
+          ...(agentOn
+            ? [
+                {
+                  label: "Agent settings",
+                  href: `${base}/agent`,
+                  symbol: <Icon name="bot" />,
+                  group: "Agent",
+                  // Settings is the index page: not active on the sub-pages below.
+                  except: (path: string) => path.startsWith(`${base}/agent/`),
+                },
+                ...(
+                  [
+                    ["Store", "store", "organization"],
+                    ["Actions", "actions", "check"],
+                    ["Tickets", "tickets", "file-text"],
+                    ["Refunds", "refunds", "change"],
+                  ] as const
+                ).map(([label, path, icon]) => ({
+                  label,
+                  href: `${base}/agent/${path}`,
+                  symbol: <Icon name={icon} />,
+                  group: "Agent",
+                })),
               ]
             : []),
           // Channel pages: shown by role; the API still decides.
