@@ -1,7 +1,7 @@
 """v2 agent customer verification: levels, attempts, one-time codes (design 7.1, phase 2).
 
 Revision ID: 0057_agent_verification
-Revises: 0054_agent_core
+Revises: 0056_agent_tickets
 
 Additive only.
 """
@@ -12,7 +12,7 @@ from sqlalchemy.dialects import postgresql
 from alembic import op
 
 revision = "0057_agent_verification"
-down_revision = "0054_agent_core"
+down_revision = "0056_agent_tickets"
 branch_labels = None
 depends_on = None
 

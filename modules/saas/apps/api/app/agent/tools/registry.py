@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from app.agent.tools import changes, identity, knowledge, orders, products
+from app.agent.tools import changes, identity, knowledge, orders, products, refunds, tickets
 from app.agent.tools.base import Tool
 
 REGISTRY: dict[str, Tool] = {}
@@ -15,5 +15,12 @@ def register(tool: Tool) -> None:
 
 
 register(knowledge.TOOL)
-for _tool in (*identity.TOOLS, *products.TOOLS, *orders.TOOLS, *changes.TOOLS):
+for _tool in (
+    *identity.TOOLS,
+    *products.TOOLS,
+    *orders.TOOLS,
+    *changes.TOOLS,
+    *tickets.TOOLS,
+    *refunds.TOOLS,
+):
     register(_tool)

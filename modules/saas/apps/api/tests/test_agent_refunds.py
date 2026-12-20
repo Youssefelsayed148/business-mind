@@ -21,7 +21,6 @@ from app.agent.connectors.fake import FakeStore
 from app.agent.context import AgentContext
 from app.agent.loop import run_agent
 from app.agent.tickets import service
-from app.agent.tickets.router import router as tickets_router
 from app.agent.tools import refunds as refund_tools
 from app.agent.tools import tickets as ticket_tools
 from app.agent.tools.base import BadArgs, ToolResult, check_args
@@ -254,7 +253,6 @@ def test_refund_in_the_loop_hands_over(db: Session) -> None:
 
 @pytest.fixture
 def api(v2_app: FastAPI) -> Iterator[FastAPI]:
-    v2_app.include_router(tickets_router)
     v2_app.dependency_overrides[get_settings] = lambda: agent_settings()
     yield v2_app
 
