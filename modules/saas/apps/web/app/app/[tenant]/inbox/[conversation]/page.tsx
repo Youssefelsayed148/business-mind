@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useParams, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 
+import { AgentStepsPanel } from "@/lib/agent-steps-panel";
 import { MessageBody } from "@/lib/message-body";
 import {
   ChannelDelivery,
@@ -818,6 +819,10 @@ export default function InboxConversationPage() {
               </form>
             )}
           </div>
+          <AgentStepsPanel
+            tenantId={tenantId}
+            conversationId={conversationId}
+          />
         </aside>
       )}
     </div>

@@ -14,10 +14,13 @@ export interface SectionTab {
   label: string;
   /** Extra paths (prefixes) on which this tab stays active. */
   also?: readonly string[];
+  /** Active only on its own page, not below it (a section's index tab). */
+  exact?: boolean;
 }
 
 /** True when `pathname` is the tab's page or below it (or below one of its `also` paths). */
 export function tabIsActive(pathname: string, tab: SectionTab): boolean {
+  if (tab.exact) return pathname === tab.href;
   return [tab.href, ...(tab.also ?? [])].some(
     (path) => pathname === path || pathname.startsWith(`${path}/`),
   );
