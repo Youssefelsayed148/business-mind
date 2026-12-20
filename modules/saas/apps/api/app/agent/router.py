@@ -219,3 +219,79 @@ def list_actions(
             for a in rows
         ]
     }
+
+
+def _tell_customer(
+    db: OrmSession, settings: Settings, conversation: Conversation, text: str
+) -> None:
+    from app.channels.outbound import enqueue_message
+    from app.chat.conversations import append_message
+
+    message = append_message(db, conversation, sender_type="ai", text=text, can_answer=True)
+    if conversation.source == "channel":
+        message.delivery_status = "pending"
+        enqueue_message(db, conversation, message, settings)
+
+
+def _language(db: OrmSession, conversation: Conversation) -> str:
+    from app.db.models import Bot
+
+    bot = db.get(Bot, conversation.bot_id)
+    config = bot.config if bot is not None and isinstance(bot.config, dict) else {}
+    return str(config.get("default_language") or "en")
+
+
+@router.post("/{tenant_id}/actions/{action_id}/{decision}")
+def decide_action(
+    tenant_id: UUID,
+    action_id: UUID,
+    decision: Literal["approve", "reject"],
+    db: DbSession,
+    settings: CurrentSettings,
+    user: CurrentUser,
+    _csrf: CsrfOk,
+) -> dict[str, Any]:
+    """Supervised mode: a person completes (or refuses) what the customer confirmed."""
+    from app.agent import ledger, messages, store
+    from app.agent.hook import _confirmation_text
+
+    tenant, _ = gate(db, settings, user, tenant_id, "inbox.reply")
+    action = ledger.lock(db, tenant.id, action_id)
+    if action is None:
+        raise _not_found()
+    now = datetime.now(UTC)
+    if action.status != "confirmed":
+        raise ApiError(409, "ACTION_NOT_PENDING", "This request is not waiting for approval.")
+    conversation = db.get(Conversation, action.conversation_id)
+    if conversation is None or conversation.tenant_id != tenant.id:
+        raise _not_found()
+    language = _language(db, conversation)
+    if action.expires_at <= now:
+        action.status, action.updated_at = "expired", now
+        db.commit()
+        raise ApiError(409, "ACTION_EXPIRED", "This request expired.")
+    action.decided_by = user.id
+    if decision == "reject":
+        action.status, action.result_code, action.updated_at = "failed", "REJECTED", now
+        _tell_customer(
+            db,
+            settings,
+            conversation,
+            messages.text("action_rejected", language, summary=action.summary),
+        )
+        status = "failed"
+    else:
+        outcome = ledger.execute(db, action, store.connector_for(db, settings, tenant.id), now=now)
+        _tell_customer(db, settings, conversation, _confirmation_text(outcome, action, language))
+        status = outcome.status
+    record_audit(
+        db,
+        action=f"agent.action_{decision}d",
+        tenant_id=tenant.id,
+        actor_user_id=user.id,
+        target_type="agent_action",
+        target_id=str(action.id),
+        metadata={"tool": action.tool, "status": status, "result_code": action.result_code},
+    )
+    db.commit()
+    return {"id": str(action.id), "status": action.status, "result_code": action.result_code}

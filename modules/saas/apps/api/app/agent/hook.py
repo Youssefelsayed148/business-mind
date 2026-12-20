@@ -9,16 +9,22 @@
 from __future__ import annotations
 
 import logging
+from collections.abc import Callable
+from typing import TYPE_CHECKING
 from uuid import UUID
 
 from sqlalchemy.orm import Session as OrmSession
 
-from app.agent import store, verification
+from app.agent import ledger, messages, store, verification
 from app.agent.context import AgentContext
-from app.agent.loop import run_agent, save_turn
+from app.agent.ledger import Outcome
+from app.agent.loop import AgentResult, run_agent, save_turn
 from app.chat.providers import ChatModel
 from app.core.config import Settings
-from app.db.models import AgentSettings, Bot, Conversation, Message
+from app.db.models import AgentAction, AgentSettings, Bot, Conversation, Message
+
+if TYPE_CHECKING:
+    from app.chat.service import ChatReply
 
 logger = logging.getLogger(__name__)
 
@@ -101,3 +107,134 @@ def shadow_after(
         logger.exception("agent shadow turn failed tenant=%s", tenant_id)
         if savepoint.is_active:
             savepoint.rollback()
+
+
+# --- live mode (supervised / autonomous) ---------------------------------------------------
+
+
+def live_mode(
+    db: OrmSession, settings: Settings, tenant_id: UUID, conversation: Conversation
+) -> bool:
+    if conversation.source not in ("website", "channel"):
+        return False
+    return mode_for(db, settings, tenant_id) in ("supervised", "autonomous")
+
+
+def _reply(
+    answer: str,
+    language: str,
+    *,
+    handover: str | None,
+    turn_id: UUID | None,
+) -> ChatReply:
+    from app.chat.service import ChatReply
+
+    return ChatReply(
+        answer=answer,
+        can_answer=handover is None,
+        needs_human=handover is not None,
+        language=language,
+        kind="agent_handover" if handover else "answer",
+        trace={
+            "agent": True,
+            "agent_turn_id": str(turn_id) if turn_id else None,
+            "agent_handover_reason": handover,
+        },
+    )
+
+
+def _confirmation_text(outcome: Outcome, action: AgentAction | None, language: str) -> str:
+    if outcome.message_key == "action_done" and action is not None:
+        url = (outcome.result or {}).get("checkout_url")
+        if action.tool == "place_order" and isinstance(url, str) and url.startswith("https://"):
+            return messages.text("action_done_checkout", language, url=url)
+        return messages.text("action_done", language, summary=action.summary)
+    if outcome.message_key == "action_refused" and action is not None:
+        return messages.text("action_refused", language, code=(action.result_code or "").lower())
+    key = outcome.message_key if outcome.message_key in messages.TEXTS else "action_failed"
+    return messages.text(key, language)
+
+
+def live_reply(
+    db: OrmSession,
+    *,
+    settings: Settings,
+    tenant_id: UUID,
+    bot: Bot,
+    conversation: Conversation,
+    visitor_message: Message,
+    question: str,
+    history: list[dict[str, str]],
+    language: str,
+    model: ChatModel,
+    knowledge: Callable[[str], ChatReply | None],
+) -> ChatReply:
+    agent = settings_for(db, settings, tenant_id)
+    assert agent is not None and agent.autonomy in ("supervised", "autonomous")
+    ctx = build_context(
+        db,
+        settings,
+        agent,
+        tenant_id=tenant_id,
+        bot=bot,
+        conversation=conversation,
+        language=language,
+    )
+    cache: dict[str, ChatReply | None] = {}
+
+    def knowledge_once(query: str) -> ChatReply | None:
+        key = query.strip().casefold()
+        if key not in cache:
+            cache[key] = knowledge(query)
+        return cache[key]
+
+    ctx.knowledge = knowledge_once
+
+    code = ledger.parse_confirmation(question)
+    if code is not None:
+        outcome, action = ledger.confirm_by_code(
+            db,
+            key=ctx.signing_key,
+            tenant_id=tenant_id,
+            conversation_id=conversation.id,
+            code=code,
+            autonomy=agent.autonomy,
+            connector=ctx.connector,
+            now=ctx.now,
+        )
+        if outcome.status != "no_match":
+            handover = (
+                f"action_{outcome.status}" if outcome.status in ("failed", "unknown") else None
+            )
+            result = AgentResult(
+                reply=_confirmation_text(outcome, action, language),
+                outcome="handover" if handover else "reply",
+                handover_reason=handover,
+                steps=[
+                    {
+                        "step": "confirm",
+                        "tool": action.tool if action else None,
+                        "outcome": outcome.status,
+                    }
+                ],
+            )
+            turn = save_turn(
+                ctx, result, visitor_message_id=visitor_message.id, mode=agent.autonomy
+            )
+            return _reply(result.reply, language, handover=handover, turn_id=turn.id)
+        # Not a code for an open request: let the agent handle the message normally.
+
+    result = run_agent(ctx, question=question, history=history, model=model)
+    answer = result.reply
+    if result.outcome == "reply":
+        for proposal in result.proposals:
+            answer += "\n\n" + messages.text(
+                "proposal", language, summary=proposal["summary"], code=proposal["code"]
+            )
+    turn = save_turn(ctx, result, visitor_message_id=visitor_message.id, mode=agent.autonomy)
+    return _reply(
+        answer,
+        language,
+        handover=result.handover_reason if result.outcome == "handover" else None,
+        turn_id=turn.id,
+    )
