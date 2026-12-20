@@ -1,0 +1,103 @@
+"""Where the agent meets the existing reply brain (``chat.conversations.run_ai_turn``).
+
+* Flag off, no signing key, no settings row or ``enabled`` false: nothing happens (today).
+* ``shadow``: today's answer is sent as always; afterwards the agent runs on the same message
+  and its steps and draft reply are stored for staff only. Any agent failure is logged and
+  swallowed inside a savepoint: shadow mode can never change what the customer gets.
+"""
+
+from __future__ import annotations
+
+import logging
+from uuid import UUID
+
+from sqlalchemy.orm import Session as OrmSession
+
+from app.agent import store, verification
+from app.agent.context import AgentContext
+from app.agent.loop import run_agent, save_turn
+from app.chat.providers import ChatModel
+from app.core.config import Settings
+from app.db.models import AgentSettings, Bot, Conversation, Message
+
+logger = logging.getLogger(__name__)
+
+
+def settings_for(db: OrmSession, settings: Settings, tenant_id: UUID) -> AgentSettings | None:
+    if not settings.agent_enabled or settings.agent_signing_key is None:
+        return None
+    row = db.get(AgentSettings, tenant_id)
+    if row is None or not row.enabled:
+        return None
+    return row
+
+
+def mode_for(db: OrmSession, settings: Settings, tenant_id: UUID) -> str | None:
+    row = settings_for(db, settings, tenant_id)
+    return row.autonomy if row is not None else None
+
+
+def build_context(
+    db: OrmSession,
+    settings: Settings,
+    agent: AgentSettings,
+    *,
+    tenant_id: UUID,
+    bot: Bot,
+    conversation: Conversation,
+    language: str,
+) -> AgentContext:
+    ctx = AgentContext(
+        db=db,
+        settings=settings,
+        tenant_id=tenant_id,
+        bot=bot,
+        conversation=conversation,
+        contact_id=conversation.contact_id,
+        agent=agent,
+        language=language,
+        connector=store.connector_for(db, settings, tenant_id),
+    )
+    ctx.verification = verification.current(ctx)
+    return ctx
+
+
+def shadow_after(
+    db: OrmSession,
+    *,
+    settings: Settings,
+    tenant_id: UUID,
+    bot: Bot,
+    conversation: Conversation,
+    visitor_message: Message,
+    question: str,
+    history: list[dict[str, str]],
+    reply: object,
+    model: ChatModel,
+) -> None:
+    agent = settings_for(db, settings, tenant_id)
+    if agent is None or agent.autonomy != "shadow":
+        return
+    if conversation.source not in ("website", "channel"):
+        return  # staff playground and previews never run the agent
+    language = str(getattr(reply, "language", "") or "en")
+    savepoint = db.begin_nested()
+    try:
+        ctx = build_context(
+            db,
+            settings,
+            agent,
+            tenant_id=tenant_id,
+            bot=bot,
+            conversation=conversation,
+            language=language,
+        )
+        # In shadow the knowledge tool reuses the answer already computed for this message.
+        ctx.knowledge = lambda _query: reply  # type: ignore[assignment,return-value]
+        result = run_agent(ctx, question=question, history=history, model=model)
+        save_turn(ctx, result, visitor_message_id=visitor_message.id, mode="shadow")
+        savepoint.commit()
+    except Exception:  # noqa: BLE001 - shadow must never affect the customer's turn
+        logger.exception("agent shadow turn failed tenant=%s", tenant_id)
+        if savepoint.is_active:
+            savepoint.rollback()

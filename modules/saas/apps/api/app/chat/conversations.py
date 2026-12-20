@@ -476,6 +476,24 @@ def run_ai_turn(
                     release(db, tenant_id, bot.id, reservation, settings)
                     raise
             response_ms = int((datetime.now(UTC) - started).total_seconds() * 1000)
+            if settings.agent_enabled and reply is not None:
+                # v2 agent, shadow mode only: staff-only draft, never changes this reply.
+                from app.agent.hook import shadow_after
+
+                shadow_after(
+                    db,
+                    settings=settings,
+                    tenant_id=tenant_id,
+                    bot=bot,
+                    conversation=conversation,
+                    visitor_message=visitor_message,
+                    question=question,
+                    history=[
+                        {"role": m["role"], "content": m["content"]} for m in history.messages
+                    ],
+                    reply=reply,
+                    model=metered,
+                )
     if reply is None:
         return None
     reply.trace["channel"] = conversation.channel

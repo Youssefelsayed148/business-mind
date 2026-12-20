@@ -140,6 +140,13 @@ class Settings(BaseSettings):
     # HMAC key for confirmation tokens of assistant proposals. Required while the flag is on.
     assistant_signing_key: SecretStr | None = Field(default=None, repr=False)
     assistant_asks_per_hour: int = 30
+    # v2 agent (docs/V2-AGENT-DESIGN.md). Off = today's Q&A brain everywhere, agent routes 404.
+    agent_enabled: bool = False
+    # HMAC key for agent confirmation tokens and refs. Required while the flag is on.
+    agent_signing_key: SecretStr | None = Field(default=None, repr=False)
+    # Fernet keys (comma separated) for store credentials. Required to save a store connection.
+    agent_store_encryption_keys: SecretStr | None = Field(default=None, repr=False)
+    agent_turns_per_conversation_hour: int = 30
     # --- Phase B: plans, entitlements, payment structure (docs/POST-D-PLAN.md) ---
     # Off = behaviour identical to today: no gated route checks a plan or a lifecycle state and
     # GET /tenants/{id}/entitlements answers 404 (the web keeps every lock screen hidden).
@@ -374,6 +381,11 @@ def validate_startup_settings(settings: Settings) -> None:
         raise RuntimeError(
             "ASSISTANT_ENABLED needs ASSISTANT_SIGNING_KEY (at least 32 characters)."
         )
+    if settings.agent_enabled and (
+        settings.agent_signing_key is None
+        or len(settings.agent_signing_key.get_secret_value()) < 32
+    ):
+        raise RuntimeError("AGENT_ENABLED needs AGENT_SIGNING_KEY (at least 32 characters).")
     if settings.email_verification_required and not settings.email_verification_enabled:
         raise RuntimeError("EMAIL_VERIFICATION_REQUIRED needs EMAIL_VERIFICATION_ENABLED.")
     if (

@@ -1,0 +1,221 @@
+"""v2 agent staff API, mounted at ``/api/v1/agent/{tenant_id}`` (outside ``/tenants``, like the
+assistant, so the reviewed tenant route matrix is untouched). Flag off = 404 for everything.
+
+* Settings: read with ``org.read``; change with ``org.settings`` (org-wide people only).
+* Agent turns of a conversation and the action ledger: ``inbox.read``, org-wide only.
+Message text is never in the audit; the turn log holds steps without customer text.
+"""
+
+from __future__ import annotations
+
+from datetime import UTC, datetime
+from typing import Annotated, Any, Literal
+from uuid import UUID
+
+from fastapi import APIRouter, Depends
+from pydantic import BaseModel, ConfigDict, Field
+from sqlalchemy import select
+from sqlalchemy.orm import Session as OrmSession
+
+from app.agent import policy
+from app.agent.tools.registry import REGISTRY
+from app.auth import cookies
+from app.core.audit import record_audit
+from app.core.config import Settings, get_settings
+from app.core.errors import ApiError
+from app.db.models import (
+    AgentAction,
+    AgentSettings,
+    AgentTurn,
+    Conversation,
+    Membership,
+    Tenant,
+    User,
+)
+from app.db.session import get_session
+from app.identity.access import Access, resolve_access
+
+router = APIRouter(prefix="/api/v1/agent", tags=["agent"])
+
+DbSession = Annotated[OrmSession, Depends(get_session)]
+CurrentSettings = Annotated[Settings, Depends(get_settings)]
+CurrentUser = Annotated[User, Depends(cookies.get_current_user)]
+CsrfOk = Annotated[None, Depends(cookies.require_csrf)]
+
+LIMIT_KEYS = ("max_order_value", "max_items", "cancel_window_hours", "orders_per_contact_day")
+
+
+def _not_found() -> ApiError:
+    return ApiError(404, "NOT_FOUND", "Resource not found.")
+
+
+def gate(
+    db: OrmSession, settings: Settings, user: User, tenant_id: UUID, permission: str
+) -> tuple[Tenant, Access]:
+    if not settings.agent_enabled or settings.agent_signing_key is None:
+        raise _not_found()
+    tenant = db.get(Tenant, tenant_id)
+    if tenant is None or tenant.status != "active":
+        raise _not_found()
+    membership = db.scalar(
+        select(Membership).where(
+            Membership.tenant_id == tenant.id,
+            Membership.user_id == user.id,
+            Membership.status == "active",
+        )
+    )
+    access = resolve_access(db, user=user, tenant=tenant, membership=membership)
+    if access is None or access.location_ids is not None or permission not in access.permissions:
+        raise _not_found()
+    return tenant, access
+
+
+class SettingsBody(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    enabled: bool
+    autonomy: Literal["shadow", "supervised", "autonomous"]
+    tools: list[str] = Field(default_factory=list, max_length=40)
+    limits: dict[str, int] = Field(default_factory=dict)
+
+
+def _settings_out(row: AgentSettings | None) -> dict[str, Any]:
+    return {
+        "enabled": bool(row and row.enabled),
+        "autonomy": row.autonomy if row else "shadow",
+        "tools": list(row.tools) if row else [],
+        "limits": dict(row.limits) if row else {},
+        "catalog": [
+            {
+                "name": tool.name,
+                "tier": tool.tier,
+                "verify": tool.verify,
+                "needs_store": tool.needs_store,
+                "always_on": tool.name in policy.ALWAYS_ON,
+            }
+            for tool in REGISTRY.values()
+        ],
+        "limit_keys": list(LIMIT_KEYS),
+    }
+
+
+@router.get("/{tenant_id}/settings")
+def get_agent_settings(
+    tenant_id: UUID, db: DbSession, settings: CurrentSettings, user: CurrentUser
+) -> dict[str, Any]:
+    tenant, _ = gate(db, settings, user, tenant_id, "org.read")
+    return _settings_out(db.get(AgentSettings, tenant.id))
+
+
+@router.put("/{tenant_id}/settings")
+def put_agent_settings(
+    tenant_id: UUID,
+    body: SettingsBody,
+    db: DbSession,
+    settings: CurrentSettings,
+    user: CurrentUser,
+    _csrf: CsrfOk,
+) -> dict[str, Any]:
+    tenant, _ = gate(db, settings, user, tenant_id, "org.settings")
+    unknown = set(body.tools) - set(REGISTRY)
+    if unknown:
+        raise ApiError(422, "VALIDATION_ERROR", "Unknown tool.")
+    bad_limits = [
+        k for k, v in body.limits.items() if k not in LIMIT_KEYS or v < 0 or v > 10_000_000
+    ]
+    if bad_limits:
+        raise ApiError(422, "VALIDATION_ERROR", "Unknown or invalid limit.")
+    row = db.get(AgentSettings, tenant.id)
+    if row is None:
+        row = AgentSettings(tenant_id=tenant.id)
+        db.add(row)
+    before = {"enabled": row.enabled, "autonomy": row.autonomy}
+    row.enabled = body.enabled
+    row.autonomy = body.autonomy
+    row.tools = sorted(set(body.tools))
+    row.limits = dict(body.limits)
+    row.updated_by = user.id
+    row.updated_at = datetime.now(UTC)
+    record_audit(
+        db,
+        action="agent.settings_changed",
+        tenant_id=tenant.id,
+        actor_user_id=user.id,
+        target_type="agent_settings",
+        target_id=str(tenant.id),
+        metadata={
+            "before": before,
+            "enabled": body.enabled,
+            "autonomy": body.autonomy,
+            "tools": row.tools,
+            "limits": row.limits,
+        },
+    )
+    db.commit()
+    return _settings_out(row)
+
+
+@router.get("/{tenant_id}/conversations/{conversation_id}/turns")
+def conversation_turns(
+    tenant_id: UUID,
+    conversation_id: UUID,
+    db: DbSession,
+    settings: CurrentSettings,
+    user: CurrentUser,
+) -> dict[str, Any]:
+    tenant, _ = gate(db, settings, user, tenant_id, "inbox.read")
+    conversation = db.get(Conversation, conversation_id)
+    if conversation is None or conversation.tenant_id != tenant.id:
+        raise _not_found()
+    turns = db.scalars(
+        select(AgentTurn)
+        .where(AgentTurn.tenant_id == tenant.id, AgentTurn.conversation_id == conversation.id)
+        .order_by(AgentTurn.created_at.desc())
+        .limit(50)
+    ).all()
+    return {
+        "items": [
+            {
+                "id": str(t.id),
+                "mode": t.mode,
+                "outcome": t.outcome,
+                "handover_reason": t.handover_reason,
+                "reply": t.reply,
+                "steps": t.steps,
+                "model_calls": t.model_calls,
+                "visitor_message_id": str(t.visitor_message_id) if t.visitor_message_id else None,
+                "created_at": t.created_at.isoformat(),
+            }
+            for t in turns
+        ]
+    }
+
+
+@router.get("/{tenant_id}/actions")
+def list_actions(
+    tenant_id: UUID,
+    db: DbSession,
+    settings: CurrentSettings,
+    user: CurrentUser,
+    status: str | None = None,
+) -> dict[str, Any]:
+    tenant, _ = gate(db, settings, user, tenant_id, "inbox.read")
+    query = select(AgentAction).where(AgentAction.tenant_id == tenant.id)
+    if status is not None:
+        query = query.where(AgentAction.status == status)
+    rows = db.scalars(query.order_by(AgentAction.created_at.desc()).limit(100)).all()
+    return {
+        "items": [
+            {
+                "id": str(a.id),
+                "conversation_id": str(a.conversation_id),
+                "tool": a.tool,
+                "summary": a.summary,
+                "status": a.status,
+                "result_code": a.result_code,
+                "confirmed_via": a.confirmed_via,
+                "created_at": a.created_at.isoformat(),
+                "updated_at": a.updated_at.isoformat(),
+            }
+            for a in rows
+        ]
+    }
