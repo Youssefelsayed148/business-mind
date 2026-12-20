@@ -23,7 +23,7 @@ class BadArgs(Exception):
 
 @dataclass(frozen=True)
 class Arg:
-    kind: str  # "str" | "int" | "ref" | "enum" | "lines"
+    kind: str  # "str" | "int" | "ref" | "enum" | "lines" | "items"
     required: bool = True
     max_len: int = 200
     min: int = 0
@@ -51,6 +51,26 @@ class Tool:
     verify: int = L0
     needs_store: bool = False
     max_per_turn: int = 3
+
+
+def _check_items(name: str, value: object, spec: Arg) -> list[dict[str, Any]]:
+    """``items``: up to ``spec.max`` of ``{"title": str<=120, "quantity": 1..20}``."""
+    if not isinstance(value, list) or not 1 <= len(value) <= spec.max:
+        raise BadArgs(f"bad {name}")
+    items = []
+    for item in value:
+        if (
+            not isinstance(item, dict)
+            or set(item) != {"title", "quantity"}
+            or not isinstance(item["title"], str)
+            or not 1 <= len(item["title"].strip()) <= 120
+            or not isinstance(item["quantity"], int)
+            or isinstance(item["quantity"], bool)
+            or not 1 <= item["quantity"] <= 20
+        ):
+            raise BadArgs(f"bad {name}")
+        items.append({"title": item["title"].strip(), "quantity": item["quantity"]})
+    return items
 
 
 def check_args(tool: Tool, raw: object) -> dict[str, Any]:
@@ -86,6 +106,8 @@ def check_args(tool: Tool, raw: object) -> dict[str, Any]:
             if value not in spec.choices:
                 raise BadArgs(f"bad {name}")
             out[name] = value
+        elif spec.kind == "items":
+            out[name] = _check_items(name, value, spec)
         elif spec.kind == "lines":
             if not isinstance(value, list) or not 1 <= len(value) <= spec.max:
                 raise BadArgs(f"bad {name}")
