@@ -2,7 +2,7 @@
 
 from app.db.models.types import CITEXT, TSVECTOR
 
-from .agent import AgentAction, AgentRef, AgentSettings, AgentTurn
+from .agent import AgentAction, AgentRef, AgentSettings, AgentStoreConnection, AgentTurn
 from .api_tokens import ApiToken, ApiTokenTenant, McpAction, OAuthClient, OAuthCode
 from .billing import BillingAccount, BillingEvent
 from .channels import ChannelConnection, ChannelEvent
@@ -60,6 +60,7 @@ __all__ = [
     "AgentAction",
     "AgentRef",
     "AgentSettings",
+    "AgentStoreConnection",
     "AgentTurn",
     "ApiToken",
     "ApiTokenTenant",
