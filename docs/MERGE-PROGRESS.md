@@ -600,3 +600,11 @@ Not checked: real iPhone/Android (see checklist), on-screen keyboard, landscape,
 Open owner decisions: raw ISO "Last activity" timestamps on staff lists wrap (changing the format changes desktop); plan-limits table scrolls instead of cards; tags already on a conversation do not show on open (needs a backend change); `platform.spec` "staff create an organization" is flaky (duplicate `platform-staff-badge` test id); `/verify-email` seeded token.
 Next: owner walks `docs/MOBILE-CHECKLIST.md`, merges in order, fixes what the real phones show.
 Blockers: none.
+
+## v2 agent, phase 0: design (2026-12-20)
+Claude Code, branch `claude/bold-davinci-skll6l` (from `main` at `c4eb361`), draft PR. Docs only: no code, migration, server or Instagram file changed.
+Done: `docs/V2-AGENT-DESIGN.md`: an agent (orders, tickets, refund requests, handover) inside Business Mind as module `app/agent/`, flag off by default, one hook at `run_ai_turn` so the widget and Meta channels share it; Shopify connector first, then a signed custom-store contract; verification levels L0/L1/L2, refs instead of raw IDs, server-written confirmations with signed single-use tokens, deterministic policy engine, action ledger with idempotency, layered prompt-injection controls and a 40-case eval suite; phases 1 to 6 with exit criteria; self-review section.
+Owner decisions taken: V-D1 to V-D5 (module in this repo, Shopify first, widget + Meta channels, refunds request-only, phased approval).
+Open: S1 Shopify dev store, S2 email/SMS sender for codes, S3 production model, R1 refund execution, T1 own tickets vs helpdesk, C1 first custom-system client.
+Not checked: interactive buttons per channel (phase 4), any real model or store call (none made).
+Next: owner reviews the design and approves phase 1 (agent core in shadow mode).
