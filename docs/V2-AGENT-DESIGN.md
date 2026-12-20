@@ -1,6 +1,6 @@
 # Business Mind v2: a customer-service agent that does the work
 
-Status: DRAFT for the owner's approval (2026-12-20). Docs only; no code, server or database changed by this document.
+Status: APPROVED by the owner 2026-12-20 (whole plan, recommended defaults for open decisions). Built on the same branch; what was built, what changed during the build and what is not verified: `docs/V2-AGENT-RESULTS.md`. Operations: `docs/V2-AGENT-RUNBOOK.md`.
 Branch `claude/bold-davinci-skll6l`. Read `CLAUDE.md`, `docs/MERGE-PLAN.md`, `docs/MERGE-PROGRESS.md`, `docs/W6-ASSISTANT-DESIGN.md` and `docs/PLAN-MCP-WRITE-OAUTH.md` first: this plan reuses their patterns.
 
 Facts about today's code were read on `c4eb361` (`main`). Anything not checked is marked UNVERIFIED.
