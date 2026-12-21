@@ -2,6 +2,9 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.routing import APIRoute
 
+from app.agent.router import router as agent_router
+from app.agent.store_router import router as agent_store_router
+from app.agent.tickets.router import router as agent_tickets_router
 from app.analytics.handoff import router as handoff_analytics_router
 from app.analytics.router import router as analytics_router
 from app.api.health import router as health_router
@@ -195,6 +198,9 @@ def create_app() -> FastAPI:
     application.include_router(provisioning_router)
     application.include_router(onboarding_router)
     application.include_router(assistant_router)
+    application.include_router(agent_router)
+    application.include_router(agent_tickets_router)
+    application.include_router(agent_store_router)
     application.include_router(capabilities_router)
     for meta_router in meta_tenant_routers:
         application.include_router(meta_router)

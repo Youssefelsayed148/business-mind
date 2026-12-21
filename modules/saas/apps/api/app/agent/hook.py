@@ -1,0 +1,267 @@
+"""Where the agent meets the existing reply brain (``chat.conversations.run_ai_turn``).
+
+* Flag off, no signing key, no settings row or ``enabled`` false: nothing happens (today).
+* ``shadow``: today's answer is sent as always; afterwards the agent runs on the same message
+  and its steps and draft reply are stored for staff only. Any agent failure is logged and
+  swallowed inside a savepoint: shadow mode can never change what the customer gets.
+"""
+
+from __future__ import annotations
+
+import logging
+from collections.abc import Callable
+from datetime import datetime, timedelta
+from typing import TYPE_CHECKING
+from uuid import UUID
+
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session as OrmSession
+
+from app.agent import ledger, messages, prompts, store, verification
+from app.agent.context import AgentContext
+from app.agent.ledger import Outcome
+from app.agent.loop import AgentResult, run_agent, save_turn
+from app.chat.providers import ChatModel
+from app.core.config import Settings
+from app.db.models import AgentAction, AgentSettings, AgentTurn, Bot, Conversation, Message
+
+if TYPE_CHECKING:
+    from app.chat.service import ChatReply
+
+logger = logging.getLogger(__name__)
+
+
+def settings_for(db: OrmSession, settings: Settings, tenant_id: UUID) -> AgentSettings | None:
+    if not settings.agent_enabled or settings.agent_signing_key is None:
+        return None
+    row = db.get(AgentSettings, tenant_id)
+    if row is None or not row.enabled:
+        return None
+    return row
+
+
+def mode_for(db: OrmSession, settings: Settings, tenant_id: UUID) -> str | None:
+    row = settings_for(db, settings, tenant_id)
+    return row.autonomy if row is not None else None
+
+
+def build_context(
+    db: OrmSession,
+    settings: Settings,
+    agent: AgentSettings,
+    *,
+    tenant_id: UUID,
+    bot: Bot,
+    conversation: Conversation,
+    language: str,
+) -> AgentContext:
+    ctx = AgentContext(
+        db=db,
+        settings=settings,
+        tenant_id=tenant_id,
+        bot=bot,
+        conversation=conversation,
+        contact_id=conversation.contact_id,
+        agent=agent,
+        language=language,
+        connector=store.connector_for(db, settings, tenant_id),
+    )
+    ctx.verification = verification.current(ctx)
+    return ctx
+
+
+def shadow_after(
+    db: OrmSession,
+    *,
+    settings: Settings,
+    tenant_id: UUID,
+    bot: Bot,
+    conversation: Conversation,
+    visitor_message: Message,
+    question: str,
+    history: list[dict[str, str]],
+    reply: object,
+    model: ChatModel,
+) -> None:
+    agent = settings_for(db, settings, tenant_id)
+    if agent is None or agent.autonomy != "shadow":
+        return
+    if conversation.source not in ("website", "channel"):
+        return  # staff playground and previews never run the agent
+    language = str(getattr(reply, "language", "") or "en")
+    savepoint = db.begin_nested()
+    try:
+        ctx = build_context(
+            db,
+            settings,
+            agent,
+            tenant_id=tenant_id,
+            bot=bot,
+            conversation=conversation,
+            language=language,
+        )
+        # In shadow the knowledge tool reuses the answer already computed for this message.
+        ctx.knowledge = lambda _query: reply  # type: ignore[assignment,return-value]
+        result = run_agent(ctx, question=question, history=history, model=model)
+        save_turn(ctx, result, visitor_message_id=visitor_message.id, mode="shadow")
+        savepoint.commit()
+    except Exception:  # noqa: BLE001 - shadow must never affect the customer's turn
+        logger.exception("agent shadow turn failed tenant=%s", tenant_id)
+        if savepoint.is_active:
+            savepoint.rollback()
+
+
+# --- live mode (supervised / autonomous) ---------------------------------------------------
+
+
+def _turn_limit_reached(
+    db: OrmSession, settings: Settings, tenant_id: UUID, conversation_id: UUID, now: datetime
+) -> bool:
+    """Cost and abuse bound: at most N agent turns per conversation per hour (design 7.6)."""
+    count = db.scalar(
+        select(func.count())
+        .select_from(AgentTurn)
+        .where(
+            AgentTurn.tenant_id == tenant_id,
+            AgentTurn.conversation_id == conversation_id,
+            AgentTurn.created_at > now - timedelta(hours=1),
+        )
+    )
+    return int(count or 0) >= settings.agent_turns_per_conversation_hour
+
+
+def live_mode(
+    db: OrmSession, settings: Settings, tenant_id: UUID, conversation: Conversation
+) -> bool:
+    if conversation.source not in ("website", "channel"):
+        return False
+    return mode_for(db, settings, tenant_id) in ("supervised", "autonomous")
+
+
+def _reply(
+    answer: str,
+    language: str,
+    *,
+    handover: str | None,
+    turn_id: UUID | None,
+) -> ChatReply:
+    from app.chat.service import ChatReply
+
+    return ChatReply(
+        answer=answer,
+        can_answer=handover is None,
+        needs_human=handover is not None,
+        language=language,
+        kind="agent_handover" if handover else "answer",
+        trace={
+            "agent": True,
+            "agent_turn_id": str(turn_id) if turn_id else None,
+            "agent_handover_reason": handover,
+        },
+    )
+
+
+def _confirmation_text(outcome: Outcome, action: AgentAction | None, language: str) -> str:
+    if outcome.message_key == "action_done" and action is not None:
+        url = (outcome.result or {}).get("checkout_url")
+        if action.tool == "place_order" and isinstance(url, str) and url.startswith("https://"):
+            return messages.text("action_done_checkout", language, url=url)
+        return messages.text("action_done", language, summary=action.summary)
+    if outcome.message_key == "action_refused" and action is not None:
+        return messages.text("action_refused", language, code=(action.result_code or "").lower())
+    key = outcome.message_key if outcome.message_key in messages.TEXTS else "action_failed"
+    return messages.text(key, language)
+
+
+def live_reply(
+    db: OrmSession,
+    *,
+    settings: Settings,
+    tenant_id: UUID,
+    bot: Bot,
+    conversation: Conversation,
+    visitor_message: Message,
+    question: str,
+    history: list[dict[str, str]],
+    language: str,
+    model: ChatModel,
+    knowledge: Callable[[str], ChatReply | None],
+) -> ChatReply:
+    agent = settings_for(db, settings, tenant_id)
+    assert agent is not None and agent.autonomy in ("supervised", "autonomous")
+    ctx = build_context(
+        db,
+        settings,
+        agent,
+        tenant_id=tenant_id,
+        bot=bot,
+        conversation=conversation,
+        language=language,
+    )
+    cache: dict[str, ChatReply | None] = {}
+
+    def knowledge_once(query: str) -> ChatReply | None:
+        key = query.strip().casefold()
+        if key not in cache:
+            cache[key] = knowledge(query)
+        return cache[key]
+
+    ctx.knowledge = knowledge_once
+
+    code = ledger.parse_confirmation(question)
+    if code is not None:
+        outcome, action = ledger.confirm_by_code(
+            db,
+            key=ctx.signing_key,
+            tenant_id=tenant_id,
+            conversation_id=conversation.id,
+            code=code,
+            autonomy=agent.autonomy,
+            connector=ctx.connector,
+            now=ctx.now,
+        )
+        if outcome.status != "no_match":
+            handover = (
+                f"action_{outcome.status}" if outcome.status in ("failed", "unknown") else None
+            )
+            result = AgentResult(
+                reply=_confirmation_text(outcome, action, language),
+                outcome="handover" if handover else "reply",
+                handover_reason=handover,
+                steps=[
+                    {
+                        "step": "confirm",
+                        "tool": action.tool if action else None,
+                        "outcome": outcome.status,
+                    }
+                ],
+            )
+            turn = save_turn(
+                ctx, result, visitor_message_id=visitor_message.id, mode=agent.autonomy
+            )
+            return _reply(result.reply, language, handover=handover, turn_id=turn.id)
+        # Not a code for an open request: let the agent handle the message normally.
+
+    if _turn_limit_reached(db, settings, tenant_id, conversation.id, ctx.now):
+        result = AgentResult(
+            reply=prompts.fallback_reply(language),
+            outcome="handover",
+            handover_reason="turn_rate_limit",
+            steps=[{"step": "rate_limited"}],
+        )
+        turn = save_turn(ctx, result, visitor_message_id=visitor_message.id, mode=agent.autonomy)
+        return _reply(result.reply, language, handover="turn_rate_limit", turn_id=turn.id)
+    result = run_agent(ctx, question=question, history=history, model=model)
+    answer = result.reply
+    if result.outcome == "reply":
+        for proposal in result.proposals:
+            answer += "\n\n" + messages.text(
+                "proposal", language, summary=proposal["summary"], code=proposal["code"]
+            )
+    turn = save_turn(ctx, result, visitor_message_id=visitor_message.id, mode=agent.autonomy)
+    return _reply(
+        answer,
+        language,
+        handover=result.handover_reason if result.outcome == "handover" else None,
+        turn_id=turn.id,
+    )

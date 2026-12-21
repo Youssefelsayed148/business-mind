@@ -441,21 +441,62 @@ def run_ai_turn(
         else:
             metered = MeteredChatModel(model, db, tenant_id, bot.id, settings, conversation.channel)
             started = datetime.now(UTC)
+            agent_live = False
+            if settings.agent_enabled:
+                from app.agent.hook import live_mode
+
+                agent_live = live_mode(db, settings, tenant_id, conversation)
             try:
-                reply = chat_answer(
-                    db,
-                    tenant_id=tenant_id,
-                    bot=bot,
-                    question=question,
-                    history=history.messages,
-                    history_skipped=history.skipped,
-                    language_hint=language_hint,
-                    model=metered,
-                    settings=settings,
-                    preview_revision_id=preview_revision_id,
-                    channel_style=channel_style,
-                    campaign_context=campaign_context,
-                )
+                if agent_live:
+                    # v2 agent live: the agent answers; the Q&A brain is its knowledge tool.
+                    from app.agent.hook import live_reply
+
+                    metered_model = metered
+
+                    def knowledge(query: str) -> ChatReply | None:
+                        return chat_answer(
+                            db,
+                            tenant_id=tenant_id,
+                            bot=bot,
+                            question=query,
+                            history=[],
+                            history_skipped=0,
+                            language_hint=language_hint,
+                            model=metered_model,
+                            settings=settings,
+                            channel_style=channel_style,
+                        )
+
+                    reply = live_reply(
+                        db,
+                        settings=settings,
+                        tenant_id=tenant_id,
+                        bot=bot,
+                        conversation=conversation,
+                        visitor_message=visitor_message,
+                        question=question,
+                        history=[
+                            {"role": m["role"], "content": m["content"]} for m in history.messages
+                        ],
+                        language=language_hint or detect_language(question) or "en",
+                        model=metered,
+                        knowledge=knowledge,
+                    )
+                else:
+                    reply = chat_answer(
+                        db,
+                        tenant_id=tenant_id,
+                        bot=bot,
+                        question=question,
+                        history=history.messages,
+                        history_skipped=history.skipped,
+                        language_hint=language_hint,
+                        model=metered,
+                        settings=settings,
+                        preview_revision_id=preview_revision_id,
+                        channel_style=channel_style,
+                        campaign_context=campaign_context,
+                    )
             except BaseException as exc:
                 recoverable = degrade is not None and (
                     isinstance(exc, ProviderError)
@@ -476,6 +517,24 @@ def run_ai_turn(
                     release(db, tenant_id, bot.id, reservation, settings)
                     raise
             response_ms = int((datetime.now(UTC) - started).total_seconds() * 1000)
+            if settings.agent_enabled and reply is not None and not agent_live:
+                # v2 agent, shadow mode only: staff-only draft, never changes this reply.
+                from app.agent.hook import shadow_after
+
+                shadow_after(
+                    db,
+                    settings=settings,
+                    tenant_id=tenant_id,
+                    bot=bot,
+                    conversation=conversation,
+                    visitor_message=visitor_message,
+                    question=question,
+                    history=[
+                        {"role": m["role"], "content": m["content"]} for m in history.messages
+                    ],
+                    reply=reply,
+                    model=metered,
+                )
     if reply is None:
         return None
     reply.trace["channel"] = conversation.channel
@@ -776,6 +835,11 @@ def channel_chat_turn(
     allow_links = bool(
         bot.config.get("channel_allow_source_links") if isinstance(bot.config, dict) else False
     )
+    if settings.agent_enabled and not allow_links:
+        # v2 agent replies keep links: the reply filter already allowed only store hosts.
+        from app.agent.hook import live_mode
+
+        allow_links = live_mode(db, settings, tenant_id, conversation)
 
     def degrade() -> ChatReply | None:
         # At most one busy/quota reply per conversation per window (A8).

@@ -1,0 +1,212 @@
+"""The action ledger (design 7.5): every write the agent proposes, its confirmation and result.
+
+* ``propose`` records a proposal with a server-written summary and an idempotency key derived
+  from conversation + tool + object + arguments, so the same proposal is never doubled.
+* ``confirm_by_code`` is the customer's confirmation: ``YES 1234`` typed in the same
+  conversation, where 1234 is ``signing.confirm_code(action_id)``. A model step can never
+  confirm. Autonomous: runs at once. Supervised: waits for a staff approval.
+* ``execute`` runs the store call once, under a row lock, with the ledger key as the store's
+  idempotency key. A timeout after sending becomes ``unknown`` and the store is re-read
+  before anything is said; a write is never retried blindly.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import re
+from collections.abc import Callable
+from dataclasses import dataclass
+from datetime import datetime, timedelta
+from typing import Any
+from uuid import UUID
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session as OrmSession
+
+from app.agent import signing
+from app.agent.connectors.base import StoreConnector, StoreError, StoreOutcomeUnknown, StoreRefused
+from app.db.models import AgentAction
+
+PROPOSAL_LIFETIME = timedelta(minutes=10)
+APPROVAL_LIFETIME = timedelta(hours=24)
+CONFIRM_WORDS = r"(?:yes|y|ok|okay|confirm|نعم|ايوه|أيوه|اه|تأكيد|موافق)"
+_CONFIRM = re.compile(rf"^\s*{CONFIRM_WORDS}[\s,.:!-]*(\d{{4}})\s*[.!]?\s*$", re.I)
+
+
+@dataclass(frozen=True)
+class Outcome:
+    status: str  # done | failed | unknown | awaiting_approval | expired | no_match
+    message_key: str
+    result: dict[str, Any] | None = None
+
+
+# tool -> (execute(connector, action) -> result dict, reread(connector, action) -> applied?)
+Executor = Callable[[StoreConnector, AgentAction], dict[str, Any]]
+Rereader = Callable[[StoreConnector, AgentAction], bool]
+EXECUTORS: dict[str, tuple[Executor, Rereader]] = {}
+
+
+def idempotency_key(
+    conversation_id: UUID, tool: str, object_id: str | None, args: dict[str, Any]
+) -> str:
+    canonical = json.dumps(args, sort_keys=True, separators=(",", ":"), default=str)
+    raw = f"{conversation_id}|{tool}|{object_id or ''}|{canonical}"
+    return "agt_" + hashlib.sha256(raw.encode()).hexdigest()[:40]
+
+
+def propose(
+    db: OrmSession,
+    *,
+    tenant_id: UUID,
+    conversation_id: UUID,
+    contact_id: UUID | None,
+    tool: str,
+    object_kind: str | None,
+    object_id: str | None,
+    arguments: dict[str, Any],
+    summary: str,
+    now: datetime,
+) -> AgentAction:
+    key = idempotency_key(conversation_id, tool, object_id, arguments)
+    existing = db.scalar(
+        select(AgentAction)
+        .where(AgentAction.tenant_id == tenant_id, AgentAction.idempotency_key == key)
+        .with_for_update()
+    )
+    if existing is not None:
+        if existing.status == "proposed" or existing.status == "expired":
+            existing.status = "proposed"
+            existing.summary = summary
+            existing.expires_at = now + PROPOSAL_LIFETIME
+            existing.updated_at = now
+            db.flush()
+        return existing
+    action = AgentAction(
+        tenant_id=tenant_id,
+        conversation_id=conversation_id,
+        contact_id=contact_id,
+        tool=tool,
+        object_kind=object_kind,
+        object_id=object_id,
+        arguments=arguments,
+        summary=summary,
+        status="proposed",
+        idempotency_key=key,
+        created_at=now,
+        expires_at=now + PROPOSAL_LIFETIME,
+        updated_at=now,
+    )
+    db.add(action)
+    db.flush()
+    return action
+
+
+def parse_confirmation(text: str) -> str | None:
+    match = _CONFIRM.match(text or "")
+    return match.group(1) if match else None
+
+
+def find_by_code(
+    db: OrmSession, *, key: str, tenant_id: UUID, conversation_id: UUID, code: str
+) -> AgentAction | None:
+    for action in db.scalars(
+        select(AgentAction)
+        .where(
+            AgentAction.tenant_id == tenant_id,
+            AgentAction.conversation_id == conversation_id,
+            AgentAction.status == "proposed",
+        )
+        .order_by(AgentAction.created_at.desc())
+        .limit(10)
+        .with_for_update()
+    ):
+        if signing.confirm_code(key, action.id) == code:
+            return action
+    return None
+
+
+def confirm_by_code(
+    db: OrmSession,
+    *,
+    key: str,
+    tenant_id: UUID,
+    conversation_id: UUID,
+    code: str,
+    autonomy: str,
+    connector: StoreConnector | None,
+    now: datetime,
+) -> tuple[Outcome, AgentAction | None]:
+    action = find_by_code(
+        db, key=key, tenant_id=tenant_id, conversation_id=conversation_id, code=code
+    )
+    if action is None:
+        return Outcome("no_match", "confirm_no_match"), None
+    if action.expires_at <= now:
+        action.status, action.updated_at = "expired", now
+        db.flush()
+        return Outcome("expired", "confirm_expired"), action
+    action.status = "confirmed"
+    action.confirmed_via = "customer_code"
+    action.updated_at = now
+    if autonomy != "autonomous":
+        action.expires_at = now + APPROVAL_LIFETIME
+        db.flush()
+        return Outcome("awaiting_approval", "confirm_awaiting_staff"), action
+    db.flush()
+    return execute(db, action, connector, now=now), action
+
+
+def execute(
+    db: OrmSession, action: AgentAction, connector: StoreConnector | None, *, now: datetime
+) -> Outcome:
+    """Run a confirmed action once. Caller holds the row (FOR UPDATE) in this transaction."""
+    if action.status != "confirmed":
+        return Outcome(action.status, "action_not_runnable")
+    if connector is None or action.tool not in EXECUTORS:
+        action.status, action.result_code, action.updated_at = "failed", "STORE_UNAVAILABLE", now
+        db.flush()
+        return Outcome("failed", "action_failed")
+    run, reread = EXECUTORS[action.tool]
+    action.status, action.updated_at = "running", now
+    db.flush()
+    try:
+        result = run(connector, action)
+    except StoreOutcomeUnknown:
+        try:
+            applied = reread(connector, action)
+        except StoreError:
+            applied = None
+        if applied:
+            action.status, action.result_code = "done", "REREAD_APPLIED"
+            action.result = {"reread": True}
+        elif applied is False:
+            action.status, action.result_code = "failed", "NOT_APPLIED"
+        else:
+            action.status, action.result_code = "unknown", "OUTCOME_UNKNOWN"
+        action.updated_at = now
+        db.flush()
+        return Outcome(
+            action.status,
+            {"done": "action_done", "failed": "action_failed"}.get(action.status, "action_unknown"),
+            action.result,
+        )
+    except StoreRefused as exc:
+        action.status, action.result_code, action.updated_at = "failed", exc.code[:60], now
+        db.flush()
+        return Outcome("failed", "action_refused")
+    except StoreError as exc:
+        action.status, action.result_code, action.updated_at = "failed", exc.code[:60], now
+        db.flush()
+        return Outcome("failed", "action_failed")
+    action.status, action.result_code, action.result, action.updated_at = "done", "OK", result, now
+    db.flush()
+    return Outcome("done", "action_done", result)
+
+
+def lock(db: OrmSession, tenant_id: UUID, action_id: UUID) -> AgentAction | None:
+    return db.scalar(
+        select(AgentAction)
+        .where(AgentAction.tenant_id == tenant_id, AgentAction.id == action_id)
+        .with_for_update()
+    )
