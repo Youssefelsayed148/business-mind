@@ -629,3 +629,10 @@ Done: `/app/{tenant}/agent` (settings: on/off, autonomy with plain explanations,
 Tests: `tests/agent-ui.unit.mjs` (6), `tests/v2-agent.spec.ts` with mocked API (`playwright.agent.config.ts`, 10 tests incl. an injected-HTML check and a 360 px RTL fit check).
 Checks: typecheck, lint (max-warnings 0), logical CSS: clean; unit 6/6; Playwright v2-agent 10/10 (8 first run + 1 failure fixed in the spec mock and its 2 inbox tests rerun, the other 7 rerun after the mock default changed, phone test added and run once). Full suites not run (owner instruction).
 Not checked: real API (store router not merged on this branch), real phones, screen readers.
+
+## Platform assistant without a bot (2026-12-22)
+Claude Code, branch `claude/kind-sagan-ojk24s`, draft PR; not merged, not deployed. Plan approved by the owner ("Build with own allowance").
+Done: the assistant no longer needs or borrows a bot (platform model; analytics per bot, or "no bot yet"); product docs in `app/assistant/docs/` searched by a `search_docs` tool; migration `0058_assistant_usage` (`usage_events.bot_id` may be NULL for `ai_usage`, tenant foreign key; downgrade deletes those rows); own monthly allowance `ASSISTANT_MONTHLY_TOKENS` (PLACEHOLDER default 200000) and `ASSISTANT_PLAN_MONTHLY_TOKENS`; "Assistant tokens" in plan usage and a "Platform assistant" line in the customer overview, apart from bot usage. No Instagram code; no real model or Meta call.
+Checks, throwaway pgvector PostgreSQL 16 on 127.0.0.1:15595, `APP_ENV=test`: assistant, Many assistant and migration tests 20 passed; quota, metering, migration, tenant, platform, overview, linking, erasure, embedding and RAG files 219 passed, 10 failed; the same 10 fail on the unchanged code. ruff, mypy, web typecheck, lint, logical CSS clean; web unit 111 passed. Playwright and full suites not run.
+Also seen: Divido (agency account) is readable over MCP: no bots, no channels.
+Next: review the docs' wording; owner sets the allowance numbers; deploy (run migrations) when asked.

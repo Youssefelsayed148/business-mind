@@ -10,14 +10,18 @@ from uuid import UUID, uuid4
 import pytest
 from fastapi import FastAPI
 from pydantic import SecretStr
+from sqlalchemy import delete
 from sqlalchemy.orm import Session
 
+from app.assistant import docs, signing
 from app.assistant import router as assistant_router
-from app.assistant import signing
 from app.chat.providers import ChatModel
 from app.core.config import Settings, get_settings, validate_startup_settings
-from app.db.models import AuditEvent, Bot
+from app.db.models import AuditEvent, Bot, Tenant, UsageEvent
 from app.identity import many_proxy
+from app.linking.overview import overview
+from app.quotas import service as quota_service
+from app.quotas.rag import assistant_usage, monthly_usage
 from tests.helpers import csrf_headers
 from tests.identity_helpers import Person, build_org
 from tests.test_many_proxy import FakeMany, _map, many, proxy_settings  # noqa: F401
@@ -79,7 +83,7 @@ def org(app: FastAPI, db: Session, name: str = "Alpha"):
 
 def model(monkeypatch: pytest.MonkeyPatch, *replies: Any) -> Script:
     fake = Script(list(replies))
-    monkeypatch.setattr(assistant_router, "get_chat_model", lambda s, b: fake)
+    monkeypatch.setattr(assistant_router, "get_chat_model", lambda s: fake)
     return fake
 
 
@@ -322,11 +326,72 @@ def test_input_validation_and_rate_limit(ready, db, monkeypatch) -> None:
     assert ask(p, o.tenant_id).status_code == 429
 
 
-def test_no_bot_is_not_ready(ready, db, monkeypatch) -> None:
+def test_works_without_a_bot_and_meters_the_organization(ready, db, monkeypatch) -> None:
     o = build_org(ready, db, "Empty")
     _map(db, o.tenant_id)
+    fake = model(
+        monkeypatch,
+        {"tool": "analytics_summary", "args": {}},
+        {"tool": "search_docs", "args": {"query": "allow AI access Claude"}},
+        {"answer": "Account, then AI access."},
+    )
+    r = ask(o.people["owner"], o.tenant_id, "how to enable AI access?")
+    assert r.status_code == 200, r.text
+    sent = json.dumps(fake.seen[-1])
+    assert "no bot yet" in sent and "Allow AI access to" in sent
+    events = db.query(UsageEvent).filter(UsageEvent.tenant_id == o.tenant_id).all()
+    assert len(events) == 3
+    assert {(e.bot_id, e.kind, e.payload["channel"]) for e in events} == {
+        (None, "ai_usage", "assistant")
+    }
+    assert assistant_usage(db, o.tenant_id) > 0
+
+
+def test_allowance_is_its_own_and_stops_the_assistant(ready, db, monkeypatch) -> None:
+    o = org(ready, db)
+    bot_id = db.query(Bot).filter(Bot.tenant_id == o.tenant_id).one().id
+    fake = model(monkeypatch)
+    ready.dependency_overrides[get_settings] = lambda: settings(assistant_monthly_tokens=10)
+    r = ask(o.people["admin"], o.tenant_id)
+    assert r.status_code == 429 and r.json()["error"]["code"] == "QUOTA_EXCEEDED"
+    assert not fake.seen  # refused before the provider was called
+    # A plan's own number overrides the default, and the bot's counters never move.
+    ready.dependency_overrides[get_settings] = lambda: settings(
+        assistant_monthly_tokens=10, assistant_plan_monthly_tokens={"starter": 1_000_000}
+    )
+    assert ask(o.people["admin"], o.tenant_id).status_code == 200
+    assert assistant_usage(db, o.tenant_id) > 0
+    assert monthly_usage(db, o.tenant_id, bot_id)["monthly_tokens"] == 0
+
+
+def test_usage_shows_on_its_own_line_and_goes_with_the_organization(ready, db, monkeypatch) -> None:
+    o = org(ready, db)
     model(monkeypatch)
-    assert ask(o.people["admin"], o.tenant_id).status_code == 409
+    assert ask(o.people["admin"], o.tenant_id).status_code == 200
+    used = assistant_usage(db, o.tenant_id)
+    tenant = db.get_one(Tenant, o.tenant_id)
+    monkeypatch.setattr(quota_service, "get_settings", lambda: settings())
+    snapshot = quota_service.usage_snapshot(db, tenant)
+    assert snapshot["usage"]["assistant_tokens"] == used > 0
+    assert snapshot["limits"]["assistant_tokens"] == 200_000
+    bot_id = db.query(Bot).filter(Bot.tenant_id == o.tenant_id).one().id
+    assert (
+        "assistant_tokens" not in quota_service.usage_snapshot(db, tenant, bot_id=bot_id)["usage"]
+    )
+    numbers = overview(db, o.tenant_id, days=30)
+    assert numbers["assistant_ai"] == {"calls": 1, "tokens": used}
+    assert numbers["ai"]["calls"] == 0 and numbers["ai"]["tokens"] == 0
+    db.execute(delete(Tenant).where(Tenant.id == o.tenant_id))
+    db.commit()
+    assert not db.query(UsageEvent).filter(UsageEvent.tenant_id == o.tenant_id).all()
+
+
+def test_docs_search_finds_the_right_section() -> None:
+    assert docs.search("connect WhatsApp channel").startswith(
+        "## Channels and automations: Connect"
+    )
+    assert "agency" in docs.search("agency account many organizations")
+    assert docs.search("zzzz").startswith("No section matched")
 
 
 def test_guide_and_setup_status_for_any_member(ready, db, monkeypatch) -> None:

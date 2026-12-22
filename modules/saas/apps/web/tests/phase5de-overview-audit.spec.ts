@@ -54,6 +54,7 @@ const OVERVIEW = {
     calls_with_cost: 1,
     cost_usd: 0.01,
   },
+  assistant_ai: { calls: 3, tokens: 900 },
   not_available: ["Messages handled by the outreach service, per organization"],
 };
 

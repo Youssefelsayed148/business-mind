@@ -197,10 +197,97 @@ def resource_usage(db: Session, tenant_id: UUID, bot_id: UUID) -> dict[str, int]
     return result
 
 
+ASSISTANT_CHANNEL = "assistant"
+
+
+def assistant_allowance(plan: str, settings: Settings) -> int:
+    return settings.assistant_plan_monthly_tokens.get(plan, settings.assistant_monthly_tokens)
+
+
+def assistant_usage(db: Session, tenant_id: UUID) -> int:
+    """Tokens the platform assistant used (or holds reserved) for this organization this month."""
+    start = datetime.now(UTC).replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+    total = db.scalar(
+        select(
+            func.coalesce(
+                func.sum(cast(UsageEvent.payload["accounted_tokens"].as_string(), Integer)), 0
+            )
+        ).where(
+            UsageEvent.tenant_id == tenant_id,
+            UsageEvent.bot_id.is_(None),
+            UsageEvent.kind == "ai_usage",
+            UsageEvent.payload["channel"].as_string() == ASSISTANT_CHANNEL,
+            UsageEvent.created_at >= start,
+        )
+    )
+    return int(total or 0)
+
+
+def _lock_organization(db: Session, tenant_id: UUID) -> str:
+    """Lock the organization row so two questions cannot both take the last of the allowance."""
+    plan = db.scalar(
+        select(Tenant.plan_label)
+        .where(Tenant.id == tenant_id, Tenant.status == "active")
+        .with_for_update(key_share=True)
+    )
+    if plan is None:
+        raise ApiError(404, "NOT_FOUND", "Resource not found.")
+    return plan
+
+
+def _lock(db: Session, tenant_id: UUID, bot_id: UUID | None, settings: Settings) -> None:
+    if bot_id is None:
+        _lock_organization(db, tenant_id)
+    else:
+        scope(db, tenant_id, bot_id, settings, lock=True)
+
+
+def _reserve_assistant(
+    db: Session,
+    tenant_id: UUID,
+    settings: Settings,
+    *,
+    event_type: str,
+    model: str | None,
+    token_bound: int,
+) -> UUID:
+    if token_bound < 0:
+        raise ValueError("Usage reservations cannot be negative.")
+    plan = _lock_organization(db, tenant_id)
+    if assistant_usage(db, tenant_id) + token_bound > assistant_allowance(plan, settings):
+        raise ApiError(
+            429,
+            "QUOTA_EXCEEDED",
+            "This month's assistant allowance is used up.",
+            details={"counter": "assistant_tokens"},
+        )
+    event = UsageEvent(
+        tenant_id=tenant_id,
+        bot_id=None,
+        kind="ai_usage",
+        external_key=f"ai:{uuid4()}",
+        payload={
+            "event_type": event_type,
+            "model": model,
+            "channel": ASSISTANT_CHANNEL,
+            "status": "reserved",
+            "reserved_tokens": token_bound,
+            "accounted_tokens": token_bound,
+            "embedding_tokens": 0,
+            "ocr_pages": 0,
+            "measured_tokens": None,
+            "cost_usd": None,
+        },
+    )
+    db.add(event)
+    db.commit()
+    return event.id
+
+
 def reserve(
     db: Session,
     tenant_id: UUID,
-    bot_id: UUID,
+    bot_id: UUID | None,
     settings: Settings,
     *,
     event_type: str,
@@ -210,6 +297,15 @@ def reserve(
     ocr_pages: int = 0,
     source: str | None = None,
 ) -> UUID:
+    if bot_id is None:
+        return _reserve_assistant(
+            db,
+            tenant_id,
+            settings,
+            event_type=event_type,
+            model=model,
+            token_bound=token_bound,
+        )
     if token_bound < 0 or ocr_pages < 0:
         raise ValueError("Usage reservations cannot be negative.")
     _, limits = scope(db, tenant_id, bot_id, settings, lock=True)
@@ -254,7 +350,7 @@ def reserve(
 def settle(
     db: Session,
     tenant_id: UUID,
-    bot_id: UUID,
+    bot_id: UUID | None,
     event_id: UUID,
     settings: Settings,
     *,
@@ -263,7 +359,7 @@ def settle(
     model: str | None = None,
     commit: bool = True,
 ) -> None:
-    scope(db, tenant_id, bot_id, settings, lock=True)
+    _lock(db, tenant_id, bot_id, settings)
     event = db.scalar(
         select(UsageEvent)
         .where(
@@ -300,7 +396,7 @@ def settle(
 def release(
     db: Session,
     tenant_id: UUID,
-    bot_id: UUID,
+    bot_id: UUID | None,
     event_id: UUID,
     settings: Settings,
     *,
@@ -311,7 +407,7 @@ def release(
     Ambiguous outcomes (timeout after send, 200 with unusable body) must use
     settle(tokens=None) so the conservative hold stays.
     """
-    scope(db, tenant_id, bot_id, settings, lock=True)
+    _lock(db, tenant_id, bot_id, settings)
     event = db.scalar(
         select(UsageEvent)
         .where(

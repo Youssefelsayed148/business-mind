@@ -27,10 +27,11 @@ from app.core.audit import record_audit
 from app.core.config import Settings, get_settings
 from app.core.errors import ApiError
 from app.core.ratelimit import rate_limit
-from app.db.models import Bot, Membership, Tenant, User
+from app.db.models import Membership, Tenant, User
 from app.db.session import get_session
 from app.identity.access import Access, resolve_access
 from app.quotas.ai import MeteredChatModel
+from app.quotas.rag import ASSISTANT_CHANNEL
 
 router = APIRouter(prefix="/api/v1/assistant", tags=["assistant"])
 
@@ -41,9 +42,9 @@ CsrfOk = Annotated[None, Depends(cookies.require_csrf)]
 
 
 def get_chat_model(
-    settings: Settings, bot: Bot
+    settings: Settings,
 ) -> ChatModel | None:  # seam: tests replace this, never a real model
-    return model_from_settings(settings, bot)
+    return model_from_settings(settings)  # the platform's model, never a bot's
 
 
 class Message(BaseModel):
@@ -125,24 +126,16 @@ def ask(
     db.commit()  # keep the count even when refused
     if count > limit:
         raise ApiError(429, "RATE_LIMITED", "Too many questions. Please try again later.")
-    bot = db.scalar(
-        select(Bot)
-        .where(Bot.tenant_id == tenant.id, Bot.status != "archived")
-        .order_by(Bot.created_at)
-    )
-    if bot is None:
-        raise ApiError(409, "ASSISTANT_NOT_READY", "Create an assistant first.")
-    inner = get_chat_model(settings, bot)
+    inner = get_chat_model(settings)
     if inner is None:
         raise ApiError(503, "ASSISTANT_NOT_READY", "The assistant is not available right now.")
-    model = MeteredChatModel(inner, db, tenant.id, bot.id, settings, "assistant")
+    model = MeteredChatModel(inner, db, tenant.id, None, settings, ASSISTANT_CHANNEL)
     perms = access.permissions if access.location_ids is None else frozenset()
     turn = service.Turn(
         db=db,
         settings=settings,
         user=user,
         tenant=tenant,
-        bot=bot,
         model=model,
         session_token=cookies.read_session_token(request, settings),
         fingerprint=_fingerprint(access),
