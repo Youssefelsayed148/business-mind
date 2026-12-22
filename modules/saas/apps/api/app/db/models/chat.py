@@ -472,7 +472,8 @@ class UsageEvent(Base):
 
     id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
     tenant_id: Mapped[UUID] = mapped_column(nullable=False)
-    bot_id: Mapped[UUID] = mapped_column(nullable=False)
+    # NULL only for platform assistant AI usage, which belongs to the organization.
+    bot_id: Mapped[UUID | None] = mapped_column()
     kind: Mapped[str] = mapped_column(Text, nullable=False)
     message_id: Mapped[UUID | None] = mapped_column()
     conversation_id: Mapped[UUID | None] = mapped_column()
@@ -490,6 +491,12 @@ class UsageEvent(Base):
             "'handoff', 'sentiment_run')"
             " OR kind = 'ai_usage' OR kind = 'unavailable'",
             name="ck_usage_events_kind",
+        ),
+        CheckConstraint(
+            "bot_id IS NOT NULL OR kind = 'ai_usage'", name="ck_usage_events_bot_required"
+        ),
+        ForeignKeyConstraint(
+            ["tenant_id"], ["tenants.id"], name="fk_usage_events_tenant", ondelete="CASCADE"
         ),
         ForeignKeyConstraint(
             ["tenant_id", "bot_id"],

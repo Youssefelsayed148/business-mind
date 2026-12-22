@@ -447,6 +447,8 @@ export interface CustomerOverview {
     calls_with_cost: number;
     cost_usd: number;
   };
+  /** The platform assistant's own usage, never part of the bots' numbers. */
+  assistant_ai: { calls: number; tokens: number };
   not_available: string[];
 }
 

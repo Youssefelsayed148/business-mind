@@ -78,7 +78,7 @@ test("quota reached and generic error show their own messages", async ({ page })
   await page.goto(`/app/${T}/assistant`);
   await page.getByLabel("Your question").fill("hi");
   await page.getByRole("button", { name: "Ask", exact: true }).click();
-  await expect(page.getByText("usage limit has been reached")).toBeVisible();
+  await expect(page.getByText("assistant allowance is used up")).toBeVisible();
 });
 
 test("not available when the feature is off", async ({ page }) => {

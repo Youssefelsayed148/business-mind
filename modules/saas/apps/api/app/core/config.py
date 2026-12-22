@@ -140,6 +140,11 @@ class Settings(BaseSettings):
     # HMAC key for confirmation tokens of assistant proposals. Required while the flag is on.
     assistant_signing_key: SecretStr | None = Field(default=None, repr=False)
     assistant_asks_per_hour: int = 30
+    # The platform assistant's own monthly token allowance per organization, apart from every
+    # bot's limit. PLACEHOLDER default: the owner sets the real numbers. A plan listed in
+    # assistant_plan_monthly_tokens overrides it; 0 means no assistant for that plan.
+    assistant_monthly_tokens: int = Field(default=200_000, ge=0)
+    assistant_plan_monthly_tokens: dict[str, int] = Field(default_factory=dict)
     # v2 agent (docs/V2-AGENT-DESIGN.md). Off = today's Q&A brain everywhere, agent routes 404.
     agent_enabled: bool = False
     # HMAC key for agent confirmation tokens and refs. Required while the flag is on.
