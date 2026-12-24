@@ -79,4 +79,8 @@ def _run(job: Job, db: OrmSession, settings: Settings, storage: Storage) -> str 
         from app.channels.health import run_channel_health_poll
 
         return run_channel_health_poll(db, job, settings)
+    if job.type == "agent_shadow_turn":
+        from app.agent.hook import run_shadow_job
+
+        return run_shadow_job(db, job, settings)
     return f"Unknown job type {job.type!r}."

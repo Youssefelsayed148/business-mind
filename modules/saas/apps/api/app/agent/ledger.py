@@ -26,10 +26,12 @@ from sqlalchemy.orm import Session as OrmSession
 
 from app.agent import signing
 from app.agent.connectors.base import StoreConnector, StoreError, StoreOutcomeUnknown, StoreRefused
-from app.db.models import AgentAction
+from app.db.models import AgentAction, Contact, Conversation
 
 PROPOSAL_LIFETIME = timedelta(minutes=10)
 APPROVAL_LIFETIME = timedelta(hours=24)
+# A finished action of these tools may be asked for again (same items, or an earlier address).
+REPEATABLE = ("place_order", "change_address")
 CONFIRM_WORDS = r"(?:yes|y|ok|okay|confirm|نعم|ايوه|أيوه|اه|تأكيد|موافق)"
 _CONFIRM = re.compile(rf"^\s*{CONFIRM_WORDS}[\s,.:!-]*(\d{{4}})\s*[.!]?\s*$", re.I)
 
@@ -45,6 +47,9 @@ class Outcome:
 Executor = Callable[[StoreConnector, AgentAction], dict[str, Any]]
 Rereader = Callable[[StoreConnector, AgentAction], bool]
 EXECUTORS: dict[str, tuple[Executor, Rereader]] = {}
+# tool -> check(db, action, now) run just before the store call; a message key refuses it.
+Check = Callable[[OrmSession, AgentAction, datetime], str | None]
+CHECKS: dict[str, Check] = {}
 
 
 def idempotency_key(
@@ -68,20 +73,31 @@ def propose(
     summary: str,
     now: datetime,
 ) -> AgentAction:
-    key = idempotency_key(conversation_id, tool, object_id, arguments)
-    existing = db.scalar(
+    base = idempotency_key(conversation_id, tool, object_id, arguments)
+    previous = db.scalars(
         select(AgentAction)
-        .where(AgentAction.tenant_id == tenant_id, AgentAction.idempotency_key == key)
+        .where(
+            AgentAction.tenant_id == tenant_id,
+            AgentAction.idempotency_key.startswith(base, autoescape=True),
+        )
+        .order_by(AgentAction.created_at.desc())
         .with_for_update()
-    )
-    if existing is not None:
-        if existing.status == "proposed" or existing.status == "expired":
+    ).all()
+    key = base
+    if previous:
+        existing = previous[0]
+        if existing.status in ("proposed", "expired", "failed"):
             existing.status = "proposed"
             existing.summary = summary
+            existing.result_code = existing.result = None
+            existing.confirmed_via = existing.decided_by = None
+            existing.created_at = existing.updated_at = now
             existing.expires_at = now + PROPOSAL_LIFETIME
-            existing.updated_at = now
             db.flush()
-        return existing
+            return existing
+        if existing.status != "done" or tool not in REPEATABLE:
+            return existing
+        key = f"{base}_{len(previous) + 1}"
     action = AgentAction(
         tenant_id=tenant_id,
         conversation_id=conversation_id,
@@ -126,6 +142,25 @@ def find_by_code(
     return None
 
 
+def find_confirmed(
+    db: OrmSession, *, key: str, tenant_id: UUID, conversation_id: UUID, code: str
+) -> AgentAction | None:
+    """An action this code already confirmed, so a repeated "YES 1234" says so."""
+    for action in db.scalars(
+        select(AgentAction)
+        .where(
+            AgentAction.tenant_id == tenant_id,
+            AgentAction.conversation_id == conversation_id,
+            AgentAction.status.in_(("confirmed", "running", "done", "unknown")),
+        )
+        .order_by(AgentAction.created_at.desc())
+        .limit(10)
+    ):
+        if signing.confirm_code(key, action.id) == code:
+            return action
+    return None
+
+
 def confirm_by_code(
     db: OrmSession,
     *,
@@ -141,7 +176,13 @@ def confirm_by_code(
         db, key=key, tenant_id=tenant_id, conversation_id=conversation_id, code=code
     )
     if action is None:
-        return Outcome("no_match", "confirm_no_match"), None
+        earlier = find_confirmed(
+            db, key=key, tenant_id=tenant_id, conversation_id=conversation_id, code=code
+        )
+        if earlier is None:
+            return Outcome("no_match", "confirm_no_match"), None
+        message = "confirm_awaiting_staff" if earlier.status == "confirmed" else "action_already"
+        return Outcome("already", message), earlier
     if action.expires_at <= now:
         action.status, action.updated_at = "expired", now
         db.flush()
@@ -160,16 +201,34 @@ def confirm_by_code(
 def execute(
     db: OrmSession, action: AgentAction, connector: StoreConnector | None, *, now: datetime
 ) -> Outcome:
-    """Run a confirmed action once. Caller holds the row (FOR UPDATE) in this transaction."""
+    """Run a confirmed action once. Caller holds the row (FOR UPDATE) in this transaction.
+
+    Commits twice: "running" before the store call and the result right after it, so a later
+    error in the turn cannot erase the record of something the store already did.
+    """
     if action.status != "confirmed":
         return Outcome(action.status, "action_not_runnable")
     if connector is None or action.tool not in EXECUTORS:
         action.status, action.result_code, action.updated_at = "failed", "STORE_UNAVAILABLE", now
         db.flush()
         return Outcome("failed", "action_failed")
-    run, reread = EXECUTORS[action.tool]
+    check = CHECKS.get(action.tool)
+    refused = check(db, action, now) if check is not None else None
+    if refused is not None:
+        action.status, action.result_code, action.updated_at = "failed", refused.upper(), now
+        db.commit()
+        return Outcome("failed", refused)
     action.status, action.updated_at = "running", now
-    db.flush()
+    db.commit()
+    outcome = _call_store(db, action, connector, now=now)
+    db.commit()
+    return outcome
+
+
+def _call_store(
+    db: OrmSession, action: AgentAction, connector: StoreConnector, *, now: datetime
+) -> Outcome:
+    run, reread = EXECUTORS[action.tool]
     try:
         result = run(connector, action)
     except StoreOutcomeUnknown:
@@ -202,6 +261,13 @@ def execute(
     action.status, action.result_code, action.result, action.updated_at = "done", "OK", result, now
     db.flush()
     return Outcome("done", "action_done", result)
+
+
+def lock_customer(db: OrmSession, action: AgentAction) -> None:
+    """Serialise checks that count one customer's actions."""
+    model = Contact if action.contact_id is not None else Conversation
+    row_id = action.contact_id or action.conversation_id
+    db.execute(select(model.id).where(model.id == row_id).with_for_update())
 
 
 def lock(db: OrmSession, tenant_id: UUID, action_id: UUID) -> AgentAction | None:

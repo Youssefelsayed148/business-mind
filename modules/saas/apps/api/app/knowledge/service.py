@@ -348,7 +348,11 @@ def list_jobs(context: TenantContext, bot_id: UUID) -> Sequence[Job]:
     return list(
         context.db.execute(
             select(Job)
-            .where(Job.tenant_id == context.tenant_id, Job.bot_id == bot_id)
+            .where(
+                Job.tenant_id == context.tenant_id,
+                Job.bot_id == bot_id,
+                Job.type != "agent_shadow_turn",  # staff-only drafts, one per message
+            )
             .order_by(Job.created_at.desc(), Job.id)
             .limit(100)
         ).scalars()

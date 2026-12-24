@@ -3,6 +3,7 @@ its owner is checked again here (design 7.2)."""
 
 from __future__ import annotations
 
+import re
 from typing import Any
 
 from app.agent import refs
@@ -27,7 +28,13 @@ def owned_order(ctx: AgentContext, ref: object) -> Order | None:
     return order
 
 
+def _allow_number(ctx: AgentContext, value: str) -> None:
+    runs = re.findall(r"\d+", value)
+    ctx.allowed_numbers.update([*runs, "".join(runs)])
+
+
 def order_brief(ctx: AgentContext, order: Order) -> dict[str, Any]:
+    _allow_number(ctx, order.number)
     return {
         "ref": refs.issue(ctx.db, ctx.tenant_id, ctx.conversation.id, "order", order.id),
         "number": order.number,
@@ -61,6 +68,8 @@ def _get(ctx: AgentContext, args: dict[str, Any]) -> ToolResult:
         for ln in order.lines
     ]
     data["tracking"] = list(order.tracking)
+    for number in order.tracking:
+        _allow_number(ctx, number)
     data["tracking_links"] = [u for u in (_allow(ctx, url) for url in order.tracking_urls) if u]
     data["ship_to_city"] = order.shipping_address.city if order.shipping_address else None
     data["can_cancel"] = order.cancellable and order.status == "open"

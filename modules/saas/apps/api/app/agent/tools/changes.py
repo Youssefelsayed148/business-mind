@@ -14,13 +14,14 @@ from decimal import Decimal
 from typing import Any
 
 from sqlalchemy import func, select
+from sqlalchemy.orm import Session as OrmSession
 
 from app.agent import ledger, policy, refs, signing
 from app.agent.connectors.base import Address, CartLine, StoreConnector
 from app.agent.context import L0, L2, AgentContext
 from app.agent.tools.base import Arg, Tool, ToolResult
 from app.agent.tools.orders import owned_order
-from app.db.models import AgentAction
+from app.db.models import AgentAction, AgentSettings
 
 DEFAULT_MAX_ITEMS = 20
 DEFAULT_ORDERS_PER_DAY = 3
@@ -180,6 +181,32 @@ def _reread_place(connector: StoreConnector, action: AgentAction) -> bool:
     return True
 
 
+def _check_order_limit(db: OrmSession, action: AgentAction, now: datetime) -> str | None:
+    """The daily order limit again at execution: several proposals may be waiting."""
+    ledger.lock_customer(db, action)
+    agent = db.get(AgentSettings, action.tenant_id)
+    raw = (agent.limits or {}).get("orders_per_contact_day") if agent is not None else None
+    limit = raw if isinstance(raw, int) and raw >= 0 else DEFAULT_ORDERS_PER_DAY
+    same_customer = (
+        AgentAction.contact_id == action.contact_id
+        if action.contact_id is not None
+        else AgentAction.conversation_id == action.conversation_id
+    )
+    placed = db.scalar(
+        select(func.count())
+        .select_from(AgentAction)
+        .where(
+            AgentAction.tenant_id == action.tenant_id,
+            AgentAction.tool == "place_order",
+            AgentAction.status.in_(("running", "done", "unknown")),
+            AgentAction.updated_at > now - timedelta(days=1),
+            AgentAction.id != action.id,
+            same_customer,
+        )
+    )
+    return "order_limit_reached" if int(placed or 0) >= limit else None
+
+
 # --- cancel_order -------------------------------------------------------------------------
 
 
@@ -285,6 +312,7 @@ def _reread_address(connector: StoreConnector, action: AgentAction) -> bool:
     )
 
 
+ledger.CHECKS["place_order"] = _check_order_limit
 ledger.EXECUTORS.update(
     {
         "place_order": (_run_place, _reread_place),

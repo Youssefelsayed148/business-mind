@@ -19,6 +19,7 @@ from app.agent.sanitize import clean_text, wrap_data
 from app.agent.steps import InvalidStep, parse
 from app.agent.tools.base import BadArgs, check_args
 from app.agent.tools.registry import REGISTRY
+from app.chat.deadline import TurnBudget
 from app.chat.providers import ChatModel, ProviderError
 from app.db.models import AgentTurn
 
@@ -72,9 +73,15 @@ def run_agent(
     ctx.proposals.clear()
     messages = _messages(ctx, history, question)
     repaired = False
+    from app.chat.service import _set_call_timeout
+
+    budget = TurnBudget.start(ctx.settings)
     while True:
+        if budget.remaining() <= 0:
+            return _handover(ctx, result, "turn_deadline")
         if result.model_calls >= MAX_MODEL_CALLS:
             return _handover(ctx, result, "model_call_limit")
+        _set_call_timeout(model, budget.remaining())
         try:
             raw = model.complete(messages, json_mode=True, max_tokens=MAX_OUTPUT_TOKENS)
         except ProviderError:

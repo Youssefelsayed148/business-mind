@@ -46,6 +46,8 @@ class AgentContext:
     now: datetime = field(default_factory=lambda: datetime.now(UTC))
     # Filled during the turn.
     allowed_hosts: set[str] = field(default_factory=set)
+    # Digit strings of order and tracking numbers the store returned (not phone numbers).
+    allowed_numbers: set[str] = field(default_factory=set)
     proposals: list[dict[str, Any]] = field(default_factory=list)
     tool_calls: dict[str, int] = field(default_factory=dict)
 

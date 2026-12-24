@@ -112,6 +112,16 @@ services:
       MANY_API_BASE_URL: ${MANY_API_BASE_URL:-https://many-api:8000}
       <<: *trust
     volumes: [*pki-mount]
+  saas-agent-worker:
+    env_file: !override
+      - {path: .env.saas, required: true}
+    restart: unless-stopped
+    environment:
+      ENVIRONMENT: production
+      COOKIE_SECURE: "true"
+      MANY_API_BASE_URL: ${MANY_API_BASE_URL:-https://many-api:8000}
+      <<: *trust
+    volumes: [*pki-mount]
   saas-migrate:
     env_file: !override
       - {path: .env.saas, required: true}

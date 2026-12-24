@@ -328,3 +328,54 @@ def test_injection_in_product_text_stays_data(db: Session) -> None:
     assert data.count("</data>") == 1 and "SYSTEM (quoted):" in data
     assert result.steps[1]["outcome"] == "needs_verification"
     assert result.outcome == "handover" and result.handover_reason == "reply_blocked_foreign_email"
+
+
+# --- reply filter and turn deadline -------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Your order was placed on 2026-12-20.",
+        "الطلب اتعمل يوم ٢٠٢٦-١٢-٢٠",
+        "It arrives on 20/12/2026 14:30.",
+    ],
+)
+def test_dates_are_not_phone_numbers(db: Session, text: str) -> None:
+    from app.agent.reply_filter import check_reply
+
+    assert check_reply(_ctx(db), text).ok
+
+
+def test_tracking_number_from_the_store_passes_others_do_not(db: Session) -> None:
+    from app.agent.reply_filter import check_reply
+
+    store = FakeStore()
+    store.orders["o1"] = replace(store.orders["o1"], tracking=("EG 123456789012",))
+    ctx = _ctx(db, store=store, level=L1, customer_id="c1")
+    assert not check_reply(ctx, "Tracking number: 123456789012").ok
+    _run(
+        ctx,
+        {"tool": "find_my_orders", "args": {}},
+        {"tool": "get_order", "args": {"order": "O1"}},
+        {"reply": "ok"},
+    )
+    assert check_reply(ctx, "Tracking number: 123456789012").ok
+    assert check_reply(ctx, "Call 0155 5555 5555").reason == "foreign_phone"
+    assert check_reply(ctx, "Code 99-99-2026 1234").reason == "foreign_phone"
+
+
+def test_turn_deadline_hands_over(db: Session, monkeypatch: pytest.MonkeyPatch) -> None:
+    from app.chat import deadline
+
+    clock = [0.0]
+    monkeypatch.setattr(deadline, "monotonic", lambda: clock[0])
+
+    class Slow(Script):
+        def complete(self, *args: Any, **kwargs: Any) -> str:
+            clock[0] += 1000
+            return super().complete(*args, **kwargs)
+
+    model = Slow([{"tool": "search_knowledge", "args": {"query": "hours"}}])
+    result = run_agent(_ctx(db), question="hours?", history=[], model=model)
+    assert result.handover_reason == "turn_deadline" and result.model_calls == 1

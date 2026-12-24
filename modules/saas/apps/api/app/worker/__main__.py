@@ -78,7 +78,9 @@ def main() -> None:
     last_purge = 0.0  # monotonic seconds; first purge runs after the interval
     last_health_poll = 0.0  # monotonic seconds; first poll schedule runs after the interval
     last_schedule_check = -settings.scheduler_poll_seconds  # first check runs at once
-    if settings.meta_native_enabled:
+    # A dedicated worker (WORKER_JOB_TYPES) only runs its jobs: the other one does the rest.
+    maintenance = not settings.worker_job_types.strip()
+    if maintenance and settings.meta_native_enabled:
         from app.meta.registry import load_meta_engine
         from app.meta.scheduling import ensure_schedules
 
@@ -92,7 +94,11 @@ def main() -> None:
     try:
         while not stop:
             _heartbeat_file_touch()
-            if time.monotonic() - started - last_purge >= settings.retention_purge_interval_seconds:
+            if (
+                maintenance
+                and time.monotonic() - started - last_purge
+                >= settings.retention_purge_interval_seconds
+            ):
                 session = session_factory(engine)()
                 try:
                     from app.tenants.deletion import purge_deleted_organizations
@@ -109,7 +115,8 @@ def main() -> None:
                     session.close()
                 last_purge = time.monotonic() - started
             if (
-                time.monotonic() - started - last_health_poll
+                maintenance
+                and time.monotonic() - started - last_health_poll
                 >= settings.channel_health_poll_interval_seconds
             ):
                 session = session_factory(engine)()
@@ -132,7 +139,8 @@ def main() -> None:
                     session.close()
                 last_health_poll = time.monotonic() - started
             if (
-                settings.meta_native_enabled
+                maintenance
+                and settings.meta_native_enabled
                 and time.monotonic() - started - last_schedule_check
                 >= settings.scheduler_poll_seconds
             ):

@@ -93,7 +93,8 @@ class Job(Base):
         CheckConstraint(
             "type IN ('ingest_batch', 'retention_purge', 'follow_up_delivery', "
             "'sentiment_classify', 'reembed_backfill', 'channel_inbound', "
-            "'channel_send', 'channel_health_poll') OR left(type, 5) = 'meta_'",
+            "'channel_send', 'channel_health_poll', 'agent_shadow_turn') "
+            "OR left(type, 5) = 'meta_'",
             name="ck_jobs_type",
         ),
         CheckConstraint(

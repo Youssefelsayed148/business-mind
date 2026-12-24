@@ -1,9 +1,9 @@
 """Where the agent meets the existing reply brain (``chat.conversations.run_ai_turn``).
 
 * Flag off, no signing key, no settings row or ``enabled`` false: nothing happens (today).
-* ``shadow``: today's answer is sent as always; afterwards the agent runs on the same message
-  and its steps and draft reply are stored for staff only. Any agent failure is logged and
-  swallowed inside a savepoint: shadow mode can never change what the customer gets.
+* ``shadow``: today's answer is sent as always, and a background job (``agent_shadow_turn``)
+  then runs the agent on the same message and stores its steps and draft reply for staff only.
+  The customer never waits for it, and no agent failure can change what the customer gets.
 """
 
 from __future__ import annotations
@@ -23,7 +23,16 @@ from app.agent.ledger import Outcome
 from app.agent.loop import AgentResult, run_agent, save_turn
 from app.chat.providers import ChatModel
 from app.core.config import Settings
-from app.db.models import AgentAction, AgentSettings, AgentTurn, Bot, Conversation, Message
+from app.db.models import (
+    AgentAction,
+    AgentSettings,
+    AgentTurn,
+    Bot,
+    Conversation,
+    Job,
+    Message,
+)
+from app.jobs.queue import enqueue_job
 
 if TYPE_CHECKING:
     from app.chat.service import ChatReply
@@ -68,6 +77,96 @@ def build_context(
     )
     ctx.verification = verification.current(ctx)
     return ctx
+
+
+def queue_shadow(
+    db: OrmSession,
+    *,
+    settings: Settings,
+    tenant_id: UUID,
+    bot: Bot,
+    conversation: Conversation,
+    visitor_message: Message,
+    reply_message: Message,
+) -> None:
+    """Queue the shadow turn; it commits together with the customer's reply. Ids only."""
+    agent = settings_for(db, settings, tenant_id)
+    if agent is None or agent.autonomy != "shadow":
+        return
+    if conversation.source not in ("website", "channel"):
+        return
+    savepoint = db.begin_nested()
+    try:
+        job = enqueue_job(
+            db,
+            tenant_id=tenant_id,
+            bot_id=bot.id,
+            job_type="agent_shadow_turn",
+            payload={
+                "conversation_id": str(conversation.id),
+                "visitor_message_id": str(visitor_message.id),
+                "reply_message_id": str(reply_message.id),
+            },
+            created_by=None,
+            settings=settings,
+        )
+        job.max_attempts = 1  # a retry would pay for the same model calls again
+        savepoint.commit()
+    except Exception:  # noqa: BLE001 - shadow must never affect the customer's turn
+        logger.exception("agent shadow enqueue failed tenant=%s", tenant_id)
+        if savepoint.is_active:
+            savepoint.rollback()
+
+
+def run_shadow_job(db: OrmSession, job: Job, settings: Settings) -> str | None:
+    """Worker side of ``agent_shadow_turn``. Returns an error line, or None when done."""
+    from app.chat.history import history_for_turn
+    from app.chat.models import default_model
+    from app.chat.service import ChatReply
+    from app.knowledge.language import detect_language
+    from app.quotas.ai import MeteredChatModel
+
+    conversation = db.get(Conversation, UUID(str(job.payload["conversation_id"])))
+    visitor = db.get(Message, UUID(str(job.payload["visitor_message_id"])))
+    answered = db.get(Message, UUID(str(job.payload["reply_message_id"])))
+    bot = db.get(Bot, job.bot_id)
+    if conversation is None or visitor is None or answered is None or bot is None:
+        return None  # erased or deleted since: nothing to draft
+    if conversation.tenant_id != job.tenant_id or bot.tenant_id != job.tenant_id:
+        return "The conversation does not belong to the job's organization."
+    done = db.scalar(select(AgentTurn.id).where(AgentTurn.visitor_message_id == visitor.id))
+    model = default_model(bot)
+    if done is not None or model is None:
+        return None
+    history = history_for_turn(
+        db,
+        conversation,
+        settings=settings,
+        exclude_message_id=visitor.id,
+        before=visitor.created_at,
+    )
+    language = detect_language(visitor.text) or "en"
+    shadow_after(
+        db,
+        settings=settings,
+        tenant_id=job.tenant_id,
+        bot=bot,
+        conversation=conversation,
+        visitor_message=visitor,
+        question=visitor.text[:1000],
+        history=[{"role": m["role"], "content": m["content"]} for m in history.messages],
+        reply=ChatReply(
+            answer=answered.text,
+            can_answer=bool(answered.can_answer),
+            needs_human=bool(answered.needs_human),
+            language=language,
+            kind="answer",
+            citations=list(answered.citations or []),
+        ),
+        model=MeteredChatModel(model, db, job.tenant_id, bot.id, settings, conversation.channel),
+    )
+    db.commit()
+    return None
 
 
 def shadow_after(

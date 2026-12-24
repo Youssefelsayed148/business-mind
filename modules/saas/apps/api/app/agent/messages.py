@@ -27,6 +27,14 @@ TEXTS: dict[str, dict[str, str]] = {
         "en": "Your order is ready. Pay securely here: {url}",
         "ar": "طلبك جاهز. ادفع بأمان من هنا: {url}",
     },
+    "action_already": {
+        "en": "That request was already confirmed. There is nothing more to do.",
+        "ar": "تم تأكيد هذا الطلب من قبل. لا يلزم أي إجراء آخر.",
+    },
+    "order_limit_reached": {
+        "en": "You have reached the daily order limit. I'm passing you to our team.",
+        "ar": "لقد وصلت إلى الحد اليومي للطلبات. سأحوّلك إلى فريقنا.",
+    },
     "action_refused": {
         "en": "The store could not do this ({code}). I'm passing you to our team.",
         "ar": "لم يتمكن المتجر من تنفيذ ذلك ({code}). سأحوّلك إلى فريقنا.",

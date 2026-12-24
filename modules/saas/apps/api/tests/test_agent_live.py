@@ -177,11 +177,9 @@ def test_order_proposal_then_confirm_runs_once(db: Session, fake_store: FakeStor
     assert "https://shop.example.test/checkout/" in done.answer
     assert fake_store.calls.count("create_draft_order") == 1
 
-    again, model2 = _say(
-        db, tenant_id, bot, conversation, f"YES {code}", {"reply": "Your order is already placed."}
-    )
+    again, model2 = _say(db, tenant_id, bot, conversation, f"YES {code}")
     assert fake_store.calls.count("create_draft_order") == 1  # no second order
-    assert model2.seen  # not an open request any more: handled as a normal message
+    assert "already confirmed" in again.answer and model2.seen == []
 
 
 def test_arabic_confirmation(db: Session, fake_store: FakeStore) -> None:
@@ -541,3 +539,113 @@ def test_live_channel_turn_end_to_end(
     assert (
         conversation.status == "waiting_human" and conversation.handoff_reason == "agent_handover"
     )
+
+
+# --- limits, retries and the durable ledger ------------------------------------------------
+
+
+def _propose_order(db, tenant_id, bot, conversation, quantity: int = 1) -> AgentAction:  # type: ignore[no-untyped-def]
+    before = set(db.scalars(select(AgentAction.id)).all())
+    reply, _ = _say(
+        db,
+        tenant_id,
+        bot,
+        conversation,
+        "order please",
+        {"tool": "search_products", "args": {"query": "burger"}},
+        {"tool": "place_order", "args": {"lines": [{"product": "P1", "quantity": quantity}]}},
+        {"reply": "Please confirm."},
+    )
+    rows = db.scalars(select(AgentAction)).all()
+    new = [a for a in rows if a.id not in before]
+    return new[0] if new else max(rows, key=lambda a: a.updated_at)
+
+
+def _confirm(db, tenant_id, bot, conversation, action: AgentAction) -> str:  # type: ignore[no-untyped-def]
+    reply, _ = _say(db, tenant_id, bot, conversation, f"YES {_code(action)}")
+    return reply.answer
+
+
+def test_daily_limit_holds_with_several_waiting_proposals(
+    db: Session, fake_store: FakeStore
+) -> None:
+    tenant_id, bot, conversation = _setup(db, limits={"orders_per_contact_day": 1})
+    actions = [_propose_order(db, tenant_id, bot, conversation, q) for q in (1, 2, 3)]
+    for action in actions:
+        _confirm(db, tenant_id, bot, conversation, action)
+    for action in actions:
+        db.refresh(action)
+    assert [a.status for a in actions] == ["done", "failed", "failed"]
+    assert actions[1].result_code == "ORDER_LIMIT_REACHED"
+
+
+def test_same_items_can_be_ordered_again(db: Session, fake_store: FakeStore) -> None:
+    tenant_id, bot, conversation = _setup(db)
+    first = _propose_order(db, tenant_id, bot, conversation)
+    _confirm(db, tenant_id, bot, conversation, first)
+    second = _propose_order(db, tenant_id, bot, conversation)
+    assert second.id != first.id and second.status == "proposed"
+    _confirm(db, tenant_id, bot, conversation, second)
+    db.refresh(second)
+    assert second.status == "done" and second.idempotency_key != first.idempotency_key
+
+
+def test_failed_action_can_be_confirmed_on_a_second_try(db: Session, fake_store: FakeStore) -> None:
+    tenant_id, bot, conversation = _setup(db)
+    action = _propose_order(db, tenant_id, bot, conversation)
+    action.status, action.result_code = "failed", "TIMEOUT"
+    db.commit()
+    again = _propose_order(db, tenant_id, bot, conversation)
+    assert again.id == action.id and again.status == "proposed" and again.result_code is None
+    _confirm(db, tenant_id, bot, conversation, again)
+    db.refresh(again)
+    assert again.status == "done"
+
+
+def test_done_action_survives_a_later_rollback(db: Session, fake_store: FakeStore) -> None:
+    tenant_id, bot, conversation = _setup(db)
+    action = _propose_order(db, tenant_id, bot, conversation)
+    outcome, _ = ledger.confirm_by_code(
+        db,
+        key=KEY,
+        tenant_id=tenant_id,
+        conversation_id=conversation.id,
+        code=_code(action),
+        autonomy="autonomous",
+        connector=fake_store,
+        now=datetime.now(UTC),
+    )
+    assert outcome.status == "done"
+    db.rollback()  # the rest of the turn failed
+    db.refresh(action)
+    assert action.status == "done"
+    assert "already confirmed" in _confirm(db, tenant_id, bot, conversation, action)
+
+
+def test_stuck_running_action_is_listed_as_unknown(
+    v2_app: FastAPI, db: Session, fake_store: FakeStore
+) -> None:
+    org = build_org(v2_app, db, "Stuck")
+    v2_app.dependency_overrides[get_settings] = lambda: agent_settings()
+    _, bot = make_tenant_bot(db, tenant_id=org.tenant_id)
+    conversation = make_conversation(db, org.tenant_id, bot)
+    now = datetime.now(UTC)
+    db.add(
+        AgentAction(
+            tenant_id=org.tenant_id,
+            conversation_id=conversation.id,
+            tool="place_order",
+            arguments={},
+            summary="s",
+            status="running",
+            idempotency_key="stuck",
+            expires_at=now,
+            updated_at=now - timedelta(hours=1),
+        )
+    )
+    db.commit()
+    owner = org.people["owner"].client
+    url = f"/api/v1/agent/{org.tenant_id}/actions"
+    assert owner.get(url).json()["items"][0]["status"] == "unknown"
+    assert len(owner.get(url, params={"status": "unknown"}).json()["items"]) == 1
+    assert owner.get(url, params={"status": "running"}).json()["items"] == []
