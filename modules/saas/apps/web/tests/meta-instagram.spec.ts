@@ -477,6 +477,7 @@ test("Instagram automation: prompt_sent label, follow gate and post picker", asy
   await page
     .getByTestId("automation-follow-url")
     .fill("https://instagram.com/acme_shop");
+  await page.getByTestId("automation-follow-button-label").fill("تابعتكم");
   await page.getByTestId("automation-comment-reply").click();
   await page.getByTestId("automation-comment-reply-text").fill("Sent you a DM!");
   await page.getByTestId("automation-instagram-save").click();
@@ -491,6 +492,8 @@ test("Instagram automation: prompt_sent label, follow gate and post picker", asy
       follow_prompt_title: "Follow us first",
       follow_prompt_description: "Tap after following",
       follow_prompt_profile_url: "https://instagram.com/acme_shop",
+      follow_prompt_button_label: "تابعتكم",
+      follow_prompt_profile_label: null,
       comment_reply_enabled: true,
       comment_reply_text: "Sent you a DM!",
     });

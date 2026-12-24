@@ -942,6 +942,16 @@ export interface InboxConversation {
   tags?: string[];
   /** Set when the conversation originated from a Many campaign (P6-02 origin). */
   campaign_name?: string;
+  /** The latest comment automation that wrote in this conversation. */
+  automation?: AutomationLabel | null;
+}
+
+/** Label of a message a comment automation sent, or of the comment or tap it answered. */
+export interface AutomationLabel {
+  campaign_id: string;
+  name: string;
+  platform: string;
+  kind: "comment" | "follow_card" | "tap" | "message";
 }
 
 export interface InboxResponse {
@@ -964,6 +974,8 @@ export interface InboxMessage {
   error_code?: string | null;
   id: string;
   sender_type: string;
+  /** Set only when sender_type is "automation". */
+  automation?: AutomationLabel | null;
   sender_user_id?: string | null;
   text: string;
   citations: Array<{

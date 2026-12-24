@@ -69,7 +69,7 @@ def summary(
                    count(*) FILTER (WHERE mode = 'human' OR status = 'waiting_human') AS handoffs
             FROM conversations
             WHERE tenant_id = CAST(:t AS uuid) AND bot_id = CAST(:b AS uuid)
-              AND source <> 'playground'
+              AND source <> 'playground' AND NOT automation_only
               AND created_at >= :start AND created_at <= :end<<CONV>>
         ),
         msgs AS (
@@ -130,7 +130,7 @@ def summary(
                 FROM conversations c
                 LEFT JOIN messages m ON m.conversation_id = c.id
                 WHERE c.tenant_id = CAST(:t AS uuid) AND c.bot_id = CAST(:b AS uuid)
-                  AND c.source <> 'playground'
+                  AND c.source <> 'playground' AND NOT c.automation_only
                   AND c.created_at >= :start AND c.created_at <= :end<<CC>>
                 GROUP BY c.id
             ) buckets GROUP BY visitor_count ORDER BY visitor_count

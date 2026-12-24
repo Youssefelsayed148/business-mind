@@ -24,6 +24,11 @@ import {
   type AutomationMatchType,
   type AutomationPlatform,
 } from "@/lib/meta/automations";
+import {
+  FollowCardFields,
+  readFollowCard,
+} from "@/lib/meta/components/follow-card-fields";
+import { META_COPY } from "@/lib/meta/copy";
 import type { MetaAccount } from "@/lib/meta/types";
 import { Field, LinkButton, Notice } from "@/lib/ui";
 
@@ -90,12 +95,15 @@ export function CommentAutomationForm({
   const [link, setLink] = useState("");
   const [name, setName] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [followFirst, setFollowFirst] = useState(false);
   const [creating, setCreating] = useState(false);
   const messageField = useRef<HTMLTextAreaElement>(null);
 
   const keywords = parseKeywords(keywordText);
   const unknown = unknownVariables(message);
   const account = accounts.find((item) => item.id === accountId);
+  // Meta only shares follow status on Instagram.
+  const askFollow = followFirst && account?.platform === "instagram";
 
   function insert(variable: string) {
     const field = messageField.current;
@@ -111,6 +119,7 @@ export function CommentAutomationForm({
 
   async function create(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    const form = new FormData(event.currentTarget);
     setError(null);
     setCreating(true);
     try {
@@ -121,6 +130,9 @@ export function CommentAutomationForm({
         keywords,
         match_type: matchType,
         ...(link.trim() ? { link_url: link.trim() } : {}),
+        ...(askFollow
+          ? { delivery_mode: "follow_prompt" as const, ...readFollowCard(form) }
+          : {}),
       });
       router.push(`${list}/${created.id}`);
     } catch (caught) {
@@ -277,7 +289,33 @@ export function CommentAutomationForm({
           </Field>
         </Step>
 
-        <Step number={5} title="Name and save">
+        {account?.platform === "instagram" && (
+          <Step number={5} title="Who gets it">
+            <label data-slot="choice" className={CHOICE}>
+              <input
+                type="checkbox"
+                className="accent-[var(--accent)]"
+                data-testid="automation-follow-first"
+                checked={followFirst}
+                onChange={(event) => setFollowFirst(event.target.checked)}
+              />
+              <span>
+                <span className="block font-medium">
+                  {META_COPY.instagramAutomation.mode.follow_prompt}
+                </span>
+                <span className="block text-xs text-muted-foreground">
+                  {META_COPY.instagramAutomation.modeHint}
+                </span>
+              </span>
+            </label>
+            {askFollow && <FollowCardFields required />}
+          </Step>
+        )}
+
+        <Step
+          number={account?.platform === "instagram" ? 6 : 5}
+          title="Name and save"
+        >
           <Field label="Name" required hint="Only your team sees it.">
             {(control) => (
               <Input

@@ -51,7 +51,8 @@ _AUTOMATION = Look(
     _keys(
         "name status account_id target_scope target_post_id target_post_url match_type keyword "
         "keywords message_template link_url cooldown_hours delivery_mode comment_reply_enabled "
-        "comment_reply_text follow_prompt_title follow_prompt_description follow_prompt_profile_url"
+        "comment_reply_text follow_prompt_title follow_prompt_description "
+        "follow_prompt_profile_url follow_prompt_button_label follow_prompt_profile_label"
     ),
 )
 _CAMPAIGN = Look(

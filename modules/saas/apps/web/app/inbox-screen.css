@@ -590,6 +590,16 @@
   background: var(--accent-soft);
   border-color: var(--accent);
 }
+/* A comment automation: what it sent sits on our side, the comment and tap on theirs. */
+.conversation-pane .chat-thread > [data-role="automation"] {
+  align-self: flex-end;
+  border-style: dashed;
+}
+.conversation-pane
+  .chat-thread
+  > [data-role="automation"][data-from="customer"] {
+  align-self: flex-start;
+}
 .conversation-pane .chat-thread > [data-role="note"] {
   align-self: stretch;
   inline-size: auto;
@@ -1321,6 +1331,28 @@
   > :is([data-role="ai"], [data-role="agent"], [data-role="note"]) {
   align-self: flex-end;
   align-items: flex-end;
+}
+.inbox-workspace
+  .conversation-pane
+  .chat-thread
+  > [data-role="automation"]:not([data-from="customer"]) {
+  align-items: flex-end;
+}
+.inbox-workspace
+  .conversation-pane
+  .chat-thread
+  > [data-role="automation"]
+  .message-text {
+  border-style: dashed;
+  white-space: pre-wrap;
+}
+.inbox-workspace
+  .conversation-pane
+  .chat-thread
+  > [data-role="automation"]
+  .message-time {
+  flex-shrink: 0;
+  white-space: nowrap;
 }
 .inbox-workspace .conversation-pane .chat-thread > [data-role="system"] {
   align-self: center;

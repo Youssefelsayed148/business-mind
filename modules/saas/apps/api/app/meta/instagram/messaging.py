@@ -33,8 +33,16 @@ logger = logging.getLogger(__name__)
 ACCESS_TOKEN = "access_token"
 FOLLOW_CHECK_PREFIX = "FOLLOW_CHECK:"
 FOLLOW_BUTTON_LABEL = "I'm following!"
+PROFILE_BUTTON_LABEL = "Visit profile"
+# Meta's limits: 80 characters for a card's title and subtitle, 20 for a button title.
+CARD_TEXT_LIMIT = 80
+BUTTON_LABEL_LIMIT = 20
 # Instagram usernames are at most 30 characters; anything longer is cut, never trusted.
 MAX_USERNAME_LENGTH = 120
+
+
+def is_web_url(value: str | None) -> bool:
+    return (value or "").strip().lower().startswith("https://")
 
 
 def _message_id(body: Mapping[str, Any]) -> object:
@@ -104,10 +112,15 @@ class InstagramMessagingClient:
         postback_ref: str,
         comment_id: str | None = None,
         recipient_id: str | None = None,
+        profile_url: str | None = None,
+        button_label: str | None = None,
+        profile_label: str | None = None,
     ) -> GraphSendResult:
-        """The follow-prompt card: a generic template with one postback button whose payload is
-        `FOLLOW_CHECK:{postback_ref}`. First sent as the comment's private reply; re-sent to the
-        person (`recipient.id`) after a tap that could not confirm the follow."""
+        """The follow-prompt card: a generic template with a link to the profile (when there is
+        one) and a postback button whose payload is `FOLLOW_CHECK:{postback_ref}`. First sent as
+        the comment's private reply; re-sent to the person (`recipient.id`) after a tap that could
+        not confirm the follow. Texts are cut to Meta's limits: older automations may hold longer
+        ones, which Meta refuses."""
         if self._config.mock_sends:
             mock_id = f"mock_ig_follow_prompt_{postback_ref}"
             return GraphSendResult(
@@ -119,6 +132,23 @@ class InstagramMessagingClient:
             recipient = {"comment_id": comment_id}
         else:
             raise ValueError("A follow prompt needs a comment id or a recipient id.")
+        buttons = [
+            {
+                "type": "postback",
+                "title": ((button_label or "").strip() or FOLLOW_BUTTON_LABEL)[:BUTTON_LABEL_LIMIT],
+                "payload": f"{FOLLOW_CHECK_PREFIX}{postback_ref}",
+            }
+        ]
+        if profile_url and is_web_url(profile_url):
+            label = (profile_label or "").strip() or PROFILE_BUTTON_LABEL
+            buttons.insert(
+                0,
+                {
+                    "type": "web_url",
+                    "title": label[:BUTTON_LABEL_LIMIT],
+                    "url": profile_url.strip(),
+                },
+            )
         payload = {
             "recipient": recipient,
             "message": {
@@ -128,15 +158,9 @@ class InstagramMessagingClient:
                         "template_type": "generic",
                         "elements": [
                             {
-                                "title": title,
-                                "subtitle": description,
-                                "buttons": [
-                                    {
-                                        "type": "postback",
-                                        "title": FOLLOW_BUTTON_LABEL,
-                                        "payload": f"{FOLLOW_CHECK_PREFIX}{postback_ref}",
-                                    }
-                                ],
+                                "title": title[:CARD_TEXT_LIMIT],
+                                "subtitle": description[:CARD_TEXT_LIMIT],
+                                "buttons": buttons,
                             }
                         ],
                     },

@@ -5,6 +5,11 @@ import { useParams, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { AgentStepsPanel } from "@/lib/agent-steps-panel";
+import {
+  AutomationName,
+  automationKind,
+  isCustomerAction,
+} from "@/lib/automation-label";
 import { MessageBody } from "@/lib/message-body";
 import {
   ChannelDelivery,
@@ -355,6 +360,9 @@ export default function InboxConversationPage() {
                 <li
                   key={message.id}
                   data-role={isNote ? "note" : message.sender_type}
+                  data-from={
+                    isCustomerAction(message.automation) ? "customer" : undefined
+                  }
                   className={`chat-bubble-item ${isNote ? "is-internal-note" : ""}`}
                 >
                   <div className="bubble-header">
@@ -374,6 +382,12 @@ export default function InboxConversationPage() {
                         "Assistant"
                       ) : message.sender_type === "agent" ? (
                         "Agent"
+                      ) : message.automation ? (
+                        <span data-testid="message-automation">
+                          <AutomationName label={message.automation} />
+                          {" · "}
+                          {automationKind(message.automation)}
+                        </span>
                       ) : (
                         "Conversation event"
                       )}
