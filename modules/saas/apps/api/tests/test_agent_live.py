@@ -167,7 +167,9 @@ def test_order_proposal_then_confirm_runs_once(db: Session, fake_store: FakeStor
     assert action is not None and action.status == "proposed"
     assert "2 x Classic Burger Box" in action.summary and "360.00 EGP" in action.summary
     code = _code(action)
-    assert f"YES {code}" in reply.answer and action.summary in reply.answer
+    # One open request: a plain yes is asked for, the code still works.
+    assert "Reply YES to confirm" in reply.answer and action.summary in reply.answer
+    assert code not in reply.answer
     assert "create_draft_order" not in fake_store.calls  # nothing happens before confirming
 
     done, model = _say(db, tenant_id, bot, conversation, f"yes {code}")
@@ -649,3 +651,218 @@ def test_stuck_running_action_is_listed_as_unknown(
     assert owner.get(url).json()["items"][0]["status"] == "unknown"
     assert len(owner.get(url, params={"status": "unknown"}).json()["items"]) == 1
     assert owner.get(url, params={"status": "running"}).json()["items"] == []
+
+
+# --- plain yes, clear reasons and the handover summary -------------------------------------
+
+
+def _chat(db, tenant_id, bot, conversation, text: str, *steps: Any):  # type: ignore[no-untyped-def]
+    """``_say`` plus the message the customer gets, as the real turn stores it."""
+    reply, model = _say(db, tenant_id, bot, conversation, text, *steps)
+    sent = append_message(db, conversation, sender_type="ai", text=reply.answer)
+    db.commit()
+    return reply, model, sent
+
+
+@pytest.mark.parametrize("word", ["yes", "Yes!", "ok", "نعم", "أيوه", "ايوة", "تمام", "اه."])
+def test_plain_yes_confirms_the_only_request(db: Session, fake_store: FakeStore, word: str) -> None:
+    tenant_id, bot, conversation = _setup(db)
+    _chat(db, tenant_id, bot, conversation, "order", *_order_steps())
+    reply, model, _ = _chat(db, tenant_id, bot, conversation, word)
+    action = db.scalar(select(AgentAction))
+    assert action is not None and action.status == "done"
+    assert action.confirmed_via == "customer_yes" and model.seen == []
+    assert "https://shop.example.test/checkout/" in reply.answer
+    # Saying yes again orders nothing more: it goes to the agent as a normal message.
+    _, model, _ = _chat(db, tenant_id, bot, conversation, word, {"reply": "Anything else?"})
+    assert len(model.seen) == 1 and fake_store.calls.count("create_draft_order") == 1
+
+
+@pytest.mark.parametrize(
+    "text", ["yes but make it 3", "no", "لا", "yes?", "is it ok", "ok how much is delivery", ""]
+)
+def test_other_answers_are_not_a_plain_yes(text: str) -> None:
+    assert not ledger.is_plain_yes(text)
+
+
+@pytest.mark.parametrize("between", ["agent_reply", "staff", "failed_send", "expired", "too_early"])
+def test_plain_yes_needs_the_summary_to_be_the_last_message(
+    db: Session, fake_store: FakeStore, between: str
+) -> None:
+    tenant_id, bot, conversation = _setup(db)
+    _, _, sent = _chat(db, tenant_id, bot, conversation, "order", *_order_steps())
+    action = db.scalar(select(AgentAction))
+    assert action is not None
+    if between == "agent_reply":
+        _chat(db, tenant_id, bot, conversation, "hours?", {"reply": "Do you want the address?"})
+    elif between == "staff":
+        append_message(db, conversation, sender_type="agent", text="Shall I call you?")
+    elif between == "failed_send":
+        sent.delivery_status = "failed"
+    elif between == "expired":
+        action.expires_at = datetime.now(UTC) - timedelta(seconds=1)
+    else:
+        sent.created_at = datetime.now(UTC) + timedelta(minutes=1)
+    db.commit()
+    _, model = _say(db, tenant_id, bot, conversation, "yes", {"reply": "What would you like?"})
+    db.refresh(action)
+    assert action.status == "proposed" and len(model.seen) == 1
+    assert "create_draft_order" not in fake_store.calls
+
+
+def test_two_open_requests_need_the_code(db: Session, fake_store: FakeStore) -> None:
+    tenant_id, bot, conversation = _setup(db)
+    _chat(db, tenant_id, bot, conversation, "order", *_order_steps())
+    changed = _order_steps()
+    changed[1] = {"tool": "place_order", "args": {"lines": [{"product": "P1", "quantity": 3}]}}
+    reply, _, _ = _chat(db, tenant_id, bot, conversation, "make it 3", *changed)
+    newest = db.scalar(select(AgentAction).where(AgentAction.summary.contains("3 x")))
+    assert newest is not None and f"YES {_code(newest)}" in reply.answer
+    _chat(db, tenant_id, bot, conversation, "yes", {"reply": "Please send the code."})
+    assert "create_draft_order" not in fake_store.calls
+    _chat(db, tenant_id, bot, conversation, f"yes {_code(newest)}")
+    db.refresh(newest)
+    assert newest.status == "done" and fake_store.calls.count("create_draft_order") == 1
+
+
+def test_plain_yes_from_another_conversation(db: Session, fake_store: FakeStore) -> None:
+    tenant_id, bot, conversation = _setup(db)
+    _chat(db, tenant_id, bot, conversation, "order", *_order_steps())
+    other = make_conversation(db, tenant_id, bot)
+    _say(db, tenant_id, bot, other, "yes", {"reply": "Hello"})
+    assert "create_draft_order" not in fake_store.calls
+
+
+def test_supervised_plain_yes_still_waits_for_staff(db: Session, fake_store: FakeStore) -> None:
+    tenant_id, bot, conversation = _setup(db, autonomy="supervised")
+    _chat(db, tenant_id, bot, conversation, "order", *_order_steps())
+    reply, _, _ = _chat(db, tenant_id, bot, conversation, "yes")
+    action = db.scalar(select(AgentAction))
+    assert action is not None and action.status == "confirmed" and "team" in reply.answer
+    assert "create_draft_order" not in fake_store.calls
+
+
+def test_arabic_summary_and_answer(db: Session, fake_store: FakeStore) -> None:
+    ctx = context(db, autonomy="autonomous", tools=WRITE_TOOLS, store=fake_store)
+    ctx.language = "ar"
+    result = run_agent(ctx, question="عايز اتنين", history=[], model=Script(_order_steps()))
+    summary = result.proposals[0]["summary"]
+    assert summary.startswith("طلب جديد: 2 x Classic Burger Box") and "360.00 EGP" in summary
+    assert "Place an order" not in summary
+
+
+def test_every_text_exists_in_both_languages() -> None:
+    from app.agent import messages
+
+    for table in (messages.TEXTS, messages.REFUSALS, messages.SUMMARIES):
+        assert all(set(entry) == {"en", "ar"} for entry in table.values())
+
+
+@pytest.mark.parametrize(
+    ("code", "language", "expected"),
+    [
+        ("NOT_CANCELLABLE", "en", "can no longer be cancelled"),
+        ("OUT_OF_STOCK", "ar", "لم يعد متوفراً"),
+        ("USER_ERROR_X9", "en", "could not do this"),
+        (None, "ar", "لم يتمكن المتجر"),
+    ],
+)
+def test_refusals_are_plain_words(code: str | None, language: str, expected: str) -> None:
+    from app.agent import messages
+
+    said = messages.text("action_refused", language, reason=messages.refusal(code, language))
+    assert expected in said and (code or "None").lower() not in said.lower()
+
+
+def test_failed_request_tells_the_customer_and_the_staff(
+    db: Session, fake_store: FakeStore
+) -> None:
+    tenant_id, bot, conversation, *_ = _cancel_flow(db, fake_store)
+    action = db.scalar(select(AgentAction))
+    assert action is not None
+    fake_store.orders["o1"] = replace(fake_store.orders["o1"], cancellable=False)
+    reply, _ = _say(db, tenant_id, bot, conversation, f"YES {_code(action)}")
+    assert "can no longer be cancelled" in reply.answer
+    assert "not_cancellable" not in reply.answer.lower()
+    assert reply.trace["agent_keep_answer"] is True
+    turn = db.scalars(select(AgentTurn).order_by(AgentTurn.created_at.desc())).first()
+    assert turn is not None and turn.handover_summary is not None
+    assert "#1001" in turn.handover_summary and "NOT_CANCELLABLE" in turn.handover_summary
+
+
+def test_staff_see_the_handover_summary(
+    v2_app: FastAPI, db: Session, fake_store: FakeStore
+) -> None:
+    org = build_org(v2_app, db, "Sum")
+    v2_app.dependency_overrides[get_settings] = lambda: agent_settings()
+    _, bot = make_tenant_bot(db, tenant_id=org.tenant_id)
+    conversation = make_conversation(db, org.tenant_id, bot)
+    enable_agent(db, org.tenant_id, autonomy="supervised", tools=WRITE_TOOLS)
+    summary = "Wants order 1001 today. Checked: still being packed."
+    reply, _ = _say(
+        db,
+        org.tenant_id,
+        bot,
+        conversation,
+        "get me a person",
+        {"handover": "customer_asked", "summary": summary},
+    )
+    assert summary not in reply.answer  # staff only
+    response = org.people["agent"].client.get(
+        f"/api/v1/agent/{org.tenant_id}/conversations/{conversation.id}/turns"
+    )
+    assert response.status_code == 200
+    assert response.json()["items"][0]["handover_summary"] == summary
+
+
+@pytest.mark.parametrize("refused", [False, True])
+def test_plain_yes_through_the_real_channel_turn(
+    client: Any,
+    app: FastAPI,
+    db: Session,
+    monkeypatch: pytest.MonkeyPatch,
+    fake_store: FakeStore,
+    refused: bool,
+) -> None:
+    from pydantic import SecretStr
+
+    import app.chat.conversations as chat_conversations
+    from app.agent.connectors.base import StoreRefused
+    from app.db.models import Bot, Conversation
+    from tests.conftest import build_test_settings
+    from tests.test_channel_events import _connection, _post_received, _run_event
+
+    connection_id, secret = _connection(app, db)
+    bot = db.scalar(select(Bot))
+    assert bot is not None
+    enable_agent(db, bot.tenant_id, autonomy="autonomous", tools=WRITE_TOOLS)
+    script = Script(_order_steps())
+    monkeypatch.setattr(chat_conversations, "default_model", lambda _bot: script)
+    settings = build_test_settings(
+        chat_stub_model=True, agent_enabled=True, agent_signing_key=SecretStr(KEY)
+    )
+    for number, text in enumerate(("2 burger boxes please", "yes")):
+        if refused and text == "yes":
+
+            def refuse(*_a: Any, **_k: Any) -> None:
+                raise StoreRefused("OUT_OF_STOCK")
+
+            monkeypatch.setattr(fake_store, "create_draft_order", refuse)
+        name = f"evt-yes-{number}"
+        _post_received(
+            client, connection_id, secret, event_id=name, external_message_id=name, text=text
+        )
+        _run_event(db, name, settings=settings)
+    said = db.scalars(
+        select(Message.text).where(Message.sender_type == "ai").order_by(Message.created_at)
+    ).all()
+    assert "Reply YES to confirm" in said[0]
+    conversation = db.scalar(select(Conversation))
+    assert conversation is not None
+    db.refresh(conversation)
+    if refused:
+        assert "out of stock now" in said[1]  # not the generic handoff text
+        assert conversation.status == "waiting_human"
+    else:
+        assert "https://shop.example.test/checkout/" in said[1]
+        assert conversation.status != "waiting_human"

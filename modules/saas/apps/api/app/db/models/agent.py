@@ -85,6 +85,8 @@ class AgentTurn(Base):
     reply: Mapped[str | None] = mapped_column(Text)
     outcome: Mapped[str] = mapped_column(Text, nullable=False)
     handover_reason: Mapped[str | None] = mapped_column(Text)
+    # What the customer needs, for the person taking over. Staff only, never sent.
+    handover_summary: Mapped[str | None] = mapped_column(Text)
     model_calls: Mapped[int] = mapped_column(
         Integer, nullable=False, default=0, server_default=text("0")
     )

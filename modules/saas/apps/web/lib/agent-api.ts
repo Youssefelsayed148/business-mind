@@ -56,6 +56,7 @@ export interface AgentTurn {
   mode: string;
   outcome: string;
   handover_reason: string | null;
+  handover_summary?: string | null;
   reply: string | null;
   steps: TurnStep[];
   model_calls: number;

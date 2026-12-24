@@ -652,3 +652,10 @@ Claude Code, throwaway local Postgres 16, `APP_ENV=test`. No app or test code ch
 - 1 location analytics: expects website-only totals; since 2026-12-14 totals count every channel. Probed: location-limited users still see only their locations' conversations.
 - 1 Meta webhook "ignored": a WhatsApp message processor now exists. Probed: with no processor the change is still marked ignored.
 Next, if approved: update the 6 tests that PR #111 does not cover.
+
+## v2 agent made easier for customers (2026-12-24, PR #131)
+Claude Code. Fake store and scripted model only; no real model, store or Meta call.
+- Done: plain "yes" to confirm the only open request; order summaries in Arabic; store refusals in plain words, and no longer overwritten by the generic handoff text; prompt `agent.v2` (one question at a time, no repeated questions, next step); handover summary saved and shown to staff (migration `0060_agent_handover_summary`). The 11 out-of-date tests are fixed too.
+- Checks, throwaway Postgres 16 with pgvector 0.8.6, `APP_ENV=test`: 340 API tests (all agent tests plus handoff, channel events and migrations) passed; migration 0060 up, down, up; ruff and mypy on `app` clean; web typecheck, lint and 6 unit tests passed; `v2-agent.spec.ts` 11 passed in Chromium with a mocked API; frozen Instagram check OK.
+- Not run: the full API and web suites after this change (stopped on the owner's request), Docker, a real model. Whether the new prompt helps real customers is not known until step 2.
+- Next: buttons and options in agent chats (plan sent to the owner); then a real-model trial (needs the owner's model choice and OK); then shadow mode on one organization.

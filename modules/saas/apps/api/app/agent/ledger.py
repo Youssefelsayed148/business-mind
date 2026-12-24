@@ -3,8 +3,10 @@
 * ``propose`` records a proposal with a server-written summary and an idempotency key derived
   from conversation + tool + object + arguments, so the same proposal is never doubled.
 * ``confirm_by_code`` is the customer's confirmation: ``YES 1234`` typed in the same
-  conversation, where 1234 is ``signing.confirm_code(action_id)``. A model step can never
-  confirm. Autonomous: runs at once. Supervised: waits for a staff approval.
+  conversation, where 1234 is ``signing.confirm_code(action_id)``.
+* ``confirm_plain`` accepts a plain "yes" only when one request is open and it was the last
+  thing the customer was sent. Either way it is the customer's own message: a model step can
+  never confirm. Autonomous: runs at once. Supervised: waits for a staff approval.
 * ``execute`` runs the store call once, under a row lock, with the ledger key as the store's
   idempotency key. A timeout after sending becomes ``unknown`` and the store is re-read
   before anything is said; a write is never retried blindly.
@@ -26,7 +28,7 @@ from sqlalchemy.orm import Session as OrmSession
 
 from app.agent import signing
 from app.agent.connectors.base import StoreConnector, StoreError, StoreOutcomeUnknown, StoreRefused
-from app.db.models import AgentAction, Contact, Conversation
+from app.db.models import AgentAction, AgentTurn, Contact, Conversation, Message
 
 PROPOSAL_LIFETIME = timedelta(minutes=10)
 APPROVAL_LIFETIME = timedelta(hours=24)
@@ -34,6 +36,12 @@ APPROVAL_LIFETIME = timedelta(hours=24)
 REPEATABLE = ("place_order", "change_address")
 CONFIRM_WORDS = r"(?:yes|y|ok|okay|confirm|نعم|ايوه|أيوه|اه|تأكيد|موافق)"
 _CONFIRM = re.compile(rf"^\s*{CONFIRM_WORDS}[\s,.:!-]*(\d{{4}})\s*[.!]?\s*$", re.I)
+
+_PLAIN = re.compile(
+    r"^\s*(?:yes|y|yep|yeah|yes please|ok|okay|sure|confirm|confirmed|"
+    r"نعم|[اأ]يوه|[اأ]يوة|[اآ]ه|تمام|موافق|موافقة|تأكيد|تاكيد|[اأ]كيد|ماشي)[\s.,!،]*$",
+    re.I,
+)
 
 
 @dataclass(frozen=True)
@@ -123,6 +131,74 @@ def parse_confirmation(text: str) -> str | None:
     return match.group(1) if match else None
 
 
+def is_plain_yes(text: str) -> bool:
+    return _PLAIN.match(text or "") is not None
+
+
+def open_proposals(
+    db: OrmSession, *, tenant_id: UUID, conversation_id: UUID, now: datetime
+) -> list[AgentAction]:
+    return list(
+        db.scalars(
+            select(AgentAction)
+            .where(
+                AgentAction.tenant_id == tenant_id,
+                AgentAction.conversation_id == conversation_id,
+                AgentAction.status == "proposed",
+                AgentAction.expires_at > now,
+            )
+            .with_for_update()
+        )
+    )
+
+
+def find_plain(
+    db: OrmSession,
+    *,
+    tenant_id: UUID,
+    conversation_id: UUID,
+    visitor_message: Message,
+    now: datetime,
+) -> tuple[AgentAction, str] | None:
+    """The one request a plain "yes" can mean, and the language it was shown in.
+
+    It must be the only open request, shown by the latest agent turn, and that turn's message
+    must be the only thing sent to the customer since (and not known to have failed).
+    """
+    turn = db.scalar(
+        select(AgentTurn)
+        .where(
+            AgentTurn.tenant_id == tenant_id,
+            AgentTurn.conversation_id == conversation_id,
+            AgentTurn.mode != "shadow",
+        )
+        .order_by(AgentTurn.created_at.desc())
+        .limit(1)
+    )
+    shown = [s for s in (turn.steps if turn else []) if s.get("step") == "proposal"]
+    if turn is None or len(shown) != 1:
+        return None
+    sent = db.scalars(
+        select(Message)
+        .where(
+            Message.tenant_id == tenant_id,
+            Message.conversation_id == conversation_id,
+            Message.sender_type != "visitor",
+            Message.created_at >= turn.created_at,
+        )
+        .order_by(Message.created_at)
+        .limit(2)
+    ).all()
+    if len(sent) != 1 or sent[0].sender_type != "ai" or sent[0].delivery_status == "failed":
+        return None
+    if sent[0].created_at >= visitor_message.created_at:
+        return None  # the "yes" was written before the summary was sent
+    waiting = open_proposals(db, tenant_id=tenant_id, conversation_id=conversation_id, now=now)
+    if len(waiting) != 1 or str(waiting[0].id) != shown[0].get("action_id"):
+        return None
+    return waiting[0], str(shown[0].get("language") or "en")
+
+
 def find_by_code(
     db: OrmSession, *, key: str, tenant_id: UUID, conversation_id: UUID, code: str
 ) -> AgentAction | None:
@@ -187,15 +263,30 @@ def confirm_by_code(
         action.status, action.updated_at = "expired", now
         db.flush()
         return Outcome("expired", "confirm_expired"), action
+    return confirm(
+        db, action, via="customer_code", autonomy=autonomy, connector=connector, now=now
+    ), action
+
+
+def confirm(
+    db: OrmSession,
+    action: AgentAction,
+    *,
+    via: str,
+    autonomy: str,
+    connector: StoreConnector | None,
+    now: datetime,
+) -> Outcome:
+    """The customer said yes to this open request. Caller holds the row (FOR UPDATE)."""
     action.status = "confirmed"
-    action.confirmed_via = "customer_code"
+    action.confirmed_via = via
     action.updated_at = now
     if autonomy != "autonomous":
         action.expires_at = now + APPROVAL_LIFETIME
         db.flush()
-        return Outcome("awaiting_approval", "confirm_awaiting_staff"), action
+        return Outcome("awaiting_approval", "confirm_awaiting_staff")
     db.flush()
-    return execute(db, action, connector, now=now), action
+    return execute(db, action, connector, now=now)
 
 
 def execute(

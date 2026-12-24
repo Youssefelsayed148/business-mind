@@ -57,3 +57,9 @@ Agent → Settings: enable, autonomy **shadow**. Drafts appear a few seconds aft
 
 ## Erasure
 Erasing a contact or a conversation also removes their tickets, notes, refund requests, verification records, refs, agent turns and actions (database cascades). Nothing agent-related is kept in the audit beyond tool names, statuses and ids.
+
+## How customers confirm, and what staff see at a handover (2026-12-24)
+- One open request: the customer replies with a plain "yes" ("نعم", "تمام", "ok"). Agent → Actions shows it as `customer_yes`; a typed code shows as `customer_code`.
+- Two or more open requests, for example after changing the quantity: each summary asks for `YES 1234`.
+- A store refusal is told to the customer in plain words. The store's own code is in Agent → Actions only.
+- At a handover, "Agent steps" in the conversation opens with "What the customer needs". It is stored in `agent_turns.handover_summary` and deleted with the conversation.

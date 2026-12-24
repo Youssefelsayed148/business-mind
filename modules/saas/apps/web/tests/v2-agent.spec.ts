@@ -273,6 +273,7 @@ async function mock(
               mode: "shadow",
               outcome: "handover",
               handover_reason: "customer_asked",
+              handover_summary: "Wants order 1001 today <b>x</b>",
               reply: INJECTED,
               steps: [
                 {
@@ -540,11 +541,41 @@ test("inbox: agent steps panel shows steps and a shadow draft as plain text", as
   await expect(panel).toBeVisible();
   await panel.locator("summary").click();
   await expect(panel).toContainText("Handover reason: Customer asked");
+  await expect(panel.getByTestId("agent-handover-summary")).toHaveText(
+    "What the customer needs: Wants order 1001 today <b>x</b>",
+  );
   await expect(panel).toContainText("Order details: Ok");
   await expect(panel).toContainText("Order #1001: shipped");
   await expect(panel).toContainText("Draft (not sent)");
   await expect(panel.getByTestId("agent-reply")).toHaveText(INJECTED);
   await expectNoInjectedHtml(page);
+});
+
+test("inbox: a real handover opens the panel on the summary", async ({
+  page,
+}) => {
+  await mock(page);
+  await page.route("**/conversations/*/turns", (route) =>
+    json(route, {
+      items: [
+        {
+          id: "t2",
+          mode: "supervised",
+          outcome: "handover",
+          handover_reason: "customer_asked",
+          handover_summary: "Wants order 1001 today",
+          reply: null,
+          steps: [],
+          model_calls: 1,
+          visitor_message_id: null,
+          created_at: "2026-12-20T10:00:00Z",
+        },
+      ],
+    }),
+  );
+  await page.goto(`/app/${T}/inbox/${C}`);
+  // Visible without opening anything.
+  await expect(page.getByTestId("agent-handover-summary")).toBeVisible();
 });
 
 test("inbox: agent steps panel is hidden when the endpoint answers 404", async ({

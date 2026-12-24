@@ -179,6 +179,7 @@ def save_turn(
         reply=result.reply,
         outcome=result.outcome,
         handover_reason=result.handover_reason,
+        handover_summary=result.handover_summary or None,
         model_calls=result.model_calls,
     )
     ctx.db.add(turn)

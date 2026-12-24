@@ -180,6 +180,7 @@ def conversation_turns(
                 "mode": t.mode,
                 "outcome": t.outcome,
                 "handover_reason": t.handover_reason,
+                "handover_summary": t.handover_summary,
                 "reply": t.reply,
                 "steps": t.steps,
                 "model_calls": t.model_calls,

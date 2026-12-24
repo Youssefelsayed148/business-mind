@@ -561,7 +561,8 @@ def run_ai_turn(
         settle(db, tenant_id, bot.id, reservation, settings, tokens=0, cost_usd=None, commit=False)
     if decision is not None:
         start_handoff(db, bot=bot, conversation=conversation, decision=decision)
-        ai_message.text = visitor_handoff_reply(bot, reply.language)
+        if not reply.trace.get("agent_keep_answer"):
+            ai_message.text = visitor_handoff_reply(bot, reply.language)
         ai_message.citations = None
         ai_message.can_answer = False
         ai_message.needs_human = True

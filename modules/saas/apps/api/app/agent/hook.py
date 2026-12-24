@@ -267,7 +267,8 @@ def _confirmation_text(outcome: Outcome, action: AgentAction | None, language: s
             return messages.text("action_done_checkout", language, url=url)
         return messages.text("action_done", language, summary=action.summary)
     if outcome.message_key == "action_refused" and action is not None:
-        return messages.text("action_refused", language, code=(action.result_code or "").lower())
+        reason = messages.refusal(action.result_code, language)
+        return messages.text("action_refused", language, reason=reason)
     key = outcome.message_key if outcome.message_key in messages.TEXTS else "action_failed"
     return messages.text(key, language)
 
@@ -308,8 +309,9 @@ def live_reply(
     ctx.knowledge = knowledge_once
 
     code = ledger.parse_confirmation(question)
+    confirmed: tuple[Outcome, AgentAction | None] | None = None
     if code is not None:
-        outcome, action = ledger.confirm_by_code(
+        confirmed = ledger.confirm_by_code(
             db,
             key=ctx.signing_key,
             tenant_id=tenant_id,
@@ -319,6 +321,27 @@ def live_reply(
             connector=ctx.connector,
             now=ctx.now,
         )
+    elif ledger.is_plain_yes(question):
+        found = ledger.find_plain(
+            db,
+            tenant_id=tenant_id,
+            conversation_id=conversation.id,
+            visitor_message=visitor_message,
+            now=ctx.now,
+        )
+        if found is not None:
+            waiting, language = found  # "ok" has no language: answer in the summary's
+            done = ledger.confirm(
+                db,
+                waiting,
+                via="customer_yes",
+                autonomy=agent.autonomy,
+                connector=ctx.connector,
+                now=ctx.now,
+            )
+            confirmed = (done, waiting)
+    if confirmed is not None:
+        outcome, action = confirmed
         if outcome.status != "no_match":
             handover = (
                 f"action_{outcome.status}" if outcome.status in ("failed", "unknown") else None
@@ -327,6 +350,11 @@ def live_reply(
                 reply=_confirmation_text(outcome, action, language),
                 outcome="handover" if handover else "reply",
                 handover_reason=handover,
+                handover_summary=(
+                    f"{action.summary} ({outcome.status}: {action.result_code})"
+                    if handover and action is not None
+                    else ""
+                ),
                 steps=[
                     {
                         "step": "confirm",
@@ -338,7 +366,10 @@ def live_reply(
             turn = save_turn(
                 ctx, result, visitor_message_id=visitor_message.id, mode=agent.autonomy
             )
-            return _reply(result.reply, language, handover=handover, turn_id=turn.id)
+            reply = _reply(result.reply, language, handover=handover, turn_id=turn.id)
+            # Server-written: says what happened to the request, so a handoff keeps it.
+            reply.trace["agent_keep_answer"] = True
+            return reply
         # Not a code for an open request: let the agent handle the message normally.
 
     if _turn_limit_reached(db, settings, tenant_id, conversation.id, ctx.now):
@@ -353,9 +384,16 @@ def live_reply(
     result = run_agent(ctx, question=question, history=history, model=model)
     answer = result.reply
     if result.outcome == "reply":
+        waiting_now = ledger.open_proposals(
+            db, tenant_id=tenant_id, conversation_id=conversation.id, now=ctx.now
+        )
+        key = "proposal_plain" if len(waiting_now) == 1 else "proposal"
         for proposal in result.proposals:
             answer += "\n\n" + messages.text(
-                "proposal", language, summary=proposal["summary"], code=proposal["code"]
+                key, language, summary=proposal["summary"], code=proposal["code"]
+            )
+            result.steps.append(
+                {"step": "proposal", "action_id": proposal["action_id"], "language": language}
             )
     turn = save_turn(ctx, result, visitor_message_id=visitor_message.id, mode=agent.autonomy)
     return _reply(
