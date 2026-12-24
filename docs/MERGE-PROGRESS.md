@@ -643,3 +643,12 @@ Done: reply filter no longer reads dates and store tracking numbers as phone num
 Checks, throwaway local Postgres 16 + pgvector, `APP_ENV=test`: agent tests 266 passed; full API suite 2671 passed, 31 failed, 6 errors. The first scratch cluster used SQL_ASCII, so the 37 were re-run on a UTF-8 cluster: 17 passed, 20 failed, the same 20 as on a clean `origin/main`. ruff, mypy, migration up/down/up, compose script tests, Instagram frozen check: clean. Not run: web suites, anything with Docker containers or on a server.
 In progress: owner review of PR #131.
 Next: handover summary for staff (never saved today); real-model eval tool; platform off switch, fraud handover, per-contact and per-tenant rate limits, confirm buttons; deploy with the agent off, then shadow for one test organization; Shopify development store (S1) and code sender (S2). Owner also has Business Mind optimizations to discuss.
+
+## The 20 known API test failures, explained (2026-12-24)
+Claude Code, throwaway local Postgres 16, `APP_ENV=test`. No app or test code changed.
+- 9 search tests (embedding readiness, hybrid retrieval, RAG evaluation): the scratch server had pgvector 0.6.0. With 0.8.6 they pass, on this branch and on `main`.
+- 5 (migration head, r19 index, tenant route matrix): out of date; draft PR #111 targets them (not re-run with that PR).
+- 4 self-service signup: they do not expect the `meta_native` field in the auth config.
+- 1 location analytics: expects website-only totals; since 2026-12-14 totals count every channel. Probed: location-limited users still see only their locations' conversations.
+- 1 Meta webhook "ignored": a WhatsApp message processor now exists. Probed: with no processor the change is still marked ignored.
+Next, if approved: update the 6 tests that PR #111 does not cover.
