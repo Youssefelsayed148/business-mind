@@ -60,6 +60,11 @@ Erasing a contact or a conversation also removes their tickets, notes, refund re
 
 ## How customers confirm, and what staff see at a handover (2026-12-24)
 - One open request: the customer replies with a plain "yes" ("نعم", "تمام", "ok"). Agent → Actions shows it as `customer_yes`; a typed code shows as `customer_code`.
-- Two or more open requests, for example after changing the quantity: each summary asks for `YES 1234`.
+- Buttons under every order summary: **Yes / Change it / No**. A tapped Yes shows as `customer_button`. Each button belongs to one request, so it works when several are open; typing `YES 1234` also works.
+- **No** closes the request (`expired`, result `DECLINED`). **Change it** also closes it (`CHANGE_ASKED`) and asks what to change; the new version is a new request with its own buttons. After Yes, both answer that it is too late and offer the team.
+- Choices (size, product, which order) also appear as buttons. Tapping one only sends its text to the agent; it can never confirm a request, even if the choice says "Yes".
+- Where buttons appear: website; WhatsApp and Messenger accounts connected directly to Business Mind (`mode = native`, `META_NATIVE_ENABLED`). Everywhere else (Instagram, and accounts still sent through Many) the customer gets a numbered list and replies with the number.
+- On the website, replies of a live agent appear in one piece instead of word by word, so its internal steps are never shown.
+- Before relying on them: send one order through your own WhatsApp and Messenger and tap each button. They are only tested against a fake Meta so far.
 - A store refusal is told to the customer in plain words. The store's own code is in Agent → Actions only.
 - At a handover, "Agent steps" in the conversation opens with "What the customer needs". It is stored in `agent_turns.handover_summary` and deleted with the conversation.

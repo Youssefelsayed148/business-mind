@@ -856,7 +856,8 @@ def test_plain_yes_through_the_real_channel_turn(
     said = db.scalars(
         select(Message.text).where(Message.sender_type == "ai").order_by(Message.created_at)
     ).all()
-    assert "Reply YES to confirm" in said[0]
+    # An account connected through Many has no buttons: numbered list, and "yes" still works.
+    assert said[0].endswith("Reply with a number:\n1. Yes\n2. Change it\n3. No")
     conversation = db.scalar(select(Conversation))
     assert conversation is not None
     db.refresh(conversation)

@@ -17,7 +17,7 @@ from uuid import UUID
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session as OrmSession
 
-from app.agent import ledger, messages, prompts, store, verification
+from app.agent import ledger, messages, options, prompts, store, verification
 from app.agent.context import AgentContext
 from app.agent.ledger import Outcome
 from app.agent.loop import AgentResult, run_agent, save_turn
@@ -243,6 +243,7 @@ def _reply(
     *,
     handover: str | None,
     turn_id: UUID | None,
+    buttons: list[options.Option] | None = None,
 ) -> ChatReply:
     from app.chat.service import ChatReply
 
@@ -252,6 +253,7 @@ def _reply(
         needs_human=handover is not None,
         language=language,
         kind="agent_handover" if handover else "answer",
+        options=buttons or None,
         trace={
             "agent": True,
             "agent_turn_id": str(turn_id) if turn_id else None,
@@ -286,9 +288,16 @@ def live_reply(
     language: str,
     model: ChatModel,
     knowledge: Callable[[str], ChatReply | None],
+    option_id: str | None = None,
 ) -> ChatReply:
     agent = settings_for(db, settings, tenant_id)
     assert agent is not None and agent.autonomy in ("supervised", "autonomous")
+    if option_id is not None:
+        chosen = options.resolve(db, conversation, option_id)
+    else:
+        chosen = options.typed(db, conversation, visitor_message, question)
+    if chosen is not None:
+        question, language = str(chosen["label"]), str(chosen["lang"])
     ctx = build_context(
         db,
         settings,
@@ -310,7 +319,22 @@ def live_reply(
 
     code = ledger.parse_confirmation(question)
     confirmed: tuple[Outcome, AgentAction | None] | None = None
-    if code is not None:
+    button = options.action_choice(chosen) if chosen is not None else None
+    if button is not None:
+        tapped = options.answer(db, conversation, button, ctx.now)
+        if tapped is not None and tapped[1] is not None:
+            confirmed = (Outcome(f"button_{tapped[1]}", tapped[1]), tapped[0])
+        elif tapped is not None:
+            done = ledger.confirm(
+                db,
+                tapped[0],
+                via="customer_button",
+                autonomy=agent.autonomy,
+                connector=ctx.connector,
+                now=ctx.now,
+            )
+            confirmed = (done, tapped[0])
+    elif code is not None:
         confirmed = ledger.confirm_by_code(
             db,
             key=ctx.signing_key,
@@ -321,7 +345,8 @@ def live_reply(
             connector=ctx.connector,
             now=ctx.now,
         )
-    elif ledger.is_plain_yes(question):
+    elif option_id is None and chosen is None and ledger.is_plain_yes(question):
+        # Never for a tap: a choice the model wrote, even "Yes", confirms nothing.
         found = ledger.find_plain(
             db,
             tenant_id=tenant_id,
@@ -383,11 +408,24 @@ def live_reply(
         return _reply(result.reply, language, handover="turn_rate_limit", turn_id=turn.id)
     result = run_agent(ctx, question=question, history=history, model=model)
     answer = result.reply
+    buttons: list[options.Option] = []
     if result.outcome == "reply":
         waiting_now = ledger.open_proposals(
             db, tenant_id=tenant_id, conversation_id=conversation.id, now=ctx.now
         )
-        key = "proposal_plain" if len(waiting_now) == 1 else "proposal"
+        single = len(result.proposals) == 1
+        tappable = options.has_buttons(db, settings, conversation)
+        if single:
+            shown = next(a for a in waiting_now if str(a.id) == result.proposals[0]["action_id"])
+            buttons = options.confirm_options(shown, language)
+        elif result.choices:
+            buttons = options.choices(result.choices, language)
+        if single and not tappable:
+            key = "proposal_numbers"
+        elif len(waiting_now) == 1:
+            key = "proposal_plain"
+        else:
+            key = "proposal_tap" if single else "proposal"
         for proposal in result.proposals:
             answer += "\n\n" + messages.text(
                 key, language, summary=proposal["summary"], code=proposal["code"]
@@ -395,10 +433,14 @@ def live_reply(
             result.steps.append(
                 {"step": "proposal", "action_id": proposal["action_id"], "language": language}
             )
+        if buttons and not tappable:
+            buttons, listed = options.as_numbers(buttons)
+            answer += "\n" + listed
     turn = save_turn(ctx, result, visitor_message_id=visitor_message.id, mode=agent.autonomy)
     return _reply(
         answer,
         language,
         handover=result.handover_reason if result.outcome == "handover" else None,
         turn_id=turn.id,
+        buttons=buttons,
     )

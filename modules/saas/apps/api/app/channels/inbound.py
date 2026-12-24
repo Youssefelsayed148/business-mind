@@ -402,6 +402,13 @@ def _handle_received(
             db.commit()
             return
         existing.external_contact_id = recipient
+    option_id = payload.get("option_id")
+    if existing is not None and option_id is not None and payload.get("type") == "text":
+        from app.agent.options import resolve
+
+        tapped = resolve(db, existing, option_id)
+        if tapped is not None:
+            payload = {**payload, "text": tapped["label"]}  # apps shorten long button titles
     bot_language = (
         str(bot.config.get("default_language", "en")) if isinstance(bot.config, dict) else "en"
     )
@@ -420,6 +427,7 @@ def _handle_received(
             question=str(payload.get("text", "")),
             supported=payload.get("type") == "text",
             settings=settings,
+            option_id=option_id if isinstance(option_id, str) else None,
         )
     event.status = "processed"
     event.processed_at = datetime.now(UTC)

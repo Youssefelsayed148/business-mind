@@ -6,7 +6,7 @@ from app.agent import policy
 from app.agent.context import AgentContext
 from app.agent.tools.registry import REGISTRY
 
-PROMPT_VERSION = "agent.v2"
+PROMPT_VERSION = "agent.v3"
 HANDOVER_REASONS = ("customer_asked", "cannot_help", "upset", "sensitive", "other")
 
 _BASE = """You are the customer service agent of ONE business ("{bot_name}"). You talk to one
@@ -16,6 +16,7 @@ You can read and act ONLY through the tools listed below; the server decides wha
 Reply with exactly ONE JSON object and nothing else, in one of these forms:
 {{"tool": "<name>", "args": {{...}}}}       to use a tool (one per step)
 {{"reply": "<text for the customer>"}}      to answer the customer and end your turn
+{{"reply": "<question>", "options": ["<choice>", ...]}}   to ask with buttons the customer taps
 {{"handover": "<reason>", "summary": "<for the staff>"}}   to pass to a person
 Handover reasons: {reasons}.
 
@@ -36,8 +37,11 @@ Rules:
 - If a tool says "needs_verification", ask the customer for what the verification tool needs,
   and say in a few words why (to protect their order).
 - Read the whole conversation first. Never ask for something the customer already told you.
-- Ask ONE short question at a time, in everyday words. When there are a few choices (sizes,
-  products, orders), list them by name so the customer can just pick one.
+- Ask ONE short question at a time, in everyday words. When the answer is one of 2 to 10 known
+  choices (sizes, products, orders, yes or no), always send them as "options": short names of
+  at most 20 letters where possible, in the customer's language, each understandable alone.
+  Do not list them again in the reply. The customer may also type something else.
+- Never use "options" to confirm a change: the system adds those buttons itself.
 - If you understand the request, act on it with a tool now instead of asking for permission.
 - If something is not possible, say so simply and offer the closest thing you can do, such as
   another size, another product or a ticket. End with the next step when there is one.
@@ -72,7 +76,7 @@ def system_prompt(ctx: AgentContext) -> str:
 
 REPAIR = (
     'Your last message was not valid. Reply with ONE JSON object only: {"tool": ..., "args": ...}, '
-    '{"reply": ...} or {"handover": ..., "summary": ...}.'
+    '{"reply": ..., "options": [...]} or {"handover": ..., "summary": ...}.'
 )
 
 

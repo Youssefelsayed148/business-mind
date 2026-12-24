@@ -232,7 +232,7 @@ Exit: an end-to-end walk on staging with the fake store (owner present). Real-mo
 
 ### Phase 4: orders (needs S1, S2)
 - `build_cart`, `confirm_order` (Shopify draft order → checkout link; custom `place_order`), `cancel_order`, `change_address`.
-- Server-built confirm cards: buttons on widget, WhatsApp and Messenger, keyword on Instagram. Each uses the existing outbound path; no frozen file is touched (UNVERIFIED for interactive message support on each channel. To check in phase 4. Text fallback "reply YES 4821" is the default).
+- Server-built confirm cards: buttons on widget, WhatsApp and Messenger, keyword on Instagram. Each uses the existing outbound path; no frozen file is touched (built 2026-12-24, `app/agent/options.py`: website buttons, WhatsApp reply buttons or list, Messenger quick replies, numbered list on Instagram and Many-sent accounts; request shapes checked against Meta's documentation, not yet against live accounts. "YES 4821" still works).
 - Ledger with idempotency, unknown-outcome re-reads, and tenant limits.
 - L2 codes if a sender exists (S2), else L2 tools hand over.
 

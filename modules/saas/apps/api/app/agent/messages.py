@@ -8,6 +8,36 @@ TEXTS: dict[str, dict[str, str]] = {
         "en": "Please check: {summary}\nReply YES to confirm, or tell me what to change.",
         "ar": "يرجى المراجعة: {summary}\nأرسل «نعم» للتأكيد، أو أخبرني بما تريد تغييره.",
     },
+    # Several open requests, on a channel with buttons (each button knows its request).
+    "proposal_tap": {
+        "en": "Please check: {summary}\nTap Yes to confirm, or reply: YES {code}",
+        "ar": "يرجى المراجعة: {summary}\nاضغط «نعم» للتأكيد، أو أرسل: نعم {code}",
+    },
+    # Channels without buttons: a numbered list follows.
+    "proposal_numbers": {
+        "en": "Please check: {summary}\nReply with a number:",
+        "ar": "يرجى المراجعة: {summary}\nأرسل رقم اختيارك:",
+    },
+    "declined": {
+        "en": "No problem, I won't go ahead with it. Can I help with anything else?",
+        "ar": "لا مشكلة، لن أنفذ هذا الطلب. هل أساعدك في شيء آخر؟",
+    },
+    "change_what": {
+        "en": "Sure. What would you like to change?",
+        "ar": "بالتأكيد. ما الذي تريد تغييره؟",
+    },
+    "confirm_closed": {
+        "en": "That request is closed. Tell me if you still want it and I'll prepare it again.",
+        "ar": "تم إغلاق هذا الطلب. أخبرني إذا كنت ما زلت تريده وسأجهزه مرة أخرى.",
+    },
+    "old_button": {
+        "en": "That button is from an older message. Please use the latest one.",
+        "ar": "هذا الزر من رسالة قديمة. يرجى استخدام آخر رسالة.",
+    },
+    "too_late_to_change": {
+        "en": "This request was already confirmed. To stop or change it, ask me for our team.",
+        "ar": "تم تأكيد هذا الطلب من قبل. لإيقافه أو تغييره، اطلب مني تحويلك إلى فريقنا.",
+    },
     # Several open requests: the code says which one.
     "proposal": {
         "en": "Please check: {summary}\nTo confirm, reply: YES {code}\n(valid for 10 minutes)",

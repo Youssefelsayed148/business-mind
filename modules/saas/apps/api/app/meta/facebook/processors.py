@@ -13,7 +13,8 @@ different namespace; linking it to the PSID belongs to the comment-to-DM flow (D
 
 Payload accepted from the webhook receiver (`app/meta/webhooks/facebook.py`, kind `message`):
 `sender_id`, `text`, `message_type` ("text" or "unsupported"), `mid`, `timestamp`.
-Postbacks (kind `postback`) have no processor: Many had no handler for Page postbacks either.
+A tapped agent button (quick reply payload `agent:...`) arrives here as a message with its
+`postback_payload`. Other postbacks (kind `postback`) have no processor: Many had none either.
 """
 
 import hashlib
@@ -113,6 +114,9 @@ def process_message(
         "contact": {},
         "received_at": received_at,
     }
+    tapped = payload.get("postback_payload")
+    if message_type == "text" and isinstance(tapped, str) and tapped.startswith("agent:"):
+        contract["option_id"] = tapped[:100]
     store_contract_event(db, settings, connection, contract)
 
 

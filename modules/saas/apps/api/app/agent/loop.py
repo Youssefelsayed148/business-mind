@@ -12,7 +12,7 @@ import logging
 from dataclasses import dataclass, field
 from typing import Any
 
-from app.agent import policy, prompts, reply_filter
+from app.agent import options, policy, prompts, reply_filter
 from app.agent.connectors.base import StoreError
 from app.agent.context import AgentContext
 from app.agent.sanitize import clean_text, wrap_data
@@ -40,6 +40,7 @@ class AgentResult:
     steps: list[dict[str, Any]] = field(default_factory=list)
     proposals: list[dict[str, Any]] = field(default_factory=list)
     model_calls: int = 0
+    choices: list[str] = field(default_factory=list)
 
 
 def _messages(
@@ -53,6 +54,18 @@ def _messages(
         )
     out.append({"role": "user", "content": clean_text(question, MAX_HISTORY_CHARS)})
     return out
+
+
+def _choices(ctx: AgentContext, labels: tuple[str, ...]) -> list[str]:
+    """The model's choices as button labels, or none when they are not usable."""
+    cleaned = [" ".join(clean_text(label, options.MAX_LABEL).split()) for label in labels]
+    first: dict[str, str] = {}
+    for label in filter(None, cleaned):
+        first.setdefault(label.casefold(), label)
+    unique = list(first.values())
+    if not options.MIN_CHOICES <= len(unique) <= options.MAX_CHOICES:
+        return []
+    return unique if all(reply_filter.check_reply(ctx, label).ok for label in unique) else []
 
 
 def _handover(
@@ -111,6 +124,10 @@ def run_agent(
             result.steps.append({"step": "reply"})
             result.reply = checked.text
             result.proposals = list(ctx.proposals)
+            if not result.proposals:  # a proposal gets the server's own Yes / Change / No
+                result.choices = _choices(ctx, step.options)
+            if result.choices:
+                result.steps.append({"step": "options", "summary": " | ".join(result.choices)})
             return result
 
         # tool step
