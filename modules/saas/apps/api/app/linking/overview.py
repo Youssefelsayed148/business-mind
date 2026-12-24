@@ -62,7 +62,7 @@ def overview(db: Session, tenant_id: UUID, days: int) -> dict[str, Any]:
             "SELECT count(*), "
             "count(*) FILTER (WHERE mode = 'human' OR status = 'waiting_human') "
             "FROM conversations WHERE tenant_id = CAST(:t AS uuid) AND source <> 'playground' "
-            "AND created_at >= :start AND created_at <= :end"
+            "AND NOT automation_only AND created_at >= :start AND created_at <= :end"
         ),
         params,
     ).one()

@@ -57,9 +57,7 @@ def upgrade() -> None:
         sa.Column("message_template", sa.Text(), nullable=False, server_default=sa.text("''")),
         _text("link_url"),
         _int("cooldown_hours", "168"),
-        sa.Column(
-            "delivery_mode", sa.Text(), nullable=False, server_default=sa.text("'instant'")
-        ),
+        sa.Column("delivery_mode", sa.Text(), nullable=False, server_default=sa.text("'instant'")),
         sa.Column(
             "comment_reply_enabled", sa.Boolean(), nullable=False, server_default=sa.text("false")
         ),

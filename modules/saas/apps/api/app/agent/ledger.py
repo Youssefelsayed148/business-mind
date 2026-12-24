@@ -183,7 +183,7 @@ def find_plain(
         .where(
             Message.tenant_id == tenant_id,
             Message.conversation_id == conversation_id,
-            Message.sender_type != "visitor",
+            Message.sender_type.not_in(("visitor", "automation")),
             Message.created_at >= turn.created_at,
         )
         .order_by(Message.created_at)

@@ -413,10 +413,15 @@ export const META_COPY = {
       follow_prompt: "Ask them to follow first",
     } as Record<string, string>,
     modeHint:
-      "Follow first: the commenter gets a card with a button; the message is sent once they follow your account.",
+      "Follow first: the commenter gets a card with your profile link and a button; the message is sent once they follow. People Instagram already confirms as followers get the message at once.",
     followTitle: "Card title",
     followDescription: "Card text",
     followProfileUrl: "Your profile link",
+    followLimit: "Up to 80 characters.",
+    followButtonLabel: "Confirm button text",
+    followButtonHint:
+      "Up to 20 characters. Write it in your customers' language, for example Arabic.",
+    followProfileLabel: "Profile button text",
     followProfileHint: "For example https://instagram.com/youraccount",
     followRequired:
       "The card needs a title, text and profile link before the automation can be turned on.",

@@ -89,6 +89,9 @@ class CommentCampaign(Base):
     follow_prompt_title: Mapped[str | None] = mapped_column(Text)
     follow_prompt_description: Mapped[str | None] = mapped_column(Text)
     follow_prompt_profile_url: Mapped[str | None] = mapped_column(Text)
+    # Button texts on the card; empty means the English defaults in instagram/messaging.py.
+    follow_prompt_button_label: Mapped[str | None] = mapped_column(Text)
+    follow_prompt_profile_label: Mapped[str | None] = mapped_column(Text)
     total_triggers: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     successful_sends: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     failed_sends: Mapped[int] = mapped_column(Integer, nullable=False, default=0)

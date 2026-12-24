@@ -32,7 +32,7 @@ from sqlalchemy.orm import Session as OrmSession
 from app.channels.outbound import SendRetry
 from app.core.config import Settings
 from app.db.models import ChannelConnection, Job, MetaChannelAccount
-from app.meta.automations import service
+from app.meta.automations import recorder, service
 from app.meta.automations.matching import render_template
 from app.meta.automations.models import ChannelComment, CommentCampaign
 from app.meta.credentials import CredentialMissing, read_credential
@@ -417,6 +417,18 @@ def handle_private_reply(db: OrmSession, job: Job, settings: Settings) -> str | 
                 external_id=psid,
             )
         _comment_reply(db, settings, account, comment, campaign)
+        recorder.record(
+            db,
+            account=account,
+            connection=connection,
+            campaign=campaign,
+            comment=comment,
+            recipient_id=psid,
+            kind="message",
+            text=comment.reply_text or "",
+            provider_message_id=result.provider_message_id,
+            with_comment=True,
+        )
         db.commit()
         return None
 

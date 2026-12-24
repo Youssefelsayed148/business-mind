@@ -43,9 +43,11 @@ _AUTOMATION_FIELDS: Properties = {
     "delivery_mode": {"type": "string", "enum": ["instant", "follow_prompt"]},
     "comment_reply_enabled": _BOOL,
     "comment_reply_text": _TEXT,
-    "follow_prompt_title": _TEXT,
-    "follow_prompt_description": _TEXT,
+    "follow_prompt_title": {"type": "string", "maxLength": 80},
+    "follow_prompt_description": {"type": "string", "maxLength": 80},
     "follow_prompt_profile_url": _TEXT,
+    "follow_prompt_button_label": {"type": "string", "maxLength": 20},
+    "follow_prompt_profile_label": {"type": "string", "maxLength": 20},
 }
 
 # No scheduled_at: setting it would schedule the campaign.

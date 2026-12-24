@@ -206,13 +206,26 @@ def list_inbox(
         .correlate(Conversation)
         .scalar_subquery()
     )
+    # The latest comment automation that wrote in the conversation (its label).
+    automation = (
+        select(Message.automation)
+        .where(
+            Message.tenant_id == context.tenant_id,
+            Message.conversation_id == Conversation.id,
+            Message.sender_type == "automation",
+        )
+        .order_by(Message.created_at.desc(), Message.id.desc())
+        .limit(1)
+        .correlate(Conversation)
+        .scalar_subquery()
+    )
     rows = context.db.execute(
-        statement.add_columns(unread_expr, latest_text, contact_name)
+        statement.add_columns(unread_expr, latest_text, contact_name, automation)
         .order_by(Conversation.last_message_at.desc().nullslast(), Conversation.id.desc())
         .limit(limit)
         .offset(offset)
     ).all()
-    ids = [row.id for row, _, _, _ in rows]
+    ids = [row.id for row, *_ in rows]
     tags_by_conversation: dict[UUID, list[str]] = defaultdict(list)
     if ids:
         tag_rows = context.db.execute(
@@ -226,7 +239,7 @@ def list_inbox(
     # P6-05b: connection display name for channel rows (tenant-scoped join).
     connection_ids = {
         row.connection_id
-        for row, _, _, _ in rows
+        for row, *_ in rows
         if row.source == "channel" and row.connection_id is not None
     }
     connection_names: dict[UUID, str] = {}
@@ -261,10 +274,11 @@ def list_inbox(
             "handoff_reason": row.handoff_reason,
             "last_message_at": row.last_message_at.isoformat() if row.last_message_at else None,
             "last_message": text,
+            "automation": label,
             "unread_count": int(count or 0),
             "tags": sorted(tags_by_conversation[row.id]),
         }
-        for row, count, text, name in rows
+        for row, count, text, name, label in rows
     ]
     return {"conversations": conversations, "total": total, "limit": limit, "offset": offset}
 
@@ -563,6 +577,7 @@ def event_stream(
                             str(message.sender_user_id) if message.sender_user_id else None
                         ),
                         "text": message.text,
+                        "automation": message.automation,
                         "created_at": message.created_at.isoformat(),
                     }
                 data = {

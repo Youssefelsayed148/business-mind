@@ -42,6 +42,8 @@ export interface Automation {
   follow_prompt_title?: string | null;
   follow_prompt_description?: string | null;
   follow_prompt_profile_url?: string | null;
+  follow_prompt_button_label?: string | null;
+  follow_prompt_profile_label?: string | null;
   keywords: AutomationKeyword[];
   stats: { triggers: number; sent: number; failed: number };
   created_at: string;
@@ -72,6 +74,8 @@ export interface AutomationInput {
   follow_prompt_title?: string | null;
   follow_prompt_description?: string | null;
   follow_prompt_profile_url?: string | null;
+  follow_prompt_button_label?: string | null;
+  follow_prompt_profile_label?: string | null;
 }
 
 export interface AutomationCreateInput extends AutomationInput {
@@ -225,6 +229,22 @@ export async function automationConflicts(
   );
   return result?.items ?? [];
 }
+
+/** Plain words for the follow-card steps of the run log; other actions show as they are. */
+export const LOG_ACTIONS: Record<string, string> = {
+  follow_prompt_queued: "Follow card queued",
+  follow_prompt_sent: "Follow card sent",
+  follow_prompt_awaiting_tap: "Waiting for the button tap",
+  follow_check_postback_received: "Button tapped, checking the follow",
+  follow_confirmed_delivering: "Follow confirmed",
+  already_following_delivered: "Already a follower: message sent without a card",
+  follow_not_confirmed_reprompted: "Not following yet: card sent again",
+  follow_check_no_answer_reprompted:
+    "Instagram did not say whether they follow: card sent again",
+  follow_reprompt_failed: "The card could not be sent again",
+  final_delivery_sent: "Message sent",
+  final_delivery_failed: "The message could not be sent after the follow",
+};
 
 /** Plain words for why a simulated comment would not be answered right now. */
 export const SIMULATION_BLOCKERS: Record<string, string> = {

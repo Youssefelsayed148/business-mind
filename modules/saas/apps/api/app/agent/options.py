@@ -121,7 +121,7 @@ def typed(
         .where(
             Message.tenant_id == conversation.tenant_id,
             Message.conversation_id == conversation.id,
-            Message.sender_type != "visitor",
+            Message.sender_type.not_in(("visitor", "automation")),
             Message.created_at < visitor_message.created_at,
         )
         .order_by(Message.created_at.desc())

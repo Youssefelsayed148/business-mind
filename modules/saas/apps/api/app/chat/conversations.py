@@ -41,6 +41,7 @@ from app.db.models import (
     Message,
     UsageEvent,
 )
+from app.db.models.chat import begin_if_automation_only
 from app.inbox.events import add_inbox_event
 from app.inbox.handoff import (
     HandoffDecision,
@@ -253,6 +254,7 @@ def append_message(
             message_id=message.id,
             event_type="message.created",
         )
+    begin_if_automation_only(conversation, now)
     conversation.last_message_at = now
     conversation.updated_at = now
     db.add(conversation)
