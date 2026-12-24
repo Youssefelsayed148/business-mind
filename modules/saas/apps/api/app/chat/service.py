@@ -18,6 +18,7 @@ import logging
 import re
 from collections.abc import Callable
 from dataclasses import dataclass, field
+from typing import Any
 from uuid import UUID
 
 from sqlalchemy import select
@@ -145,6 +146,8 @@ class ChatReply:
     condensed_question: str | None = None
     used_fallback: bool = False  # cross-language retrieval fallback
     trace: dict[str, object] = field(default_factory=dict)
+    # v2 agent only: buttons or choices to show under the answer.
+    options: list[dict[str, Any]] | None = None
 
 
 def _support_contact(bot: Bot) -> str:

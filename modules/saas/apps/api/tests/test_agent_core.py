@@ -423,6 +423,42 @@ def test_api_turns_are_tenant_scoped(v2_app: FastAPI, db: Session) -> None:
 # --- end to end through the real channel turn ----------------------------------------------
 
 
+def _run_shadow_jobs(db: Session, settings: Any, monkeypatch: Any, script: Script) -> None:
+    from app.jobs.queue import claim_job
+    from app.jobs.runner import execute_claimed_job
+
+    monkeypatch.setattr("app.chat.models.default_model", lambda _bot: script)
+    worker = settings.model_copy(update={"worker_job_types": "agent_shadow_turn"})
+    job = claim_job(db, "test-agent-worker", worker)
+    assert job is not None and job.max_attempts == 1
+    execute_claimed_job(db, job, worker, None)  # type: ignore[arg-type]
+    assert job.status == "succeeded", job.error
+    db.expire_all()
+
+
+def test_workers_split_the_job_types(db: Session) -> None:
+    from app.jobs.queue import claim_job, enqueue_job
+    from tests.conftest import build_test_settings
+
+    tenant_id, bot = make_tenant_bot(db)
+    settings = build_test_settings()
+    enqueue_job(
+        db,
+        tenant_id=tenant_id,
+        bot_id=bot.id,
+        job_type="agent_shadow_turn",
+        payload={},
+        created_by=None,
+        settings=settings,
+    )
+    db.commit()
+    main = settings.model_copy(update={"worker_exclude_job_types": "agent_shadow_turn"})
+    assert claim_job(db, "main", main) is None
+    agent = settings.model_copy(update={"worker_job_types": "agent_shadow_turn"})
+    claimed = claim_job(db, "agent", agent)
+    assert claimed is not None and claimed.type == "agent_shadow_turn"
+
+
 def test_shadow_runs_inside_a_real_channel_turn_and_never_changes_the_reply(
     client: Any, app: FastAPI, db: Session, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -457,7 +493,10 @@ def test_shadow_runs_inside_a_real_channel_turn_and_never_changes_the_reply(
         client, connection_id, secret, event_id="evt-agent", external_message_id="msg-agent"
     )
     _run_event(db, "evt-agent", settings=settings)
+    # The reply is stored before the agent has run at all.
+    assert script.seen == [] and db.scalar(select(AgentTurn)) is None
     reply = db.scalar(select(Message).where(Message.sender_type == "ai"))
     assert reply is not None and reply.text == "We open at 9."  # the customer got today's answer
+    _run_shadow_jobs(db, settings, monkeypatch, script)
     turn = db.scalar(select(AgentTurn).where(AgentTurn.tenant_id == bot.tenant_id))
     assert turn is not None and turn.mode == "shadow" and turn.reply == "Agent draft: 9 to 5."

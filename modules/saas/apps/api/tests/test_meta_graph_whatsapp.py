@@ -372,3 +372,26 @@ def test_qr_code_endpoints_match_many() -> None:
         ("DELETE", "/pn/message_qrdls/CODE1", {}, None),
     ]
     assert all(c.token_location == "header" for c in mock.calls)
+
+
+def test_send_options_message_uses_buttons_or_a_list() -> None:
+    mock = MockGraphTransport().reply({"messages": [{"id": "w1"}]})
+    _cloud(mock).send_options_message("tok", "pnid", PHONE, "Sure?", [("a", "Yes"), ("b", "No")])
+    sent = mock.last.json
+    assert sent is not None and sent["interactive"]["type"] == "button"
+    assert sent["interactive"]["action"]["buttons"][0] == {
+        "type": "reply",
+        "reply": {"id": "a", "title": "Yes"},
+    }
+    long_label = "Classic Burger Box with extra cheese and fries"
+    mock = MockGraphTransport().reply({"messages": [{"id": "w2"}]})
+    many = [(str(n), long_label if n == 0 else f"Item {n}") for n in range(4)]
+    _cloud(mock).send_options_message("tok", "pnid", PHONE, "أي واحد؟", many)
+    sent = mock.last.json
+    assert sent is not None and sent["interactive"]["type"] == "list"
+    action = sent["interactive"]["action"]
+    assert action["button"] == "اختر" and len(action["sections"][0]["rows"]) == 4
+    assert action["sections"][0]["title"] == "اختر"  # required by the Cloud API
+    first = action["sections"][0]["rows"][0]
+    assert len(first["title"]) <= 24 and first["description"] == long_label
+    assert "description" not in action["sections"][0]["rows"][1]

@@ -636,3 +636,35 @@ Done: the assistant no longer needs or borrows a bot (platform model; analytics 
 Checks, throwaway pgvector PostgreSQL 16 on 127.0.0.1:15595, `APP_ENV=test`: assistant, Many assistant and migration tests 20 passed; quota, metering, migration, tenant, platform, overview, linking, erasure, embedding and RAG files 219 passed, 10 failed; the same 10 fail on the unchanged code. ruff, mypy, web typecheck, lint, logical CSS clean; web unit 111 passed. Playwright and full suites not run.
 Also seen: Divido (agency account) is readable over MCP: no bots, no channels.
 Next: review the docs' wording; owner sets the allowance numbers; deploy (run migrations) when asked.
+
+## v2 agent: review and seven fixes (2026-12-24)
+Claude Code, cloud container, branch `claude/upbeat-hawking-3ewzhk`, draft PR #131. Plan approved by the owner. No Instagram or `backend/` code, no real model, store or Meta call, nothing deployed.
+Done: reply filter no longer reads dates and store tracking numbers as phone numbers; daily order limit checked again when the order runs; a failed action can be confirmed again; a finished order or address change can be repeated; the ledger commits before and after the store call; a turn has a time budget; shadow mode is an `agent_shadow_turn` job on a new `saas-agent-worker` service (migration `0059_agent_shadow_job`).
+Checks, throwaway local Postgres 16 + pgvector, `APP_ENV=test`: agent tests 266 passed; full API suite 2671 passed, 31 failed, 6 errors. The first scratch cluster used SQL_ASCII, so the 37 were re-run on a UTF-8 cluster: 17 passed, 20 failed, the same 20 as on a clean `origin/main`. ruff, mypy, migration up/down/up, compose script tests, Instagram frozen check: clean. Not run: web suites, anything with Docker containers or on a server.
+In progress: owner review of PR #131.
+Next: handover summary for staff (never saved today); real-model eval tool; platform off switch, fraud handover, per-contact and per-tenant rate limits, confirm buttons; deploy with the agent off, then shadow for one test organization; Shopify development store (S1) and code sender (S2). Owner also has Business Mind optimizations to discuss.
+
+## The 20 known API test failures, explained (2026-12-24)
+Claude Code, throwaway local Postgres 16, `APP_ENV=test`. No app or test code changed.
+- 9 search tests (embedding readiness, hybrid retrieval, RAG evaluation): the scratch server had pgvector 0.6.0. With 0.8.6 they pass, on this branch and on `main`.
+- 5 (migration head, r19 index, tenant route matrix): out of date; draft PR #111 targets them (not re-run with that PR).
+- 4 self-service signup: they do not expect the `meta_native` field in the auth config.
+- 1 location analytics: expects website-only totals; since 2026-12-14 totals count every channel. Probed: location-limited users still see only their locations' conversations.
+- 1 Meta webhook "ignored": a WhatsApp message processor now exists. Probed: with no processor the change is still marked ignored.
+Next, if approved: update the 6 tests that PR #111 does not cover.
+
+## v2 agent made easier for customers (2026-12-24, PR #131)
+Claude Code. Fake store and scripted model only; no real model, store or Meta call.
+- Done: plain "yes" to confirm the only open request; order summaries in Arabic; store refusals in plain words, and no longer overwritten by the generic handoff text; prompt `agent.v2` (one question at a time, no repeated questions, next step); handover summary saved and shown to staff (migration `0060_agent_handover_summary`). The 11 out-of-date tests are fixed too.
+- Checks, throwaway Postgres 16 with pgvector 0.8.6, `APP_ENV=test`: 340 API tests (all agent tests plus handoff, channel events and migrations) passed; migration 0060 up, down, up; ruff and mypy on `app` clean; web typecheck, lint and 6 unit tests passed; `v2-agent.spec.ts` 11 passed in Chromium with a mocked API; frozen Instagram check OK.
+- Not run: the full API and web suites after this change (stopped on the owner's request), Docker, a real model. Whether the new prompt helps real customers is not known until step 2.
+- Next: buttons and options (built, next section); then a real-model trial (needs the owner's model choice and OK); then shadow mode on one organization.
+
+## v2 agent buttons and choices (2026-12-24, PR #131)
+Claude Code. Fake store, scripted model and fake Meta only; no real call.
+- Done: Yes / Change it / No under every order summary, and choices (size, product, order) as buttons. Website buttons; WhatsApp reply buttons or list; Messenger quick replies; numbered list on Instagram and on accounts still sent through Many. Typing still works everywhere. Migration `0061_message_options`; prompt `agent.v3`; code in `app/agent/options.py`. How it behaves: `docs/V2-AGENT-RUNBOOK.md`, last section.
+- Changed on purpose: "Change it" closes the old request and a new one is made; website replies of a live agent arrive in one piece, because streaming could have shown its internal knowledge draft.
+- Checks: throwaway Postgres 16 (127.0.0.1, `APP_ENV=test`): 584 API tests passed, run in groups (agent, WhatsApp and Messenger messaging, channel events and sending, website widget, streaming, migrations); migration 0061 up, down, up; ruff and mypy on `app` clean; web typecheck and lint clean; 24 browser tests passed with a mocked API (buttons, widget streaming, agent pages; Arabic at 320px included); frozen Instagram check OK.
+- Not run: full API and web suites, Docker, a real model, real WhatsApp or Messenger buttons. `widget-streaming.spec.ts` "real stack" needs a running API and failed here for that reason only (connection refused on port 8000).
+- PR #131 merged into `main` on the owner's go (2026-12-24). Not deployed yet: the owner runs `docs/V2-AGENT-RUNBOOK.md`, step 1.
+- Next: owner taps each button on their own WhatsApp and Messenger; real-model trial (needs the owner's model choice and OK); shadow mode on one organization.

@@ -331,6 +331,10 @@ class Settings(BaseSettings):
     channel_health_poll_batch: int = Field(default=100, ge=1)
     # E2E/test harness guard: when set, the worker refuses a non-_test database.
     worker_allow_only_test_db: bool = False
+    # Comma separated job types. A worker with WORKER_JOB_TYPES runs only those (and no
+    # maintenance); WORKER_EXCLUDE_JOB_TYPES leaves them to that other worker.
+    worker_job_types: str = ""
+    worker_exclude_job_types: str = ""
 
     @field_validator("chat_openai_fallback_models")
     @classmethod

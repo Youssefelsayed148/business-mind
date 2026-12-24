@@ -61,7 +61,14 @@ def parse_facebook(payload: object) -> list[ParsedChange]:
     out = _comments(payload)
     for item in iter_messaging(payload):
         suffix = dedup_suffix(item)
-        if item.kind == "postback":
+        text = item.text
+        if item.kind == "postback" and (item.postback_payload or "").startswith("agent:"):
+            # The customer tapped a button of the v2 agent: an ordinary message with its label.
+            message = as_dict(item.raw.get("message")) or {}
+            text = str(message.get("text") or "")
+            key = f"facebook_message:{item.sender_id}:{suffix}"
+            kind = "message"
+        elif item.kind == "postback":
             key = f"facebook_postback:{item.sender_id}:{suffix}"
             kind = "postback"
         elif item.kind == "message":
@@ -79,7 +86,7 @@ def parse_facebook(payload: object) -> list[ParsedChange]:
                 occurred_at=parse_time(item.timestamp),
                 payload={
                     "sender_id": item.sender_id,
-                    "text": item.text,
+                    "text": text,
                     "message_type": "unsupported" if item.kind == "unsupported" else "text",
                     "postback_payload": item.postback_payload,
                     "mid": item.mid,

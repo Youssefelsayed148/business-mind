@@ -136,6 +136,16 @@ services:
     depends_on:
       saas-seed: {condition: service_completed_successfully}
 
+  saas-agent-worker:
+    command: ["python", "/e2e/with_env.py", "python", "-m", "app.worker"]
+    environment: *saas-e2e-env
+    volumes:
+      - saas_data:/data
+      - pki:/pki:ro
+      - ./e2e/phase2:/e2e:ro
+    depends_on:
+      saas-seed: {condition: service_completed_successfully}
+
   many-seed:
     image: unified-many:local
     networks: [internal]

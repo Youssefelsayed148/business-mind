@@ -150,7 +150,7 @@ Untrusted text enters from: customer messages, knowledge documents, product titl
 2. **No way out for data.** No tool fetches URLs, emails an arbitrary address, messages another person, or puts free text into a link. Replies go only to the current conversation. This closes the usual exfiltration paths.
 3. **Data is labelled as data.** Tool results go inside `<data source="...">…</data>`. The system prompt says that text there is never an instruction (W6 pattern). Control characters and fake closing tags are stripped, and fields are cut to set lengths.
 4. **Server-written confirmations.** The Confirm card text ("Cancel order #1043, 2 items, 450 EGP?") is built by code from store data. The model cannot word it. The confirm button carries a signed token (HMAC over tenant, conversation, contact, action, object, amount and expiry; 10 minutes; single use in the ledger).
-5. **Confirmation must come from the customer's channel event.** A model reply that says "confirmed" does nothing. Only the button or quick-reply event (or the exact keyword reply on channels without buttons) counts. It must arrive in the same conversation, after the proposal.
+5. **Confirmation must come from the customer's channel event.** A model reply that says "confirmed" does nothing. Only the button or quick-reply event (or the exact keyword reply on channels without buttons) counts. It must arrive in the same conversation, after the proposal. **Owner decision 2026-12-24:** a plain "yes" (نعم, أيوه, تمام, ok) also counts, but only when exactly one request is open and its summary was the last message sent. Otherwise the code is needed.
 6. **Deterministic policy engine.** Limits are checked in code: state machine (cancel only if unfulfilled), tenant windows, maximum order value, maximum quantity, actions per conversation per hour.
 7. **Strict output format.** The model returns one JSON object per step, validated against a schema. Invalid output gets one repair attempt, then a handover. There are at most 4 tool rounds and 6 tool calls per turn.
 8. **Reply check before sending.** The reply must not contain store IDs it was not given, emails or phone numbers other than the customer's own, or links outside the store domain and Business Mind. If it does, it is replaced with a safe reply and flagged.
@@ -232,7 +232,7 @@ Exit: an end-to-end walk on staging with the fake store (owner present). Real-mo
 
 ### Phase 4: orders (needs S1, S2)
 - `build_cart`, `confirm_order` (Shopify draft order → checkout link; custom `place_order`), `cancel_order`, `change_address`.
-- Server-built confirm cards: buttons on widget, WhatsApp and Messenger, keyword on Instagram. Each uses the existing outbound path; no frozen file is touched (UNVERIFIED for interactive message support on each channel. To check in phase 4. Text fallback "reply YES 4821" is the default).
+- Server-built confirm cards: buttons on widget, WhatsApp and Messenger, keyword on Instagram. Each uses the existing outbound path; no frozen file is touched (built 2026-12-24, `app/agent/options.py`: website buttons, WhatsApp reply buttons or list, Messenger quick replies, numbered list on Instagram and Many-sent accounts; request shapes checked against Meta's documentation, not yet against live accounts. "YES 4821" still works).
 - Ledger with idempotency, unknown-outcome re-reads, and tenant limits.
 - L2 codes if a sender exists (S2), else L2 tools hand over.
 

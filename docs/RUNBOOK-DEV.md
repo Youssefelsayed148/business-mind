@@ -171,3 +171,7 @@ docker compose -f docker-compose.unified.yml --env-file .env.unified logs nginx 
 The count must be 0. Limits: nginx's error log still prints the request line of a failed upstream call (it
 appears only on errors), and on the shared VM the host's own Caddy writes its own access log, which this repo does not
 control. Ask the VM owner to drop query strings there too, or accept it in writing.
+
+## Test database requirements (API suite)
+- pgvector 0.8 or newer. Older versions (Ubuntu 24.04 ships 0.6) make 9 search tests fail. The `pgvector/pgvector:pg17` image is fine.
+- A server whose default encoding is UTF-8. With SQL_ASCII the migration tests fail with `TypeError`.

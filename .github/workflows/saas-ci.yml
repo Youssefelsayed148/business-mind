@@ -6,12 +6,9 @@ name: SaaS CI (manual)
 # STATUS: NEVER EXECUTED. GitHub Actions is paused for billing, so every gate stays local.
 #
 # Known deviations from the original workflow:
-#  1. backend: pytest DESELECTS
-#       tests/test_r19_index_migration.py::test_health_lookup_index_roundtrip_and_head_drift
-#     (needs a Unix-socket Postgres under /var/tmp/saas-*; a service container has none).
-#  2. frontend: `npm run format:check` runs with continue-on-error: true
+#  1. frontend: `npm run format:check` runs with continue-on-error: true
 #     (4 files fail it in the original repo too; reported, not fixed).
-#  3. Database names end in _test and REPO_IMPL_DIR is outside the checkout; both jobs end
+#  2. Database names end in _test and REPO_IMPL_DIR is outside the checkout; both jobs end
 #     with a clean-tree check.
 on:
   workflow_dispatch:
@@ -64,12 +61,7 @@ jobs:
       - run: ruff check .
       - run: ruff format --check .
       - run: mypy
-      # test_r19_index_migration needs a Unix-socket Postgres under /var/tmp/saas-*,
-      # which a GitHub service container does not provide (it passes locally with a socket
-      # bridge; see docs/PHASE-1B-RESULTS.md). Deselected here, not hidden: it is listed.
-      - run: >-
-          pytest
-          --deselect tests/test_r19_index_migration.py::test_health_lookup_index_roundtrip_and_head_drift
+      - run: pytest
       - name: Working tree must be clean
         working-directory: ${{ github.workspace }}
         run: |

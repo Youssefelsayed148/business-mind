@@ -39,6 +39,7 @@ WELCOME_JOB = "meta_whatsapp_opt_in_welcome"
 NOT_FORWARDED_TYPES = frozenset({"reaction", "system"})
 # Button payloads owned by a Many/engine flow, not customer text (Many saas_inbound).
 ENGINE_OWNED_PAYLOAD_PREFIXES = ("FOLLOW_CHECK:",)
+AGENT_OPTION_PREFIX = "agent:"  # app/agent/options.py: a tapped agent button
 CONTRACT_STATUSES = frozenset({"sent", "delivered", "read", "failed"})
 
 
@@ -203,6 +204,9 @@ def process_message(
         },
         "received_at": received_at,
     }
+    if text and message.message_type.startswith("interactive_"):
+        if message.keyword_text.startswith(AGENT_OPTION_PREFIX):
+            payload["option_id"] = message.keyword_text[:100]
     store_contract_event(db, settings, connection, payload)
 
 

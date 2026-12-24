@@ -36,8 +36,16 @@ export function AgentStepsPanel({
   }, [tenantId, conversationId, key]);
   const turns = answer?.key === key ? answer.turns : null;
   if (!turns) return null;
+  // A real handover opens the panel, so the summary is the first thing staff see.
+  const handedOver =
+    turns[0]?.mode !== "shadow" && Boolean(turns[0]?.handover_summary);
   return (
-    <details className="context-card agent-steps" data-testid="agent-steps">
+    <details
+      key={key}
+      className="context-card agent-steps"
+      data-testid="agent-steps"
+      open={handedOver}
+    >
       <summary className="context-card-title">
         Agent steps <span className="muted">({turns.length})</span>
       </summary>
@@ -61,6 +69,16 @@ export function AgentStepsPanel({
               {turn.handover_reason && (
                 <p className="agent-turn-line">
                   Handover reason: {humanize(turn.handover_reason)}
+                </p>
+              )}
+              {turn.handover_summary && (
+                <p
+                  dir="auto"
+                  className="agent-turn-line"
+                  data-testid="agent-handover-summary"
+                >
+                  <strong>What the customer needs:</strong>{" "}
+                  {turn.handover_summary}
                 </p>
               )}
               {Array.isArray(turn.steps) && turn.steps.length > 0 && (

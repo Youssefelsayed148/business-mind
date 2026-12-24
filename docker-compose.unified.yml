@@ -208,6 +208,21 @@ services:
     environment:
       <<: *saas-env
       WORKER_HEARTBEAT_FILE: /tmp/worker-heartbeat
+      WORKER_EXCLUDE_JOB_TYPES: agent_shadow_turn
+    command: ["python", "-m", "app.worker"]
+    volumes: [saas_data:/data]
+    depends_on:
+      saas-migrate: {condition: service_completed_successfully}
+
+  # v2 agent drafts (shadow mode) run here so they never hold up channel messages.
+  saas-agent-worker:
+    <<: *saas-image
+    networks: [internal]
+    env_file: *env-file
+    environment:
+      <<: *saas-env
+      WORKER_HEARTBEAT_FILE: /tmp/worker-heartbeat
+      WORKER_JOB_TYPES: agent_shadow_turn
     command: ["python", "-m", "app.worker"]
     volumes: [saas_data:/data]
     depends_on:

@@ -318,6 +318,8 @@ class Message(Base):
     # AI turns only: validated citations [{"chunk_id","title","heading",
     # "source_url","page_ref"}] produced by the chat service contract.
     citations: Mapped[list[dict[str, Any]] | None] = mapped_column(JSONB)
+    # v2 agent only: buttons or choices under this message (app/agent/options.py).
+    options: Mapped[list[dict[str, Any]] | None] = mapped_column(JSONB(none_as_null=True))
     can_answer: Mapped[bool | None] = mapped_column(Boolean)
     needs_human: Mapped[bool] = mapped_column(
         Boolean, nullable=False, default=False, server_default=sa_text("false")

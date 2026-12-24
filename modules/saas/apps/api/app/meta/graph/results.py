@@ -117,3 +117,8 @@ def send_result_from_response(
         provider_message_id=provider_id if isinstance(provider_id, str) else None,
         raw_response=body,
     )
+
+
+def shorten(label: str, limit: int) -> str:
+    """A button title within Meta's length limit; the full label is found by the button id."""
+    return label if len(label) <= limit else label[: limit - 1].rstrip() + "…"

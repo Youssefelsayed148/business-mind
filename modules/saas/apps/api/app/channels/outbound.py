@@ -132,6 +132,9 @@ def enqueue_message(
         return
     parts = split_reply(message.text, conversation.channel)
     message.text = parts[0]
+    options = message.options
+    if len(parts) > 1:
+        message.options = None  # buttons go under the last part
     previous_id: UUID | None = None
     for index, text in enumerate(parts):
         part = message
@@ -144,6 +147,7 @@ def enqueue_message(
                 sender_user_id=message.sender_user_id,
                 text=text,
                 citations=message.citations,
+                options=options if index == len(parts) - 1 else None,
                 can_answer=message.can_answer,
                 needs_human=message.needs_human,
                 created_at=message.created_at + timedelta(microseconds=index),

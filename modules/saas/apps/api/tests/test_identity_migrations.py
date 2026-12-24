@@ -67,8 +67,11 @@ def test_single_head_chains_on_previous_head() -> None:
     config = Config(API_DIR / "alembic.ini")
     config.set_main_option("script_location", str(API_DIR / "alembic"))
     script = ScriptDirectory.from_config(config)
-    assert script.get_heads() == ["0040_onboarding_state"]
-    chain = [rev.revision for rev in script.walk_revisions()][5:10]
+    heads = script.get_heads()
+    assert len(heads) == 1, f"migration history has diverged: {heads}"
+    # Read down from 0035, so migrations added later do not move this window.
+    revisions = script.iterate_revisions("0035_invitation_locations", "base")
+    chain = [rev.revision for rev in revisions][:5]
     assert chain == [
         "0035_invitation_locations",
         "0034_roles_backfill",

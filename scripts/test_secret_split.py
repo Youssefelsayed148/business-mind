@@ -51,7 +51,7 @@ UNIFIED = {
     "UNIFIED_ONLY_CANARY": "sentinel-unified-only",
 }
 MANY_SERVICES = ("many-api", "many-worker", "many-beat", "many-migrate")
-SAAS_SERVICES = ("saas-api", "saas-worker", "saas-migrate")
+SAAS_SERVICES = ("saas-api", "saas-worker", "saas-agent-worker", "saas-migrate")
 NO_SECRET_SERVICES = ("pg15", "pg17", "nginx", "many-dashboard", "saas-web", "redis")
 
 

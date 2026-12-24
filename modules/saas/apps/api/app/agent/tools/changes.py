@@ -1,7 +1,8 @@
 """Order changes (design phase 4): place_order, cancel_order, change_address.
 
 Tools only PROPOSE. The proposal summary is written here from store data, never from model
-text; the customer confirms with ``YES <code>`` (ledger.confirm_by_code). The store call runs
+text; the customer confirms with a plain "yes" when it is the only open request and was the
+last thing they were sent, else with ``YES <code>`` (ledger.confirm_*). The store call runs
 in the executors below with the ledger's idempotency key. The customer id is bound into the
 action at proposal time, so execution never depends on who is chatting later.
 Shadow mode proposes nothing (outcome ``shadow_skipped``). Business limits are checked here.
@@ -14,13 +15,14 @@ from decimal import Decimal
 from typing import Any
 
 from sqlalchemy import func, select
+from sqlalchemy.orm import Session as OrmSession
 
-from app.agent import ledger, policy, refs, signing
+from app.agent import ledger, messages, policy, refs, signing
 from app.agent.connectors.base import Address, CartLine, StoreConnector
 from app.agent.context import L0, L2, AgentContext
 from app.agent.tools.base import Arg, Tool, ToolResult
 from app.agent.tools.orders import owned_order
-from app.db.models import AgentAction
+from app.db.models import AgentAction, AgentSettings
 
 DEFAULT_MAX_ITEMS = 20
 DEFAULT_ORDERS_PER_DAY = 3
@@ -39,8 +41,8 @@ def _proposal(ctx: AgentContext, action: AgentAction) -> ToolResult:
         {
             "proposed": True,
             "summary": action.summary,
-            "note": "The system shows the customer this summary and how to confirm. Do not "
-            "say it is done. Ask them to confirm with the code shown.",
+            "note": "The system adds this summary and how to confirm under your reply. Do not "
+            "repeat it and do not say it is done. Write one short friendly sentence.",
         },
         f"proposed {action.tool}",
     )
@@ -151,9 +153,12 @@ def _place_order(ctx: AgentContext, args: dict[str, Any]) -> ToolResult:
     max_value = policy.limit_decimal(ctx, "max_order_value")
     if max_value is not None and total > max_value:
         return ToolResult("refused", {"error": "over_value_limit"}, "max value", "order_over_limit")
-    summary = (
-        f"Place an order: {', '.join(summary_parts)}. Total {total:.2f} {currency} before "
-        "delivery. You will get a secure checkout link to pay."
+    summary = messages.summary(
+        "place_order",
+        ctx.language,
+        items=", ".join(summary_parts),
+        total=f"{total:.2f}",
+        currency=currency,
     )
     stored = {"customer_id": ctx.verification.customer_id, "lines": lines}
     return _propose(ctx, "place_order", None, None, stored, summary)
@@ -178,6 +183,32 @@ def _reread_place(connector: StoreConnector, action: AgentAction) -> bool:
     # Draft creation is idempotent on the key: asking again returns the same draft or makes it.
     _run_place(connector, action)
     return True
+
+
+def _check_order_limit(db: OrmSession, action: AgentAction, now: datetime) -> str | None:
+    """The daily order limit again at execution: several proposals may be waiting."""
+    ledger.lock_customer(db, action)
+    agent = db.get(AgentSettings, action.tenant_id)
+    raw = (agent.limits or {}).get("orders_per_contact_day") if agent is not None else None
+    limit = raw if isinstance(raw, int) and raw >= 0 else DEFAULT_ORDERS_PER_DAY
+    same_customer = (
+        AgentAction.contact_id == action.contact_id
+        if action.contact_id is not None
+        else AgentAction.conversation_id == action.conversation_id
+    )
+    placed = db.scalar(
+        select(func.count())
+        .select_from(AgentAction)
+        .where(
+            AgentAction.tenant_id == action.tenant_id,
+            AgentAction.tool == "place_order",
+            AgentAction.status.in_(("running", "done", "unknown")),
+            AgentAction.updated_at > now - timedelta(days=1),
+            AgentAction.id != action.id,
+            same_customer,
+        )
+    )
+    return "order_limit_reached" if int(placed or 0) >= limit else None
 
 
 # --- cancel_order -------------------------------------------------------------------------
@@ -206,7 +237,14 @@ def _cancel(ctx: AgentContext, args: dict[str, Any]) -> ToolResult:
             "refused", {"error": "outside_cancel_window", "hours": window}, "outside window"
         )
     items = sum(ln.quantity for ln in order.lines)
-    summary = f"Cancel order #{order.number} ({items} items, {order.total:.2f} {order.currency})."
+    summary = messages.summary(
+        "cancel_order",
+        ctx.language,
+        number=order.number,
+        count=str(items),
+        total=f"{order.total:.2f}",
+        currency=order.currency,
+    )
     stored = {"customer_id": ctx.verification.customer_id, "order_id": order.id}
     return _propose(ctx, "cancel_order", "order", order.id, stored, summary)
 
@@ -245,7 +283,7 @@ def _change_address(ctx: AgentContext, args: dict[str, Any]) -> ToolResult:
     address = {k: (args.get(k) or "").strip() for k in ADDRESS_FIELDS}
     address["country"] = country
     shown = ", ".join(v for k, v in address.items() if v and k != "phone")
-    summary = f"Change the delivery address of order #{order.number} to: {shown}."
+    summary = messages.summary("change_address", ctx.language, number=order.number, address=shown)
     stored = {"customer_id": ctx.verification.customer_id, "order_id": order.id, "address": address}
     return _propose(ctx, "change_address", "order", order.id, stored, summary)
 
@@ -285,6 +323,7 @@ def _reread_address(connector: StoreConnector, action: AgentAction) -> bool:
     )
 
 
+ledger.CHECKS["place_order"] = _check_order_limit
 ledger.EXECUTORS.update(
     {
         "place_order": (_run_place, _reread_place),

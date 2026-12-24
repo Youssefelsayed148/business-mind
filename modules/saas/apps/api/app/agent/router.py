@@ -8,13 +8,13 @@ Message text is never in the audit; the turn log holds steps without customer te
 
 from __future__ import annotations
 
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Annotated, Any, Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel, ConfigDict, Field
-from sqlalchemy import select
+from sqlalchemy import case, select
 from sqlalchemy.orm import Session as OrmSession
 
 from app.agent import policy
@@ -42,6 +42,7 @@ CurrentSettings = Annotated[Settings, Depends(get_settings)]
 CurrentUser = Annotated[User, Depends(cookies.get_current_user)]
 CsrfOk = Annotated[None, Depends(cookies.require_csrf)]
 
+STUCK_AFTER = timedelta(minutes=5)
 LIMIT_KEYS = ("max_order_value", "max_items", "cancel_window_hours", "orders_per_contact_day")
 
 
@@ -179,6 +180,7 @@ def conversation_turns(
                 "mode": t.mode,
                 "outcome": t.outcome,
                 "handover_reason": t.handover_reason,
+                "handover_summary": t.handover_summary,
                 "reply": t.reply,
                 "steps": t.steps,
                 "model_calls": t.model_calls,
@@ -199,10 +201,16 @@ def list_actions(
     status: str | None = None,
 ) -> dict[str, Any]:
     tenant, _ = gate(db, settings, user, tenant_id, "inbox.read")
-    query = select(AgentAction).where(AgentAction.tenant_id == tenant.id)
+    # A row left "running" (the process died during the store call) has an unknown outcome.
+    stale = datetime.now(UTC) - STUCK_AFTER
+    shown = case(
+        ((AgentAction.status == "running") & (AgentAction.updated_at < stale), "unknown"),
+        else_=AgentAction.status,
+    )
+    query = select(AgentAction, shown).where(AgentAction.tenant_id == tenant.id)
     if status is not None:
-        query = query.where(AgentAction.status == status)
-    rows = db.scalars(query.order_by(AgentAction.created_at.desc()).limit(100)).all()
+        query = query.where(shown == status)
+    rows = db.execute(query.order_by(AgentAction.created_at.desc()).limit(100)).all()
     return {
         "items": [
             {
@@ -210,13 +218,13 @@ def list_actions(
                 "conversation_id": str(a.conversation_id),
                 "tool": a.tool,
                 "summary": a.summary,
-                "status": a.status,
+                "status": shown_status,
                 "result_code": a.result_code,
                 "confirmed_via": a.confirmed_via,
                 "created_at": a.created_at.isoformat(),
                 "updated_at": a.updated_at.isoformat(),
             }
-            for a in rows
+            for a, shown_status in rows
         ]
     }
 
@@ -306,8 +314,6 @@ def agent_stats(
     days: int = 7,
 ) -> dict[str, Any]:
     """Monitoring (design phase 6): turns, outcomes, handover reasons, actions by status."""
-    from datetime import timedelta
-
     from sqlalchemy import func
 
     tenant, _ = gate(db, settings, user, tenant_id, "analytics.read")

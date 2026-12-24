@@ -19,6 +19,7 @@ class Step:
     args: dict[str, Any] = field(default_factory=dict)
     text: str = ""
     reason: str = ""
+    options: tuple[str, ...] = ()
 
 
 class InvalidStep(Exception):
@@ -43,10 +44,17 @@ def parse(raw: str) -> Step:
         if not isinstance(args, dict):
             raise InvalidStep("bad args")
         return Step("tool", tool=data["tool"], args=args)
-    if keys == {"reply"}:
+    if "reply" in keys and keys <= {"reply", "options"}:
         if not isinstance(data["reply"], str) or not data["reply"].strip():
             raise InvalidStep("bad reply")
-        return Step("reply", text=data["reply"])
+        raw_options = data.get("options")
+        # Bad choices never lose the reply: they are left out (loop.py checks the rest).
+        labels = raw_options if isinstance(raw_options, list) else []
+        return Step(
+            "reply",
+            text=data["reply"],
+            options=tuple(label for label in labels if isinstance(label, str)),
+        )
     if "handover" in keys and keys <= {"handover", "summary"}:
         reason = data["handover"]
         if reason not in HANDOVER_REASONS:
