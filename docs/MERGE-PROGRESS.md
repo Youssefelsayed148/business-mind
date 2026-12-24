@@ -636,3 +636,10 @@ Done: the assistant no longer needs or borrows a bot (platform model; analytics 
 Checks, throwaway pgvector PostgreSQL 16 on 127.0.0.1:15595, `APP_ENV=test`: assistant, Many assistant and migration tests 20 passed; quota, metering, migration, tenant, platform, overview, linking, erasure, embedding and RAG files 219 passed, 10 failed; the same 10 fail on the unchanged code. ruff, mypy, web typecheck, lint, logical CSS clean; web unit 111 passed. Playwright and full suites not run.
 Also seen: Divido (agency account) is readable over MCP: no bots, no channels.
 Next: review the docs' wording; owner sets the allowance numbers; deploy (run migrations) when asked.
+
+## v2 agent: review and seven fixes (2026-12-24)
+Claude Code, cloud container, branch `claude/upbeat-hawking-3ewzhk`, draft PR #131. Plan approved by the owner. No Instagram or `backend/` code, no real model, store or Meta call, nothing deployed.
+Done: reply filter no longer reads dates and store tracking numbers as phone numbers; daily order limit checked again when the order runs; a failed action can be confirmed again; a finished order or address change can be repeated; the ledger commits before and after the store call; a turn has a time budget; shadow mode is an `agent_shadow_turn` job on a new `saas-agent-worker` service (migration `0059_agent_shadow_job`).
+Checks, throwaway local Postgres 16 + pgvector, `APP_ENV=test`: agent tests 266 passed; full API suite 2671 passed, 31 failed, 6 errors. The first scratch cluster used SQL_ASCII, so the 37 were re-run on a UTF-8 cluster: 17 passed, 20 failed, the same 20 as on a clean `origin/main`. ruff, mypy, migration up/down/up, compose script tests, Instagram frozen check: clean. Not run: web suites, anything with Docker containers or on a server.
+In progress: owner review of PR #131.
+Next: handover summary for staff (never saved today); real-model eval tool; platform off switch, fraud handover, per-contact and per-tenant rate limits, confirm buttons; deploy with the agent off, then shadow for one test organization; Shopify development store (S1) and code sender (S2). Owner also has Business Mind optimizations to discuss.
