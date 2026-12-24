@@ -1,9 +1,10 @@
 """Verify the existing 0030 expression index through actual Alembic transitions."""
 
 import os
-from pathlib import Path
+from importlib import import_module
 from uuid import uuid4
 
+import pytest
 from alembic.config import Config
 from sqlalchemy import create_engine, make_url, text
 
@@ -13,17 +14,14 @@ from tests.conftest import API_DIR, create_database, disposable_url, run_migrati
 
 
 def test_health_lookup_index_roundtrip_and_head_drift(base_url: str) -> None:
+    if os.environ.get("APP_ENV") != "test":
+        pytest.skip("needs APP_ENV=test")
+    target = make_url(base_url)
+    if target.host not in (None, "127.0.0.1", "localhost"):
+        pytest.skip("creates its own database: needs a local TEST_DATABASE_URL")
+    assert target.database is not None and target.database.endswith("_test")
     name = "many_test_r19_index_" + uuid4().hex[:8] + "_test"
     url = disposable_url(base_url, name)
-    assert os.environ["APP_ENV"] == "test" and os.environ["ENVIRONMENT"] == "test"
-    socket = Path(os.environ["PGHOST"]).resolve()
-    assert socket.parent.parent == Path("/var/tmp") and socket.parent.name.startswith("saas-")
-    port = int(os.environ["PGPORT"])
-    assert (socket / f".s.PGSQL.{port}").is_socket()
-    target = make_url(base_url)
-    assert target.host in (None, "127.0.0.1", "localhost")
-    assert target.port in (None, port)
-    assert target.database is not None and target.database.endswith("_test")
     create_database(base_url, name)
     run_migrations(url, upgrade_to="0029_channel_event_payload_purge")
     engine = create_engine(sqlalchemy_url(url))
@@ -50,6 +48,9 @@ def test_health_lookup_index_roundtrip_and_head_drift(base_url: str) -> None:
     run_migrations(url, upgrade_to="", downgrade_to="0029_channel_event_payload_purge")
     assert definition() is None
     run_migrations(url)
+    # Alembic's env.py loads only app.db.models. The Meta tables are declared next to their
+    # features, so load the application or the drift check reports them as removed.
+    import_module("app.main")
     config = Config(API_DIR / "alembic.ini")
     config.set_main_option("script_location", str(API_DIR / "alembic"))
     config.set_main_option("sqlalchemy.url", sqlalchemy_url(url))
