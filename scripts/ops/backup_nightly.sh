@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Nightly backup of both databases, with a check and optional pruning. Meant for a systemd timer
+# Nightly backup of the database, with a check and optional pruning. Meant for a systemd timer
 # (ops/systemd/) or cron. Writes nothing to stdout except progress lines (journald keeps them).
 #
 #   scripts/ops/backup_nightly.sh --target DIR [--keep-days N] [--min-keep M] [--offsite-cmd CMD]

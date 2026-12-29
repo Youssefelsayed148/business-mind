@@ -38,9 +38,9 @@ STUB
 chmod +x "$W/bin/docker"
 PATH="$W/bin:$PATH" bash "$HERE/backup_all.sh" --target "$W/out" > "$W/o3.txt"; check "stub backup exits 0" "$?" 0
 d="$(ls -d "$W"/out/backup_*)"
-for f in SHA256SUMS MANIFEST.txt counts_many.tsv counts_saas.tsv alembic_many.txt alembic_saas.txt; do
+for f in SHA256SUMS MANIFEST.txt counts_saas.tsv alembic_saas.txt; do
   [ -f "$d/$f" ] && check "backup has $f" ok ok || check "backup has $f" missing ok
 done
-check "backup has 2 dumps" "$(ls "$d"/*.dump | wc -l | tr -d ' ')" 2
+check "backup has 1 dump" "$(ls "$d"/*.dump | wc -l | tr -d ' ')" 1
 ( cd "$d" && sha256sum -c SHA256SUMS > /dev/null ); check "checksums verify" "$?" 0
 if [ "$fail" -eq 0 ]; then echo "ALL OK"; else echo "FAILURES"; exit 1; fi

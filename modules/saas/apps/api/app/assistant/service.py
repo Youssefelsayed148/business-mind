@@ -20,8 +20,8 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session as OrmSession
 
 from app.analytics import service as analytics
+from app.assistant import automations as automation_calls
 from app.assistant import docs, signing
-from app.assistant import many as many_calls
 from app.assistant.guide import GUIDE
 from app.chat.providers import ChatModel, ProviderError
 from app.core.config import Settings
@@ -136,7 +136,7 @@ class Turn:
                     "steps": view["steps"],
                     "progress": view["progress"],
                     "email": view["email"],
-                    "channel_workspace_ready": self.tenant.many_workspace_id is not None,
+                    "channel_workspace_ready": self.settings.meta_native_enabled,
                 },
             )
         if name == "search_docs":
@@ -150,7 +150,7 @@ class Turn:
         if name == "list_automations":
             if not self.can_read_automations:
                 return "You do not have access to automations for this person."
-            rows = many_calls.list_automations(
+            rows = automation_calls.list_automations(
                 self.db,
                 self.settings,
                 user=self.user,

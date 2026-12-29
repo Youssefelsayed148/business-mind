@@ -21,13 +21,9 @@ HAVE_COMPOSE = shutil.which("docker") is not None and (
     == 0
 )
 ENV = {
-    "MANY_DB_PASSWORD": "dbm",
     "SAAS_DB_PASSWORD": "dbs",
-    "REDIS_PASSWORD": "a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718",
-    "MANY_HOST": "m.test",
     "SAAS_WEB_HOST": "w.test",
     "SAAS_API_HOST": "a.test",
-    "MANY_PUBLIC_URL": "https://m.test",
     "PKI_DIR": "/pki",
     "EDGE_MODE": "proxied",
 }
@@ -45,7 +41,6 @@ def _render(extra: dict[str, str] | None = None, files: tuple[str, ...] = FILES)
             shutil.copy(REPO / name, root / name)
         env = {**ENV, **(extra or {})}
         (root / ".env.unified").write_text("".join(f"{k}={v}\n" for k, v in env.items()))
-        (root / ".env.many").write_text("JWT_SECRET=x\n")
         (root / ".env.saas").write_text("CHAT_OPENAI_API_KEY=x\n")
         args = ["docker", "compose"]
         for name in files:
@@ -92,8 +87,8 @@ class ProxiedMode(unittest.TestCase):
     def test_internal_tls_between_nginx_and_the_apis_is_unchanged(self) -> None:
         rendered = _render()["services"]
         self.assertEqual(rendered["nginx"]["environment"]["UPSTREAM_SCHEME"], "https")
-        self.assertIn("--ssl-keyfile", rendered["many-api"]["command"])
         self.assertIn("--ssl-keyfile", rendered["saas-api"]["command"])
+        self.assertIn("/pki/saas-api.key", rendered["saas-api"]["command"])
 
     def test_direct_mode_is_untouched_by_the_new_overlay(self) -> None:
         services = _render(files=FILES[:2])["services"]
@@ -108,7 +103,7 @@ class EdgeFilesAndCaddy(unittest.TestCase):
             self.assertRegex(text, r"map \$scheme \$edge_scheme \{ default " + re.escape(expect) + r"; \}")
 
     def test_the_proxied_set_trusts_forwarded_for_only_from_the_proxy(self) -> None:
-        for host in ("many", "web", "api"):
+        for host in ("default", "web", "api"):
             text = (REPO / "nginx/edge/proxied" / f"listen-{host}.conf").read_text()
             trusted = re.findall(r"set_real_ip_from (\S+);", text)
             self.assertEqual(trusted, ["127.0.0.1", "172.16.0.0/12"], host)
@@ -118,7 +113,7 @@ class EdgeFilesAndCaddy(unittest.TestCase):
 
     def test_the_edge_still_tells_backends_https_through_the_variable(self) -> None:
         conf = (REPO / "nginx/unified.conf").read_text()
-        self.assertEqual(conf.count("X-Forwarded-Proto $edge_scheme;"), 3)
+        self.assertEqual(conf.count("X-Forwarded-Proto $edge_scheme;"), 2)
         self.assertNotIn("X-Forwarded-Proto $scheme;", conf)
 
     def test_the_caddy_snippet_passes_host_client_and_scheme_to_loopback_only(self) -> None:
@@ -129,7 +124,6 @@ class EdgeFilesAndCaddy(unittest.TestCase):
             "header_up X-Forwarded-For {remote_host}",
             "header_up X-Forwarded-Proto https",
             "Strict-Transport-Security",
-            "MANY_HOST_HERE",
             "SAAS_WEB_HOST_HERE",
             "SAAS_API_HOST_HERE",
         ):

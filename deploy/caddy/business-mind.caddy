@@ -7,7 +7,7 @@
 # Caddy replaces any X-Forwarded-For a client sent (nothing here marks a client as trusted), and nginx
 # trusts that header only from loopback and the Docker bridge.
 
-MANY_HOST_HERE, SAAS_WEB_HOST_HERE, SAAS_API_HOST_HERE {
+SAAS_WEB_HOST_HERE, SAAS_API_HOST_HERE {
 	header Strict-Transport-Security "max-age=31536000"
 
 	reverse_proxy 127.0.0.1:18080 {

@@ -1,4 +1,4 @@
-# Nightly backup of both databases. Install on the host (paths are examples; adjust once):
+# Nightly backup of the database. Install on the host (paths are examples; adjust once):
 #   sudo cp ops/systemd/business-mind-backup.* /etc/systemd/system/
 #   sudo systemctl daemon-reload && sudo systemctl enable --now business-mind-backup.timer
 # Logs: journalctl -u business-mind-backup.service. NOT RUN on a real host yet (docs/staging/6C).

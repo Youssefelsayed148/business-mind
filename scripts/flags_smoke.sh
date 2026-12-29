@@ -15,7 +15,5 @@ check() {  # check <label> <path>
     *) echo "FAIL $1 -> $code (flags $mode)"; fail=1 ;;
   esac
 }
-check "SSO authorize"      "/api/v1/sso/authorize?state=x&return=http://x"
-check "Many proxy (org)"   "/api/v1/many/orgs/$org/whatsapp/accounts"
 check "Organization summary" "/api/v1/tenants/$org/summary"
 exit $fail

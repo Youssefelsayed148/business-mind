@@ -1,3 +1,5 @@
+> Written before ManyOsirisChat was removed. Steps and names that refer to it no longer apply.
+
 # Phase 6A: edge TLS and internal TLS
 
 Status: **written 2026-11-28; static checks only.** What ran: `scripts/test_edge_tls.py` (8 tests: the private CA really verifies, a wrong service name and a missing CA are refused, the CA key is not in the mounted folder, `nginx -t` accepts `nginx/unified.conf` in the dev mode and in the HTTPS plus verified-upstream mode), `scripts/test_unified_nginx.py` (4 static tests, unchanged), and `docker compose config` for the base file, the e2e overlay and the prod overlay. **Not run:** any container (no Docker engine here), `scripts/dev-up.sh test`, a real certificate request, a real TLS handshake between the services. The first real run is the staging stack (6B). Decisions D1 and D2 were approved as recommended.

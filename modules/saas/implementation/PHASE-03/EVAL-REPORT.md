@@ -1,6 +1,6 @@
 # P3-05 evaluation report (deterministic stub-model run)
 
-Date: 2026-10-16 18:07 · corpus: tests/eval/fixtures (EN + AR pages + Q&A CSV)
+Date: 2026-12-29 19:28 · corpus: tests/eval/fixtures (EN + AR pages + Q&A CSV)
 cases: tests/eval/eval.jsonl
 
 Model: `ExtractiveStubModel` — deterministic, offline, answers extractively
@@ -72,7 +72,7 @@ reply-language adequacy still needs the real-model rerun.
 ## Failures
 
 - cross-invoice (cross_language → answer): الأسئلة الشائعة — سياسة الاسترجاع (https://eval.example.com/ar/faq) يمكن استرجاع…
-- cross-open-monday (cross_language → cannot_confirm): لا أملك هذه المعلومة. يمكنني تحويلك إلى فريقنا عبر صندوق الرسائل، أو يمكنك التوا…
+- cross-open-monday (cross_language → cannot_confirm): لا أملك هذه المعلومة. يمكنك السؤال عن: hours، ساعات العمل، سياسة الاسترجاع. يمكن…
 
 ## Real-model rerun
 

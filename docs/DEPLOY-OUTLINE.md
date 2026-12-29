@@ -1,3 +1,5 @@
+> Written before ManyOsirisChat was removed. Steps and names that refer to it no longer apply.
+
 # Deploy outline (Phase 2b): OUTLINE ONLY
 
 Nothing in this document has been executed or approved. There is no deploy script. Every step that touches a live system needs the owner's explicit approval first. `docker-compose.unified.prod.yml` is written, never deployed.
@@ -53,7 +55,7 @@ Rollback: flags off, then empty `SSO_PUBLIC_KEYS`, then the migration downgrades
 
 ## Hardening list before production
 
-- **Redis authentication:** done in the production overlay (Phase 7, G-12): `REDIS_PASSWORD`, the Many Redis URL and the healthcheck change together. Only Many uses Redis. The dev and e2e stacks still run it unauthenticated on a private network only.
+- **Redis authentication:** (D8: redis removed with Many; history follows) done in the production overlay (Phase 7, G-12): `REDIS_PASSWORD`, the Many Redis URL and the healthcheck change together. Only Many uses Redis. The dev and e2e stacks still run it unauthenticated on a private network only.
 - **Case-insensitive edge denies:** the signed-route denies include `~*` regex locations (PR #4 review); keep them when adding any new route to the edge, and re-run `e2e/phase2/check_nginx.py` after every `unified.conf` change.
 
 ## Out of scope here

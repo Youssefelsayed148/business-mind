@@ -8,7 +8,7 @@ import { orgRoleSatisfies, type OrgRole } from "./org-role";
 
 export interface MenuEntry {
   group:
-    | "Many (staff)"
+    | "Channels (staff)"
     | "Instagram (staff)"
     | "Channels"
     | "WhatsApp"
@@ -29,28 +29,28 @@ export interface MenuEntry {
 export const MENU: readonly MenuEntry[] = [
   // Staff, under /platform.
   {
-    group: "Many (staff)",
+    group: "Channels (staff)",
     label: "Channels overview",
-    path: "/platform/many",
+    path: "/platform/channels-overview",
     staffOnly: true,
     shipped: true,
   },
   {
-    group: "Many (staff)",
+    group: "Channels (staff)",
     label: "Leads",
     path: "/platform/leads",
     staffOnly: true,
     shipped: true,
   },
   {
-    group: "Many (staff)",
+    group: "Channels (staff)",
     label: "Messages",
     path: "/platform/messages",
     staffOnly: true,
     shipped: true,
   },
   {
-    group: "Many (staff)",
+    group: "Channels (staff)",
     label: "Logs",
     path: "/platform/logs",
     staffOnly: true,
@@ -87,7 +87,7 @@ export const MENU: readonly MenuEntry[] = [
     minimumRole: "viewer",
     shipped: true,
   },
-  // D5c: native Instagram; hidden while the native engine is off (Many keeps Instagram).
+  // D5c: native Instagram; hidden while the native engine is off.
   {
     group: "Instagram",
     label: "Instagram",

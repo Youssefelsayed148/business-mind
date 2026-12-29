@@ -7,10 +7,9 @@
 # and `nginx -t` only). The first real run is the staging stack (Phase 6B).
 #  1. Edge TLS: nginx publishes 80 (certificate challenge, redirect to HTTPS) and 443 with one
 #     certificate named "edge" from Let's Encrypt (docs/staging/6A-edge-and-internal-tls.md).
-#  2. Internal TLS: many-api and saas-api serve HTTPS on port 8000 with certificates from the private
+#  2. Internal TLS: saas-api serves HTTPS on port 8000 with certificates from the private
 #     CA (scripts/tls/make_internal_pki.sh). Every Python service trusts that CA plus the public roots
-#     (SSL_CERT_FILE); nginx verifies the upstreams; the Next server trusts it too. The internal URLs
-#     stored in channel rows must be written as https://many-api:8000 and https://saas-api:8000.
+#     (SSL_CERT_FILE); nginx verifies the upstreams; the Next server trusts it too.
 # Required host paths in the env file: PKI_DIR (output of make_internal_pki.sh), LETSENCRYPT_DIR
 # (usually /etc/letsencrypt), CERTBOT_WEBROOT (for example /var/www/certbot).
 x-trust: &trust
@@ -18,76 +17,18 @@ x-trust: &trust
   REQUESTS_CA_BUNDLE: /pki/ca-bundle.pem
   CURL_CA_BUNDLE: /pki/ca-bundle.pem
 x-pki-mount: &pki-mount ${PKI_DIR:?set PKI_DIR to the internal PKI directory}:/pki:ro
-# Phase 7 hardening (G-13): the four third-party images are pinned by digest (tag@sha256), read from
-#  Docker Hub on 2026-11-29. A tag can move; a digest cannot. To update one, see "Image digests" in
-#  docs/staging/6B-staging-stack.md and change the line here; scripts/test_image_pins.py fails when a
-#  third-party image is not pinned. Our own images (unified-*:local) are built here and not pinned.
-# Phase 7 hardening (G-12), also NOT yet run as containers:
-#  3. Redis has a password (REDIS_PASSWORD, hex only so it is safe inside the URL). Only Many uses Redis.
-#  4. Secrets are split by product. `.env.unified` is used for compose interpolation only and is NOT
-#     injected into any container. Many services read `.env.many`; SaaS services read `.env.saas`.
-#     So a Many container never holds a SaaS key and the reverse. Postgres and nginx read no env file.
+# The third-party images are pinned by digest (tag@sha256), read from Docker Hub on 2026-11-29. A tag
+# can move; a digest cannot. To update one, see "Image digests" in docs/staging/6B-staging-stack.md and
+# change the line here; scripts/test_image_pins.py fails when a third-party image is not pinned. Our own
+# images are built here and not pinned.
+# Secrets: `.env.unified` is used for compose interpolation only and is NOT injected into any
+# container. The app services read `.env.saas`. Postgres and nginx read no env file.
 name: unified
 
 services:
-  pg15:
-    image: postgres:15@sha256:868b5ee219026c0f34c99d696d4494ccb3705cf1a18bed1e0b9de64d9c011ccd
-    restart: unless-stopped
   pg17:
     image: pgvector/pgvector:pg17@sha256:b513c48566e4777cd3370451400000c78eda6a08131d68f4c31d4a76f27bd8fd
     restart: unless-stopped
-  redis:
-    image: redis:7-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe
-    restart: unless-stopped
-    environment:
-      REDIS_PASSWORD: ${REDIS_PASSWORD:?set REDIS_PASSWORD, letters and digits only, from openssl rand -hex 24}
-    command: ["sh", "-c", "exec redis-server --requirepass \"$$REDIS_PASSWORD\""]
-    healthcheck:
-      test: ["CMD-SHELL", "REDISCLI_AUTH=\"$$REDIS_PASSWORD\" redis-cli ping | grep -q PONG"]
-
-  many-api:
-    env_file: !override
-      - {path: .env.many, required: true}
-    restart: unless-stopped
-    environment:
-      REDIS_URL: redis://:${REDIS_PASSWORD:?set REDIS_PASSWORD}@redis:6379/0
-      APP_ENV: production
-      <<: *trust
-    volumes: [*pki-mount]
-    command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--ssl-keyfile", "/pki/many-api.key", "--ssl-certfile", "/pki/many-api.pem"]
-    healthcheck:
-      test: ["CMD", "python", "-c", "import ssl, urllib.request; c = ssl.create_default_context(cafile='/pki/ca.pem'); c.check_hostname = False; urllib.request.urlopen('https://127.0.0.1:8000/health', timeout=5, context=c)"]
-  many-worker:
-    env_file: !override
-      - {path: .env.many, required: true}
-    restart: unless-stopped
-    environment:
-      REDIS_URL: redis://:${REDIS_PASSWORD:?set REDIS_PASSWORD}@redis:6379/0
-      APP_ENV: production
-      <<: *trust
-    volumes: [*pki-mount]
-  many-beat:
-    env_file: !override
-      - {path: .env.many, required: true}
-    restart: unless-stopped
-    environment:
-      REDIS_URL: redis://:${REDIS_PASSWORD:?set REDIS_PASSWORD}@redis:6379/0
-      APP_ENV: production
-      <<: *trust
-    volumes: [*pki-mount]
-  many-migrate:
-    env_file: !override
-      - {path: .env.many, required: true}
-    environment:
-      REDIS_URL: redis://:${REDIS_PASSWORD:?set REDIS_PASSWORD}@redis:6379/0
-      APP_ENV: production
-
-  many-dashboard:
-    restart: unless-stopped
-    build:
-      args:
-        NEXT_PUBLIC_API_URL: ${MANY_PUBLIC_URL:?set MANY_PUBLIC_URL to the public Many URL}/api
-        NEXT_PUBLIC_APP_ENV: production
 
   saas-api:
     env_file: !override
@@ -96,7 +37,6 @@ services:
     environment:
       ENVIRONMENT: production
       COOKIE_SECURE: "true"
-      MANY_API_BASE_URL: ${MANY_API_BASE_URL:-https://many-api:8000}
       <<: *trust
     volumes: [*pki-mount]
     command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--timeout-keep-alive", "65", "--ssl-keyfile", "/pki/saas-api.key", "--ssl-certfile", "/pki/saas-api.pem"]
@@ -109,7 +49,6 @@ services:
     environment:
       ENVIRONMENT: production
       COOKIE_SECURE: "true"
-      MANY_API_BASE_URL: ${MANY_API_BASE_URL:-https://many-api:8000}
       <<: *trust
     volumes: [*pki-mount]
   saas-agent-worker:
@@ -119,7 +58,6 @@ services:
     environment:
       ENVIRONMENT: production
       COOKIE_SECURE: "true"
-      MANY_API_BASE_URL: ${MANY_API_BASE_URL:-https://many-api:8000}
       <<: *trust
     volumes: [*pki-mount]
   saas-migrate:
@@ -142,7 +80,6 @@ services:
     image: nginx:1.27-alpine@sha256:65645c7bb6a0661892a8b03b89d0743208a18dd2f3f17a54ef4b76fb8e2f2a10
     restart: unless-stopped
     environment:
-      MANY_HOST: ${MANY_HOST:?set MANY_HOST}
       SAAS_WEB_HOST: ${SAAS_WEB_HOST:?set SAAS_WEB_HOST}
       SAAS_API_HOST: ${SAAS_API_HOST:?set SAAS_API_HOST}
       UPSTREAM_SCHEME: https

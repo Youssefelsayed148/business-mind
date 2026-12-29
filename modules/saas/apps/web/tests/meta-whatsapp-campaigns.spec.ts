@@ -2,8 +2,9 @@
  * D2c WhatsApp campaigns and health with a MOCKED API (tests/meta-fixtures.ts): a campaign to
  * three mock contacts is dry-run, started, sent in batches and its stats fill in; the list
  * shows it; create posts the form; health shows each number and saves outreach settings;
- * failures show a retry; the flag off keeps the Many view and makes no native call. It does
- * not prove the API routes (tests/test_meta_wa_campaigns_*.py do).
+ * failures show a retry; with the flag off the pages say they are not available and make
+ * no Many call (Many is switched off, D8). It does not prove the API routes
+ * (tests/test_meta_wa_campaigns_*.py do).
  */
 import { expect, test, type Page, type Route } from "@playwright/test";
 
@@ -120,10 +121,6 @@ async function setup(
       const method = route.request().method();
       const key = `${method} ${path}`;
       if (method !== "GET") bodies[key] = route.request().postDataJSON();
-      if (path.startsWith(`many/orgs/${META_TENANT}/whatsapp/accounts`)) {
-        await route.fulfill(json([]));
-        return true;
-      }
       if (key === `GET ${BASE}/campaigns`) {
         await route.fulfill(json({ items: campaigns }));
         return true;
@@ -245,7 +242,7 @@ test("a campaign to 3 mock contacts: dry run, start, batches, stats fill in", as
 
   expect(calls).toContain(`POST ${BASE}/campaigns/${CAMPAIGN_ID}/dry-run`);
   expect(calls).toContain(`POST ${BASE}/campaigns/${CAMPAIGN_ID}/start`);
-  expect(calls.filter((call) => call.includes("/many/"))).toEqual([]);
+  expect(calls.filter((call) => call.includes(" many"))).toEqual([]);
 });
 
 test("the list shows the campaign, its number and progress", async ({
@@ -356,18 +353,17 @@ test("health shows the number, refreshes and saves outreach settings", async ({
   await page.getByTestId("wa-native-health-refresh").click();
   await expect(page.getByText("Health check requested.")).toBeVisible();
   expect(calls).toContain(`POST ${BASE}/health/${HEALTH.account_id}/refresh`);
-  expect(calls.filter((call) => call.includes("/many/"))).toEqual([]);
+  expect(calls.filter((call) => call.includes(" many"))).toEqual([]);
 });
 
-test("flag off keeps the Many view and makes no native campaign call", async ({
+test("flag off: campaigns say they are not available, and no Many call", async ({
   page,
 }) => {
   const calls: string[] = [];
   await setup(page, { metaNative: false, calls });
   await page.goto(`${ROOT}/campaigns`);
   await expect(page.getByTestId("whatsapp-shell")).toBeVisible();
-  await expect(page.getByText("No WhatsApp number is connected")).toBeVisible();
-  await expect(page.getByTestId("wa-native-campaigns")).toHaveCount(0);
-  expect(calls.filter((call) => call.includes("/meta/whatsapp/"))).toEqual([]);
-  expect(calls.some((call) => call.startsWith("GET many/orgs/"))).toBe(true);
+  await expect(page.getByTestId("meta-state-not_available")).toBeVisible();
+  await expect(page.getByTestId("wa-native-campaigns-table")).toHaveCount(0);
+  expect(calls.filter((call) => call.includes(" many"))).toEqual([]);
 });
