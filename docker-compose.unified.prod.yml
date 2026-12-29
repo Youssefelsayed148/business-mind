@@ -7,7 +7,7 @@
 # and `nginx -t` only). The first real run is the staging stack (Phase 6B).
 #  1. Edge TLS: nginx publishes 80 (certificate challenge, redirect to HTTPS) and 443 with one
 #     certificate named "edge" from Let's Encrypt (docs/staging/6A-edge-and-internal-tls.md).
-#  2. Internal TLS: saas-api serves HTTPS on port 8000 with certificates from the private
+#  2. Internal TLS: api serves HTTPS on port 8000 with certificates from the private
 #     CA (scripts/tls/make_internal_pki.sh). Every Python service trusts that CA plus the public roots
 #     (SSL_CERT_FILE); nginx verifies the upstreams; the Next server trusts it too.
 # Required host paths in the env file: PKI_DIR (output of make_internal_pki.sh), LETSENCRYPT_DIR
@@ -21,58 +21,58 @@ x-pki-mount: &pki-mount ${PKI_DIR:?set PKI_DIR to the internal PKI directory}:/p
 # can move; a digest cannot. To update one, see "Image digests" in docs/staging/6B-staging-stack.md and
 # change the line here; scripts/test_image_pins.py fails when a third-party image is not pinned. Our own
 # images are built here and not pinned.
-# Secrets: `.env.unified` is used for compose interpolation only and is NOT injected into any
-# container. The app services read `.env.saas`. Postgres and nginx read no env file.
-name: unified
+# Secrets: `.env.stack` is used for compose interpolation only and is NOT injected into any
+# container. The app services read `.env.business-mind`. Postgres and nginx read no env file.
+name: business-mind
 
 services:
   pg17:
     image: pgvector/pgvector:pg17@sha256:b513c48566e4777cd3370451400000c78eda6a08131d68f4c31d4a76f27bd8fd
     restart: unless-stopped
 
-  saas-api:
+  api:
     env_file: !override
-      - {path: .env.saas, required: true}
+      - {path: .env.business-mind, required: true}
     restart: unless-stopped
     environment:
       ENVIRONMENT: production
       COOKIE_SECURE: "true"
       <<: *trust
     volumes: [*pki-mount]
-    command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--timeout-keep-alive", "65", "--ssl-keyfile", "/pki/saas-api.key", "--ssl-certfile", "/pki/saas-api.pem"]
+    command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--timeout-keep-alive", "65", "--ssl-keyfile", "/pki/api.key", "--ssl-certfile", "/pki/api.pem"]
     healthcheck:
       test: ["CMD", "python", "-c", "import ssl, urllib.request; c = ssl.create_default_context(cafile='/pki/ca.pem'); c.check_hostname = False; urllib.request.urlopen('https://127.0.0.1:8000/ready', timeout=5, context=c)"]
-  saas-worker:
+  worker:
     env_file: !override
-      - {path: .env.saas, required: true}
+      - {path: .env.business-mind, required: true}
     restart: unless-stopped
     environment:
       ENVIRONMENT: production
       COOKIE_SECURE: "true"
       <<: *trust
     volumes: [*pki-mount]
-  saas-agent-worker:
+  agent-worker:
     env_file: !override
-      - {path: .env.saas, required: true}
+      - {path: .env.business-mind, required: true}
     restart: unless-stopped
     environment:
       ENVIRONMENT: production
       COOKIE_SECURE: "true"
       <<: *trust
     volumes: [*pki-mount]
-  saas-migrate:
+  migrate:
     env_file: !override
-      - {path: .env.saas, required: true}
+      - {path: .env.business-mind, required: true}
     environment:
       ENVIRONMENT: production
-  saas-web:
+  web:
     restart: unless-stopped
     build:
       args:
-        API_PROXY_TARGET: https://saas-api:8000
+        API_PROXY_TARGET: https://api:8000
     environment:
-      API_PROXY_TARGET: https://saas-api:8000
-      PLATFORM_GUARD_ORIGIN: https://saas-api:8000
+      API_PROXY_TARGET: https://api:8000
+      PLATFORM_GUARD_ORIGIN: https://api:8000
       NODE_EXTRA_CA_CERTS: /pki/ca.pem
     volumes: [*pki-mount]
 
@@ -80,8 +80,8 @@ services:
     image: nginx:1.27-alpine@sha256:65645c7bb6a0661892a8b03b89d0743208a18dd2f3f17a54ef4b76fb8e2f2a10
     restart: unless-stopped
     environment:
-      SAAS_WEB_HOST: ${SAAS_WEB_HOST:?set SAAS_WEB_HOST}
-      SAAS_API_HOST: ${SAAS_API_HOST:?set SAAS_API_HOST}
+      WEB_HOST: ${WEB_HOST:?set WEB_HOST}
+      API_HOST: ${API_HOST:?set API_HOST}
       UPSTREAM_SCHEME: https
     # Replaces the dev loopback list and the dev mounts. Only nginx is ever published.
     ports: !override

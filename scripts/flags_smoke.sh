@@ -5,7 +5,7 @@
 # SAAS_API defaults to the dev edge host; override it for another stack. See docs/FLAGS-ON-WALK.md.
 set -u
 mode="${1:-}"; [ "$mode" = on ] || [ "$mode" = off ] || { echo "usage: $0 on|off" >&2; exit 2; }
-api="${SAAS_API:-http://saas-api.localhost:8080}"
+api="${SAAS_API:-http://api.localhost:8080}"
 org="00000000-0000-0000-0000-000000000000"
 fail=0
 check() {  # check <label> <path>

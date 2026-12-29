@@ -24,8 +24,8 @@ DIGEST = re.compile(r"@sha256:[0-9a-f]{64}$")
 EXPECTED_THIRD_PARTY = {"pg17", "nginx"}
 ENV = {
     "SAAS_DB_PASSWORD": "dbs",
-    "SAAS_WEB_HOST": "w.test",
-    "SAAS_API_HOST": "a.test",
+    "WEB_HOST": "w.test",
+    "API_HOST": "a.test",
     "PKI_DIR": "/pki",
     "LETSENCRYPT_DIR": "/le",
     "CERTBOT_WEBROOT": "/cb",
@@ -38,14 +38,14 @@ def _render() -> dict[str, dict]:
         root = Path(tmp)
         for name in ("docker-compose.unified.yml", "docker-compose.unified.prod.yml"):
             shutil.copy(REPO / name, root / name)
-        (root / ".env.unified").write_text("".join(f"{k}={v}\n" for k, v in ENV.items()))
-        (root / ".env.saas").write_text("CHAT_OPENAI_API_KEY=x\n")
+        (root / ".env.stack").write_text("".join(f"{k}={v}\n" for k, v in ENV.items()))
+        (root / ".env.business-mind").write_text("CHAT_OPENAI_API_KEY=x\n")
         result = subprocess.run(
             [
                 "docker", "compose",
                 "-f", "docker-compose.unified.yml",
                 "-f", "docker-compose.unified.prod.yml",
-                "--env-file", ".env.unified",
+                "--env-file", ".env.stack",
                 "config", "--format", "json",
             ],
             cwd=root, capture_output=True, text=True, check=False,

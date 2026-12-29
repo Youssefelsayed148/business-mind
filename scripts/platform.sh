@@ -9,7 +9,7 @@
 #   scripts/platform.sh backup --target DIR back up the database (scripts/ops/backup_all.sh)
 #
 # `down` takes no options on purpose: `down -v` would delete the databases. ENV_FILE overrides
-# the env file name (default .env.unified). Never prints a value from the env file.
+# the env file name (default .env.stack). Never prints a value from the env file.
 source "$(dirname "$0")/staging/common.sh"
 
 cmd="${1:-}"

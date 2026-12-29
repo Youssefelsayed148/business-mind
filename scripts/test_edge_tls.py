@@ -14,7 +14,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-HOSTS = {"SAAS_WEB_HOST": "saas.test", "SAAS_API_HOST": "api.test"}
+HOSTS = {"WEB_HOST": "saas.test", "API_HOST": "api.test"}
 
 
 def _pki(tmp: Path) -> Path:
@@ -57,15 +57,15 @@ class InternalPki(unittest.TestCase):
                 tls.send(b"x")
 
     def test_service_certificate_verifies_for_its_own_name_with_the_private_ca(self) -> None:
-        self._connect(self._serve_once("saas-api"), "saas-api", self.pki / "ca.pem")
+        self._connect(self._serve_once("api"), "api", self.pki / "ca.pem")
 
     def test_wrong_service_name_is_refused(self) -> None:
         with self.assertRaises(ssl.SSLCertVerificationError):
-            self._connect(self._serve_once("saas-api"), "other-api", self.pki / "ca.pem")
+            self._connect(self._serve_once("api"), "other-api", self.pki / "ca.pem")
 
     def test_without_the_private_ca_it_is_refused(self) -> None:
         with self.assertRaises(ssl.SSLCertVerificationError):
-            self._connect(self._serve_once("saas-api"), "saas-api", None)
+            self._connect(self._serve_once("api"), "api", None)
 
     def test_bundle_keeps_public_roots_and_adds_the_private_ca(self) -> None:
         bundle = (self.pki / "ca-bundle.pem").read_text()
@@ -75,12 +75,12 @@ class InternalPki(unittest.TestCase):
     def test_check_script_catches_a_swapped_certificate(self) -> None:
         check = [str(ROOT / "scripts/tls/check_internal_pki.sh"), str(self.pki)]
         self.assertEqual(subprocess.run(check, capture_output=True).returncode, 0)
-        # A certificate issued for another name (here the CA itself) in place of saas-api.pem.
-        (self.pki / "saas-api.pem").write_bytes((self.pki / "ca.pem").read_bytes())
+        # A certificate issued for another name (here the CA itself) in place of api.pem.
+        (self.pki / "api.pem").write_bytes((self.pki / "ca.pem").read_bytes())
         self.assertEqual(subprocess.run(check, capture_output=True).returncode, 1)
 
     def test_only_the_saas_api_certificate_is_issued(self) -> None:
-        self.assertTrue((self.pki / "saas-api.pem").exists())
+        self.assertTrue((self.pki / "api.pem").exists())
 
     def test_ca_key_is_not_next_to_the_mounted_files(self) -> None:
         self.assertFalse((self.pki / "ca.key").exists())
@@ -94,7 +94,7 @@ class NginxAcceptsTheTemplate(unittest.TestCase):
         self.addCleanup(shutil.rmtree, tmp, True)
         pki = _pki(tmp)
         (tmp / "le/live/edge").mkdir(parents=True)
-        for src, dst in (("saas-api.pem", "fullchain.pem"), ("saas-api.key", "privkey.pem")):
+        for src, dst in (("api.pem", "fullchain.pem"), ("api.key", "privkey.pem")):
             shutil.copy(pki / src, tmp / "le/live/edge" / dst)
         https = mode == "https"
         tls_upstream = mode in ("https", "proxied")
@@ -104,7 +104,7 @@ class NginxAcceptsTheTemplate(unittest.TestCase):
         for key, value in HOSTS.items():
             text = text.replace("${" + key + "}", value)
         text = text.replace("${UPSTREAM_SCHEME}", "https" if tls_upstream else "http")
-        for name in ("saas-api", "saas-web"):
+        for name in ("api", "web"):
             text = text.replace(f"server {name}:", "server 127.0.0.1:")
         confs = [text]
         if https:

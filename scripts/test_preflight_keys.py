@@ -15,7 +15,7 @@ def _names(name):
 
 
 def test_saas_example_sets_embedding_provider():
-    assert "EMBEDDING_PROVIDER" in _names(".env.saas.staging.example")
+    assert "EMBEDDING_PROVIDER" in _names(".env.business-mind.staging.example")
 
 
 def _fernet_ok(value):

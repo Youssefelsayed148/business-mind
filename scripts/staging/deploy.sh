@@ -33,5 +33,5 @@ done
 [ "$state" = "healthy" ] || { "${COMPOSE[@]}" ps; die "nginx not healthy: run rollback (scripts/staging/rollback.sh) or read the logs"; }
 "${COMPOSE[@]}" ps
 set -a; . "$ENV_FILE"; set +a
-python3 scripts/staging/check_outside.py --saas-web "$SAAS_WEB_HOST" --saas-api "$SAAS_API_HOST"
+python3 scripts/staging/check_outside.py --web "$WEB_HOST" --api "$API_HOST"
 echo "DEPLOY DONE. Next: Alembic heads (docs/staging/6B-staging-stack.md), then the 6E cases."

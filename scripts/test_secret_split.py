@@ -1,7 +1,7 @@
-"""Where secrets go: .env.unified is compose-only, app secrets live in .env.saas.
+"""Where secrets go: .env.stack is compose-only, app secrets live in .env.business-mind.
 
 Renders the real compose files (`docker compose config`, no engine needed) in a temporary folder with
-sentinel values and checks which container receives which value, and that a missing .env.saas stops
+sentinel values and checks which container receives which value, and that a missing .env.business-mind stops
 the stack. Also runs the real preflight in a temporary tree. The compose tests are skipped when the
 `docker compose` CLI is missing."""
 
@@ -23,7 +23,7 @@ HAVE_COMPOSE = shutil.which("docker") is not None and (
     ).returncode
     == 0
 )
-# The native Meta engine reads META_WEBHOOK_VERIFY_TOKEN from .env.saas (app/core/config.py).
+# The native Meta engine reads META_WEBHOOK_VERIFY_TOKEN from .env.business-mind (app/core/config.py).
 SAAS_SECRETS = {
     "CHANNEL_SECRET_ENCRYPTION_KEYS": "sentinel-saas-channel-keys",
     "CHAT_OPENAI_API_KEY": "sentinel-saas-openai",
@@ -33,15 +33,15 @@ SAAS_SECRETS = {
 }
 UNIFIED = {
     "SAAS_DB_PASSWORD": "dbs",
-    "SAAS_WEB_HOST": "w.test",
-    "SAAS_API_HOST": "a.test",
+    "WEB_HOST": "w.test",
+    "API_HOST": "a.test",
     "PKI_DIR": "/pki",
     "LETSENCRYPT_DIR": "/le",
     "CERTBOT_WEBROOT": "/cb",
     "UNIFIED_ONLY_CANARY": "sentinel-unified-only",
 }
-SAAS_SERVICES = ("saas-api", "saas-worker", "saas-agent-worker", "saas-migrate")
-NO_SECRET_SERVICES = ("pg17", "nginx", "saas-web")
+SAAS_SERVICES = ("api", "worker", "agent-worker", "migrate")
+NO_SECRET_SERVICES = ("pg17", "nginx", "web")
 
 
 def _write(path: Path, values: dict[str, str]) -> None:
@@ -58,9 +58,9 @@ def _tree(
     root = Path(tmp)
     for name in ("docker-compose.unified.yml", "docker-compose.unified.prod.yml"):
         shutil.copy(REPO / name, root / name)
-    _write(root / ".env.unified", UNIFIED if unified is None else unified)
+    _write(root / ".env.stack", UNIFIED if unified is None else unified)
     if saas:
-        _write(root / ".env.saas", SAAS_SECRETS)
+        _write(root / ".env.business-mind", SAAS_SECRETS)
     return root
 
 
@@ -74,7 +74,7 @@ def _config(root: Path, *, prod: bool = True) -> subprocess.CompletedProcess[str
             "compose",
             *files,
             "--env-file",
-            ".env.unified",
+            ".env.stack",
             "config",
             "--format",
             "json",
@@ -129,7 +129,7 @@ class SecretSplit(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             result = _config(_tree(tmp, saas=False))
             self.assertNotEqual(result.returncode, 0)
-            self.assertIn(".env.saas", result.stderr)
+            self.assertIn(".env.business-mind", result.stderr)
 
     def test_dev_stack_needs_only_the_database_password(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -163,16 +163,16 @@ def _preflight_tree(tmp: str) -> Path:
     pki, le = root / "pki", root / "le/live/edge"
     pki.mkdir()
     le.mkdir(parents=True)
-    for f in ("ca.pem", "ca-bundle.pem", "saas-api.pem", "saas-api.key"):
+    for f in ("ca.pem", "ca-bundle.pem", "api.pem", "api.key"):
         (pki / f).write_text("x", encoding="utf-8")
     (le / "fullchain.pem").write_text("x", encoding="utf-8")
     unified = {**UNIFIED, "PKI_DIR": str(pki), "LETSENCRYPT_DIR": str(root / "le")}
     del unified["UNIFIED_ONLY_CANARY"]
-    _write(root / ".env.unified", unified)
+    _write(root / ".env.stack", unified)
     # Preflight checks the Fernet shape of the SaaS encryption keys and EMBEDDING_PROVIDER.
     fernet = "A" * 43 + "="
     _write(
-        root / ".env.saas",
+        root / ".env.business-mind",
         {**SAAS_SECRETS, "CHANNEL_SECRET_ENCRYPTION_KEYS": fernet, "EMBEDDING_PROVIDER": "openai"},
     )
     return root
@@ -209,7 +209,7 @@ class Preflight(unittest.TestCase):
     def test_the_saas_file_may_hold_the_native_webhook_verify_token(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = _preflight_tree(tmp)
-            text = (root / ".env.saas").read_text(encoding="utf-8")
+            text = (root / ".env.business-mind").read_text(encoding="utf-8")
             self.assertIn("META_WEBHOOK_VERIFY_TOKEN=", text)
             result = _preflight(root)
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
@@ -218,9 +218,9 @@ class Preflight(unittest.TestCase):
     def test_native_meta_secrets_stay_out_of_the_compose_file(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = _preflight_tree(tmp)
-            with (root / ".env.unified").open("a", encoding="utf-8") as fh:
+            with (root / ".env.stack").open("a", encoding="utf-8") as fh:
                 fh.write("META_WEBHOOK_VERIFY_TOKEN=sentinel-wrong\n")
-            self._fails_with(root, "META_WEBHOOK_VERIFY_TOKEN is defined in .env.unified")
+            self._fails_with(root, "META_WEBHOOK_VERIFY_TOKEN is defined in .env.stack")
 
     def test_an_app_secret_left_in_the_compose_file_fails_because_it_is_not_injected(
         self,
@@ -228,25 +228,25 @@ class Preflight(unittest.TestCase):
         for name in ("CHANNEL_SECRET_ENCRYPTION_KEYS", "CHAT_OPENAI_API_KEY"):
             with self.subTest(name=name), tempfile.TemporaryDirectory() as tmp:
                 root = _preflight_tree(tmp)
-                with (root / ".env.unified").open("a", encoding="utf-8") as fh:
+                with (root / ".env.stack").open("a", encoding="utf-8") as fh:
                     fh.write(f"{name}=sentinel-old-place\n")
-                self._fails_with(root, f"{name} is defined in .env.unified")
+                self._fails_with(root, f"{name} is defined in .env.stack")
 
     def test_a_missing_saas_file_or_saas_pki_file_fails(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = _preflight_tree(tmp)
-            (root / ".env.saas").unlink()
-            self._fails_with(root, ".env.saas missing")
+            (root / ".env.business-mind").unlink()
+            self._fails_with(root, ".env.business-mind missing")
         with tempfile.TemporaryDirectory() as tmp:
             root = _preflight_tree(tmp)
-            (root / "pki" / "saas-api.key").unlink()
-            self._fails_with(root, "PKI file missing: saas-api.key")
+            (root / "pki" / "api.key").unlink()
+            self._fails_with(root, "PKI file missing: api.key")
 
     def test_loose_modes_fail(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = _preflight_tree(tmp)
-            (root / ".env.saas").chmod(stat.S_IRUSR | stat.S_IWUSR | stat.S_IRGRP)
-            self._fails_with(root, ".env.saas mode is 640")
+            (root / ".env.business-mind").chmod(stat.S_IRUSR | stat.S_IWUSR | stat.S_IRGRP)
+            self._fails_with(root, ".env.business-mind mode is 640")
 
 
 if __name__ == "__main__":
