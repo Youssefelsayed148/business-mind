@@ -130,7 +130,7 @@ class PlatformScript(unittest.TestCase):
             self.assertEqual(result.returncode, 0, result.stderr)
             calls = t.calls()
             self.assertTrue(calls[0].startswith("preflight"))
-            self.assertTrue(any(c.endswith("up -d") for c in calls))
+            self.assertTrue(any(c.endswith("up -d --remove-orphans") for c in calls))
             self.assertFalse(any(" build" in c for c in calls))
             self.assertIn("PLATFORM UP", result.stdout)
 
@@ -140,7 +140,7 @@ class PlatformScript(unittest.TestCase):
             t = Tree(tmp)
             self.assertEqual(t.run("scripts/platform.sh", "up").returncode, 0)
             docker = [c for c in t.calls() if c.startswith("docker")]
-            up = next(i for i, c in enumerate(docker) if c.endswith("up -d"))
+            up = next(i for i, c in enumerate(docker) if c.endswith("up -d --remove-orphans"))
             restart = next(i for i, c in enumerate(docker) if c.endswith("restart nginx"))
             health = next(i for i, c in enumerate(docker) if "ps --format" in c)
             self.assertLess(up, restart)
@@ -154,7 +154,7 @@ class PlatformScript(unittest.TestCase):
             )
             docker = [c for c in t.calls() if c.startswith("docker")]
             build = next(i for i, c in enumerate(docker) if c.endswith(" build"))
-            up = next(i for i, c in enumerate(docker) if c.endswith("up -d"))
+            up = next(i for i, c in enumerate(docker) if c.endswith("up -d --remove-orphans"))
             self.assertLess(build, up)
 
     def test_up_fails_when_nginx_never_becomes_healthy(self) -> None:
