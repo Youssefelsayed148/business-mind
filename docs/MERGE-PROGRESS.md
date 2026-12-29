@@ -715,8 +715,8 @@ Owner's request: remove Many completely, including the frozen Instagram files an
 **Next**
 - Owner: merge and deploy release 1, check it, then release 2.
 
-Checked 2026-12-29: release 1 is draft PR #133. Release 2 is committed on the local branch
-`claude/upbeat-hawking-3ewzhk-release-2`, not yet pushed. Script tests passed for release 2; the renamed
+Checked 2026-12-29: release 1 is draft PR #133. Release 2 is on branch
+`claude/upbeat-hawking-3ewzhk-release-2` as a draft PR on top of release 1. Script tests passed for release 2; the renamed
 stack was built and started on throwaway settings with internal TLS (all containers up, `/ready`, `/login`
 and `/api/v1/auth/config` answered 200). API and web tests were not rerun for release 2: it changes no
 application code. Known: 142 browser tests fail on `main` too and need their own fix.
