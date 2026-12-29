@@ -1,7 +1,6 @@
 .env
 .closeout-worktrees/
 .env.production
-dashboard/.env.local
 backups/
 *.dump
 *.sql.gz
@@ -22,9 +21,7 @@ htmlcov/
 .DS_Store
 node_modules/
 .next/
-dashboard/dashboard-dev.*.log
 ".claude/" 
-backend/app/workers/tasks.py.server
 
 .r1-validation/
 
@@ -39,3 +36,6 @@ backend/app/workers/tasks.py.server
 .env.saas
 # env backup copies on servers
 .env*.bak*
+# old app (removed): keep any files left on servers and laptops out of Git
+backend/
+dashboard/

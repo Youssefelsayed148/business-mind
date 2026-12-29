@@ -1,3 +1,5 @@
+> Written before ManyOsirisChat was removed. Steps and names that refer to it no longer apply.
+
 # 6E: End-to-end test on the Meta test number
 
 Status: **checklist written from the repository; nothing here has been run.** The owner runs every case live on the staging stack (6B) with the Meta test number, and fills the Result column. Cases the code does not let me confirm are marked **UNVERIFIED**; for those the Expected cell says what to observe and record, not what must happen. Exit criterion (`docs/PHASE-6-PLAN.md`): written results per channel; failures triaged.

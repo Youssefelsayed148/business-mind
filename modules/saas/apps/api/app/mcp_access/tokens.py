@@ -19,8 +19,8 @@ from app.core.errors import ApiError
 from app.db.models import ApiToken, ApiTokenTenant, Membership, Tenant, User
 from app.identity.email_verification import require_verified
 from app.identity.mailer import MailMessage, get_mailer
+from app.identity.mfa import mfa_required
 from app.identity.roles import org_role_of
-from app.identity.sso import mfa_required
 
 logger = logging.getLogger(__name__)
 ACCESS_LEVELS = ("read", "write", "owner")

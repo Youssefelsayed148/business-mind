@@ -1,4 +1,4 @@
-# ruff: noqa: F811
+# ruff: noqa: F811  (uni_app is a fixture imported from tests/linking_helpers.py)
 """Phase 5D: the combined overview. A fixed dataset; every number must equal what the source tables
 hold, other organizations and playground threads never count, and Many's gaps are stated.
 """
@@ -17,12 +17,10 @@ from app.chat.conversations import append_message
 from app.core.config import get_settings
 from app.db.models import Contact, Conversation, CustomerLink, Message, UsageEvent
 from tests.helpers import make_bot, seeded_tenant
-from tests.test_customer_links import (  # type: ignore[attr-defined]  # noqa: F401
+from tests.linking_helpers import (  # noqa: F401  (uni_app is a fixture)
     _connection,
-    _map,
-    many,
-    proxy_settings,
     uni_app,
+    unification_settings,
 )
 
 OLD = datetime.now(UTC) - timedelta(days=100)
@@ -101,7 +99,6 @@ def _link(
 
 def _dataset(uni_app: FastAPI, db: Session, label: str) -> Any:
     users = seeded_tenant(uni_app, db, prefix=label)
-    _map(db, users.tenant_id)
     bot_id = make_bot(users)["id"]
     connection = _connection(db, users, "whatsapp", str(uuid4()), bot_id=bot_id)
     # Links: whatsapp linked 1 + many_only 2; instagram many_only 1; facebook saas_only 1; 1 erased.
@@ -134,7 +131,7 @@ def _get(users: Any, role: str = "admin", query: str = "") -> Any:
     return users.call(role, "GET", f"/api/v1/tenants/{users.tenant_id}/customer-overview{query}")
 
 
-def test_every_number_equals_the_sources(uni_app: FastAPI, db: Session, many: Any) -> None:
+def test_every_number_equals_the_sources(uni_app: FastAPI, db: Session) -> None:
     users = _dataset(uni_app, db, "co-fixed")
     body = _get(users).json()
     wa = body["people"]["by_platform"]["whatsapp"]
@@ -161,14 +158,14 @@ def test_every_number_equals_the_sources(uni_app: FastAPI, db: Session, many: An
     assert direct == sum(chat["messages"].values())
 
 
-def test_a_longer_range_includes_older_rows(uni_app: FastAPI, db: Session, many: Any) -> None:
+def test_a_longer_range_includes_older_rows(uni_app: FastAPI, db: Session) -> None:
     users = _dataset(uni_app, db, "co-range")
     body = _get(users, query="?days=365").json()
     assert body["chat"]["messages"]["ai"] == 2  # the old message now counts
     assert body["ai"]["calls"] == 3 and body["ai"]["tokens"] == 927  # 100 + 50 + 777
 
 
-def test_another_organization_never_counts(uni_app: FastAPI, db: Session, many: Any) -> None:
+def test_another_organization_never_counts(uni_app: FastAPI, db: Session) -> None:
     mine = _dataset(uni_app, db, "co-iso-a")
     other = _dataset(uni_app, db, "co-iso-b")
     a, b = _get(mine).json(), _get(other).json()
@@ -176,7 +173,7 @@ def test_another_organization_never_counts(uni_app: FastAPI, db: Session, many: 
     assert a["chat"]["conversations"] == 2
 
 
-def test_an_empty_organization_reports_zeros(uni_app: FastAPI, db: Session, many: Any) -> None:
+def test_an_empty_organization_reports_zeros(uni_app: FastAPI, db: Session) -> None:
     users = seeded_tenant(uni_app, db, prefix="co-empty")
     body = _get(users).json()
     assert body["people"]["by_platform"]["whatsapp"]["total"] == 0
@@ -184,11 +181,11 @@ def test_an_empty_organization_reports_zeros(uni_app: FastAPI, db: Session, many
     assert body["ai"] == {**body["ai"], "calls": 0, "tokens": 0, "cost_usd": 0.0}
 
 
-def test_roles_flag_and_range_bounds(uni_app: FastAPI, db: Session, many: Any) -> None:
+def test_roles_flag_and_range_bounds(uni_app: FastAPI, db: Session) -> None:
     users = seeded_tenant(uni_app, db, prefix="co-roles")
     for role in ("editor", "viewer"):
         assert _get(users, role).status_code == 403
     assert _get(users, query="?days=0").status_code == 422
     assert _get(users, query="?days=366").status_code == 422
-    uni_app.dependency_overrides[get_settings] = lambda: proxy_settings()
+    uni_app.dependency_overrides[get_settings] = lambda: unification_settings()
     assert _get(users).status_code == 404

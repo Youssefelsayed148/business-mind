@@ -1,1 +1,1 @@
-"""ManyOsirisChat channel integration (ADR-017, contract v1)."""
+"""Channel connections and message storage (ADR-017, contract v1)."""

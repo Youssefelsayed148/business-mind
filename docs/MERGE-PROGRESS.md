@@ -678,3 +678,27 @@ Claude Code, cloud container, branch `claude/modest-lovelace-9orxy6`, draft PR. 
 - Checks: full SaaS API suite on throwaway databases (127.0.0.1, `APP_ENV=test`): everything passed except 8 search tests (`test_embedding_readiness.py` 3, `test_hybrid_retrieval.py` 3, `test_rag_evaluation.py` 2) that fail the same way on unchanged `main` here: they need pgvector 0.8 (`hnsw.iterative_scan`) and this container has 0.6. `test_fts_and_embedding_run_in_parallel_on_separate_sessions` (3-second waits) failed once under heavy load and passed on 4 reruns. My scratch database servers died partway through the first run, so its 128 affected test files were run again in full; `test_r19_index_migration.py` was run a third time because it needs a database name ending in `_test`. Migration 0062 up, down, up. `ruff`, `mypy app` clean. Web: typecheck, lint, logical CSS, 111 unit tests, 66 mocked Meta browser tests and 2 channel tests passed.
 - Known limits: after a tap alone the inbox still refuses a manual reply until the person writes (the 24-hour check counts written messages only). The bot does not read automation messages as context. A busy post adds one conversation per person; there is no filter to hide them. Rolling back the migration deletes the recorded automation rows.
 - Next: owner tries the follow check on a real Instagram account after deploy (no record of it being proven live); deploy with migration 0062 when asked.
+
+## ManyOsirisChat removed from the repository, release 1 (2026-12-29)
+
+Owner's request: remove Many completely, including the frozen Instagram files and their check.
+
+**Done** (branch `claude/upbeat-hawking-3ewzhk`, draft PR; supersedes draft PR #84)
+- Removed `backend/`, `dashboard/`, `e2e/`, the Many proxy, sign-in handoff and delegation code, the old
+  screens, the old containers (`many-*`, `pg15`, `redis`), the `many.` host, old compose files, scripts
+  and Many-only documents. Database migrations are unchanged.
+- The deploy and `platform.sh up` now use `--remove-orphans`; volumes are kept.
+- Server steps: `docs/REMOVE-OLD-APP-STEPS.md`.
+
+**Server report of 2026-12-29 (read-only, supplied by the owner)**
+- Main `89dad63` deployed, database `0062_automation_messages`, 12 containers healthy.
+- Many empty and unused; Meta webhooks go to the Business Mind API.
+- Open: all bots on the free model tier; WhatsApp token expired 17 Dec; one Instagram message
+  unanswered; backups only at deploy time and the shared nightly backup failing; no MFA; old env
+  backups and images on disk. The owner deferred the WhatsApp/Instagram and security items.
+
+**Next**
+- Owner: merge, then follow the server steps.
+- Release 2: rename `saas-*` services to plain names, the compose project to `business-mind`, and
+  `.env.saas`/`.env.unified` to `.env.business-mind`/`.env.stack`; database volumes, names and users stay.
+- Later: backups and off-server copy, Premium model for the test bot, agent in shadow mode.

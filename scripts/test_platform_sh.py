@@ -59,7 +59,7 @@ class Tree:
         _stub(self.bin / "git", "echo abc123\n")
         _stub(self.bin / "sleep", "exit 0\n")
         (self.root / ".env.unified").write_text(
-            "MANY_HOST=m.test\nSAAS_WEB_HOST=w.test\nSAAS_API_HOST=a.test\n",
+            "SAAS_WEB_HOST=w.test\nSAAS_API_HOST=a.test\n",
             encoding="utf-8",
         )
 

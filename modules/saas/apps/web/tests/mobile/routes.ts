@@ -173,7 +173,6 @@ export const ROUTES: Route[] = [
   staff("platform-leads", "/platform/leads"),
   staff("platform-messages", "/platform/messages"),
   staff("platform-logs", "/platform/logs"),
-  staff("platform-many", "/platform/many"),
   staff("platform-instagram", "/platform/instagram"),
   staff("platform-instagram-accounts", "/platform/instagram/accounts"),
   staff("platform-instagram-conversations", "/platform/instagram/conversations"),

@@ -9,7 +9,7 @@
 | `AGENT_TURNS_PER_CONVERSATION_HOUR` | optional | Default 30. Above it the agent hands over without a model call |
 
 ## Deploying it without touching the running system
-The code is already in `main`. With `AGENT_ENABLED` off (the default) chat behaves as before, every `/api/v1/agent/*` route answers 404. Migrations 0054 to 0057 only add new tables; 0059 allows the `agent_shadow_turn` job type; 0060 and 0061 each add one empty column. The deploy also starts a `saas-agent-worker` container, which runs the shadow drafts so they never hold up channel messages. Run on the server in `/opt/business-mind`:
+The code is already in `main`. With `AGENT_ENABLED` off (the default) chat behaves as before, every `/api/v1/agent/*` route answers 404. Migrations 0054 to 0057 only add new tables; 0059 allows the `agent_shadow_turn` job type; 0060 to 0062 only add columns or tables. The deploy also starts a `saas-agent-worker` container, which runs the shadow drafts so they never hold up channel messages. Run on the server in `/opt/business-mind`:
 
 **Step 1: deploy with the agent off**
 ```bash
@@ -63,7 +63,7 @@ Erasing a contact or a conversation also removes their tickets, notes, refund re
 - Buttons under every order summary: **Yes / Change it / No**. A tapped Yes shows as `customer_button`. Each button belongs to one request, so it works when several are open; typing `YES 1234` also works.
 - **No** closes the request (`expired`, result `DECLINED`). **Change it** also closes it (`CHANGE_ASKED`) and asks what to change; the new version is a new request with its own buttons. After Yes, both answer that it is too late and offer the team.
 - Choices (size, product, which order) also appear as buttons. Tapping one only sends its text to the agent; it can never confirm a request, even if the choice says "Yes".
-- Where buttons appear: website; WhatsApp and Messenger accounts connected directly to Business Mind (`mode = native`, `META_NATIVE_ENABLED`). Everywhere else (Instagram, and accounts still sent through Many) the customer gets a numbered list and replies with the number.
+- Where buttons appear: website; WhatsApp and Messenger accounts connected directly to Business Mind (`mode = native`, `META_NATIVE_ENABLED`). Everywhere else (for example Instagram) the customer gets a numbered list and replies with the number.
 - On the website, replies of a live agent appear in one piece instead of word by word, so its internal steps are never shown.
 - Before relying on them: send one order through your own WhatsApp and Messenger and tap each button. They are only tested against a fake Meta so far.
 - A store refusal is told to the customer in plain words. The store's own code is in Agent → Actions only.
