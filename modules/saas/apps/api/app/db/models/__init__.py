@@ -13,6 +13,7 @@ from .agent import (
     AgentVerificationAttempt,
 )
 from .api_tokens import ApiToken, ApiTokenTenant, McpAction, OAuthClient, OAuthCode
+from .away import AwayMessage
 from .billing import BillingAccount, BillingEvent
 from .channels import ChannelConnection, ChannelEvent
 from .chat import (
@@ -80,6 +81,7 @@ __all__ = [
     "McpAction",
     "OAuthClient",
     "OAuthCode",
+    "AwayMessage",
     "BillingAccount",
     "BillingEvent",
     "CustomerLink",

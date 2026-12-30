@@ -349,6 +349,17 @@ def test_every_openapi_route_role_and_cross_tenant(
                     body = {"name": "Matrix"}
                 if template.endswith("/bots/{bot_id}") and method == "PATCH":
                     body = {"name": "Matrix bot"}
+                if template.endswith("/away-message"):
+                    body = {
+                        "enabled": True,
+                        "timezone": "Africa/Cairo",
+                        "days": [0],
+                        "start_time": "09:00",
+                        "end_time": "17:00",
+                        "message_en": "We are away.",
+                        "message_ar": "",
+                        "channels": ["whatsapp"],
+                    }
                 kwargs["json"] = body
                 if template.endswith(("/rag", "/rag/backfill")):
                     kwargs["json"] = {}
@@ -522,7 +533,7 @@ def test_exact_route_contract_and_operator_knowledge(app: Any) -> None:
         for method, operation in methods.items()
         if method.upper() in {"GET", "POST", "PUT", "PATCH", "DELETE"}
     }
-    assert len(actual) == len(TENANT_ROUTE_ROLES) == 184
+    assert len(actual) == len(TENANT_ROUTE_ROLES) == 186
     assert actual == TENANT_ROUTE_ROLES
     base = "/api/v1/tenants/{tenant_id}/bots/{bot_id}"
     for suffix in (

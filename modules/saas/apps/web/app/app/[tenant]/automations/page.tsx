@@ -2,6 +2,7 @@
 
 import { useParams } from "next/navigation";
 
+import { AwayMessageCard } from "@/components/app/automations/away-message-card";
 import { MetaLoading, NativeAutomationsList } from "@/lib/meta/components";
 import { ScreenChecklist } from "@/lib/onboarding-checklist";
 import { orgRoleSatisfies } from "@/lib/org-role";
@@ -23,7 +24,11 @@ export default function AutomationsPage() {
       <ScreenChecklist tenant={tenantId} groups={["automations"]} />
       <PageHeader
         title="Automations"
-        purpose="Comment automations: when someone comments a keyword, they get a private message."
+        purpose="Replies that run on their own: after a keyword comment, or outside your working hours."
+      />
+      <AwayMessageCard
+        tenantId={tenantId}
+        canManage={orgRoleSatisfies(role, "manager")}
       />
       <NativeAutomationsList
         tenantId={tenantId}

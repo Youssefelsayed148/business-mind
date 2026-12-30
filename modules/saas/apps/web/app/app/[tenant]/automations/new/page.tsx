@@ -27,7 +27,7 @@ export default function NewAutomationPage() {
     <>
       <PageHeader
         title="New automation"
-        purpose="Choose what it does, where it runs and what it says. It is saved as a draft."
+        purpose="Choose what it does and what it says. Comment automations are saved as a draft."
       />
       <p data-slot="back-row" className="m-0 mb-3">
         <BackLink href={list} />

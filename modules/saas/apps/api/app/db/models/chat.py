@@ -223,6 +223,8 @@ class Conversation(Base):
     status: Mapped[str] = mapped_column(Text, nullable=False, default="open")
     assigned_user_id: Mapped[UUID | None] = mapped_column()
     handoff_reason: Mapped[str | None] = mapped_column(Text)
+    # When the away message last went to this conversation (12 h cool-down).
+    away_sent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     last_message_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     # set later by the sentiment job (P5-05): never computed in the chat path.
     sentiment: Mapped[str | None] = mapped_column(Text)

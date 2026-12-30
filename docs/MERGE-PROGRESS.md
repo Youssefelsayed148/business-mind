@@ -479,6 +479,14 @@ Checks, throwaway pgvector pg17 container, `APP_ENV=test`, related tests only (o
 - Web: typecheck, eslint on changed files, check:logical-css passed. Playwright on 13 related specs: 3 failures also on unchanged `main` (group-a-operator read-only inbox, phase4c-whatsapp channels link and QR SVG). The dashboard sign-out test is flaky on `main` too. Screenshots checked for the card and the three WhatsApp lists (dark) and the full Bots page (light).
 Not run: the whole backend and web suites (a full backend run was started and stopped), production build, phone width for the new screens. A test elsewhere that gives one user a second organization would now fail.
 
+## Away message automation (2026-12-16)
+Owner asked for one new automation only, next to comment to DM, with its rules and screens. Branch `claude/away-message-2026-12-16`, draft PR for review; not merged, not deployed. No Instagram code.
+Rules: one per organization; working days, hours and time zone; English and Arabic text; WhatsApp and Messenger only; at most once per 12 hours per conversation. Bot keeps answering by default (away message only for chats that need a person or where the bot is off); "bot stays quiet" is a setting. API `GET/PUT /api/v1/tenants/{t}/away-message`, independent of `META_NATIVE`. Migration `0050_away_message` (new table and `conversations.away_sent_at`, reversible).
+Web: card on Automations, second choice on New automation, page `/automations/away`.
+Also fixed: PR #106 had left `tests/test_tenant_route_matrix.py` failing on `main` (members now get 409 on `POST /tenants`).
+Checks, throwaway pgvector pg17 container, `APP_ENV=test`, related tests only: test_away_message, test_channel_turn, permission matrix, role matrix, migration tests passed. Web typecheck, eslint on changed files, check:logical-css passed; Playwright away-message and meta-automations (mocked API) 8 passed. Screenshots checked (dark).
+Not run: full suites, mypy (blocked by Windows Application Control on this computer), real WhatsApp/Messenger delivery, phone width.
+
 
 ## Five stale backend tests (2026-12-19, branch `claude/fix-stale-tests-2026-12-19`)
 
@@ -730,3 +738,18 @@ Checked 2026-12-29: release 1 is draft PR #133. Release 2 is on branch
 stack was built and started on throwaway settings with internal TLS (all containers up, `/ready`, `/login`
 and `/api/v1/auth/config` answered 200). API and web tests were not rerun for release 2: it changes no
 application code. Known: 142 browser tests fail on `main` too and need their own fix.
+
+## Releases 1 and 2 merged, older pull requests brought in (2026-12-30)
+
+**Done**
+- PRs #133 (Many removed), #134 (plain names), #111 and #105 merged into `main`.
+- PR #107 (away message) updated from `main`: migration renumbered to `0063_away_message`, the chosen
+  button option is passed through again on channel turns, route count 186.
+- Checks for #107, throwaway PostgreSQL 16, `APP_ENV=test`: related API files 1059 passed and 1 failed
+  (the route count, then fixed and rerun alone); ruff, mypy, web typecheck, lint, logical CSS, 77 unit
+  tests; Playwright away-message and meta-automations 8 passed. Full suites not run.
+
+**Next**
+- Owner: deploy release 1 (commit `83c8238`), check, then deploy `main` following `docs/RENAME-STEPS.md`.
+  The second deploy also applies migrations to `0063` and adds the away message (off until set up).
+- Not verified: real WhatsApp or Messenger delivery of the away message.
