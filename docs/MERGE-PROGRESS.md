@@ -466,6 +466,10 @@ Rerun with b6-settings and c-bot-settings: 63 passed. typecheck and lint pass.
 Found, not changed: after Sign out the login address keeps `?next=<last page>` (`lib/session.tsx`).
 Server images (saas-api `runtime` target and saas-web) then built locally with temporary tags: both passed. Owner approved PR, merge and staging deploy.
 
+### Merged and deployed to staging (2026-12-14)
+PR 104 merged (`de38dcb`). No GitHub checks ran (Actions paused). Server: images tagged `pre-pr104` for rollback, fast-forward pull, saas-api and saas-web rebuilt, saas-api, saas-worker and saas-web recreated, nginx restarted. No migration, no backup (code only). api, web and nginx healthy, 0 error lines in the first minutes, check_outside 17 passed, 0 failed.
+Not checked: signed-in screens on staging (owner to test).
+
 ## One organization per client, list cards (2026-12-16)
 Owner asked: a client account keeps one organization; a full Bots page shows the assistant first with no create form; WhatsApp contacts, campaigns and QR code lists look like the Contacts tab. Branch `claude/one-org-per-client-2026-12-16`, PR #106, owner asked to merge it into `main`; not deployed. No Instagram code, no migration.
 Rule (owner chose "anyone in one"): any active membership, also in an archived organization, blocks `POST /tenants` and self-service onboarding with 409 `ALREADY_PROVISIONED`. Platform staff are not limited. Existing accounts with several organizations keep them.
