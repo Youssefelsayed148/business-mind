@@ -466,6 +466,10 @@ Rerun with b6-settings and c-bot-settings: 63 passed. typecheck and lint pass.
 Found, not changed: after Sign out the login address keeps `?next=<last page>` (`lib/session.tsx`).
 Server images (saas-api `runtime` target and saas-web) then built locally with temporary tags: both passed. Owner approved PR, merge and staging deploy.
 
+### Merged and deployed to staging (2026-12-14)
+PR 104 merged (`de38dcb`). No GitHub checks ran (Actions paused). Server: images tagged `pre-pr104` for rollback, fast-forward pull, saas-api and saas-web rebuilt, saas-api, saas-worker and saas-web recreated, nginx restarted. No migration, no backup (code only). api, web and nginx healthy, 0 error lines in the first minutes, check_outside 17 passed, 0 failed.
+Not checked: signed-in screens on staging (owner to test).
+
 ## One organization per client, list cards (2026-12-16)
 Owner asked: a client account keeps one organization; a full Bots page shows the assistant first with no create form; WhatsApp contacts, campaigns and QR code lists look like the Contacts tab. Branch `claude/one-org-per-client-2026-12-16`, PR #106, owner asked to merge it into `main`; not deployed. No Instagram code, no migration.
 Rule (owner chose "anyone in one"): any active membership, also in an archived organization, blocks `POST /tenants` and self-service onboarding with 409 `ALREADY_PROVISIONED`. Platform staff are not limited. Existing accounts with several organizations keep them.
@@ -483,6 +487,12 @@ Also fixed: PR #106 had left `tests/test_tenant_route_matrix.py` failing on `mai
 Checks, throwaway pgvector pg17 container, `APP_ENV=test`, related tests only: test_away_message, test_channel_turn, permission matrix, role matrix, migration tests passed. Web typecheck, eslint on changed files, check:logical-css passed; Playwright away-message and meta-automations (mocked API) 8 passed. Screenshots checked (dark).
 Not run: full suites, mypy (blocked by Windows Application Control on this computer), real WhatsApp/Messenger delivery, phone width.
 
+
+## Five stale backend tests (2026-12-19, branch `claude/fix-stale-tests-2026-12-19`)
+
+- Fixed, tests only: the Alembic head pin (now "one head", chain read down from 0035); the r19 index test (no Unix socket or `PGHOST` needed, skips without `APP_ENV=test` or a local database, loads `app.main` before the drift check); the route matrix (`POST /api/v1/tenants` by a member expects 409 `ALREADY_PROVISIONED`). `saas-ci.yml` no longer deselects the r19 test (workflow not run).
+- Checks: the three files, 13 passed (throwaway `pgvector/pgvector:pg17`, `127.0.0.1:55611/sidefix_test`, `APP_ENV=test`); ruff, ruff format and mypy clean on them. Full suite not run.
+- Open: `alembic/env.py` loads only `app.db.models`, so `alembic revision --autogenerate` would propose dropping the Meta tables.
 
 ## MCP access: Account page section (2026-12-19)
 Claude Code. Step 2 of `docs/PLAN-MCP-ACCESS.md`, branch `claude/mcp-account-ui-2026-12-19` on top of PR 110, draft PR; not merged, not deployed.
