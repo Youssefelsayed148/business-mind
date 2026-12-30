@@ -476,6 +476,12 @@ Checks, throwaway pgvector pg17 container, `APP_ENV=test`, related tests only (o
 Not run: the whole backend and web suites (a full backend run was started and stopped), production build, phone width for the new screens. A test elsewhere that gives one user a second organization would now fail.
 
 
+## Five stale backend tests (2026-12-19, branch `claude/fix-stale-tests-2026-12-19`)
+
+- Fixed, tests only: the Alembic head pin (now "one head", chain read down from 0035); the r19 index test (no Unix socket or `PGHOST` needed, skips without `APP_ENV=test` or a local database, loads `app.main` before the drift check); the route matrix (`POST /api/v1/tenants` by a member expects 409 `ALREADY_PROVISIONED`). `saas-ci.yml` no longer deselects the r19 test (workflow not run).
+- Checks: the three files, 13 passed (throwaway `pgvector/pgvector:pg17`, `127.0.0.1:55611/sidefix_test`, `APP_ENV=test`); ruff, ruff format and mypy clean on them. Full suite not run.
+- Open: `alembic/env.py` loads only `app.db.models`, so `alembic revision --autogenerate` would propose dropping the Meta tables.
+
 ## MCP access: Account page section (2026-12-19)
 Claude Code. Step 2 of `docs/PLAN-MCP-ACCESS.md`, branch `claude/mcp-account-ui-2026-12-19` on top of PR 110, draft PR; not merged, not deployed.
 "AI access" on `/account`: create a token (level, organizations, 7/30/90 days, shown once), revoke, and the Owner's allow switch per owned organization. Hidden while `MCP_ENABLED` is off and for platform staff.
