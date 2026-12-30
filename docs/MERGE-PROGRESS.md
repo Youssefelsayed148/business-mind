@@ -738,3 +738,18 @@ Checked 2026-12-29: release 1 is draft PR #133. Release 2 is on branch
 stack was built and started on throwaway settings with internal TLS (all containers up, `/ready`, `/login`
 and `/api/v1/auth/config` answered 200). API and web tests were not rerun for release 2: it changes no
 application code. Known: 142 browser tests fail on `main` too and need their own fix.
+
+## Releases 1 and 2 merged, older pull requests brought in (2026-12-30)
+
+**Done**
+- PRs #133 (Many removed), #134 (plain names), #111 and #105 merged into `main`.
+- PR #107 (away message) updated from `main`: migration renumbered to `0063_away_message`, the chosen
+  button option is passed through again on channel turns, route count 186.
+- Checks for #107, throwaway PostgreSQL 16, `APP_ENV=test`: related API files 1059 passed and 1 failed
+  (the route count, then fixed and rerun alone); ruff, mypy, web typecheck, lint, logical CSS, 77 unit
+  tests; Playwright away-message and meta-automations 8 passed. Full suites not run.
+
+**Next**
+- Owner: deploy release 1 (commit `83c8238`), check, then deploy `main` following `docs/RENAME-STEPS.md`.
+  The second deploy also applies migrations to `0063` and adds the away message (off until set up).
+- Not verified: real WhatsApp or Messenger delivery of the away message.

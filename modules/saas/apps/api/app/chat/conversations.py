@@ -809,6 +809,7 @@ def channel_chat_turn(
         supported=supported,
         settings=settings,
         model=model,
+        option_id=option_id,
     )
     if rule is not None and (
         conversation.mode == "human" or conversation.status == "waiting_human"
@@ -829,6 +830,7 @@ def _channel_reply(
     supported: bool,
     settings: Settings | None = None,
     model: ChatModel | None = None,
+    option_id: str | None = None,
 ) -> Message | None:
     """A delegated-channel turn: channel gating around the shared reply brain.
 

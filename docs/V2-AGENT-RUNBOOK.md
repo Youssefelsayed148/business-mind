@@ -9,7 +9,7 @@
 | `AGENT_TURNS_PER_CONVERSATION_HOUR` | optional | Default 30. Above it the agent hands over without a model call |
 
 ## Deploying it without touching the running system
-The code is already in `main`. With `AGENT_ENABLED` off (the default) chat behaves as before, every `/api/v1/agent/*` route answers 404. Migrations 0054 to 0057 only add new tables; 0059 allows the `agent_shadow_turn` job type; 0060 to 0062 only add columns or tables. The deploy also starts a `agent-worker` container, which runs the shadow drafts so they never hold up channel messages. Run on the server in `/opt/business-mind`:
+The code is already in `main`. With `AGENT_ENABLED` off (the default) chat behaves as before, every `/api/v1/agent/*` route answers 404. Migrations 0054 to 0057 only add new tables; 0059 allows the `agent_shadow_turn` job type; 0060 to 0063 only add columns or tables. The deploy also starts a `agent-worker` container, which runs the shadow drafts so they never hold up channel messages. Run on the server in `/opt/business-mind`:
 
 **Step 1: deploy with the agent off**
 ```bash
@@ -19,7 +19,7 @@ grep -q '^AGENT_ENABLED=' .env.business-mind || echo 'AGENT_ENABLED=false' >> .e
 scripts/staging/preflight.sh
 scripts/staging/deploy.sh --backup-dir /opt/business-mind/backups
 ```
-Check: `/health` answers 200; the api container is healthy; `worker` and `agent-worker` are both running; the SaaS alembic version is `0062_automation_messages`; chat still works on the widget and WhatsApp; `/api/v1/agent/<tenant>/settings` answers 404. If anything is wrong: `scripts/staging/rollback.sh` (the backup from the deploy is in `/opt/business-mind/backups`; the new tables and columns are harmless if left in place).
+Check: `/health` answers 200; the api container is healthy; `worker` and `agent-worker` are both running; the SaaS alembic version is `0063_away_message`; chat still works on the widget and WhatsApp; `/api/v1/agent/<tenant>/settings` answers 404. If anything is wrong: `scripts/staging/rollback.sh` (the backup from the deploy is in `/opt/business-mind/backups`; the new tables and columns are harmless if left in place).
 
 **Step 2: keys (typed or generated on the server only, never in chat or git)**
 ```bash
