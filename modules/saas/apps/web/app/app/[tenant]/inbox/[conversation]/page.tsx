@@ -4,6 +4,12 @@ import Link from "next/link";
 import { useParams, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 
+import { AgentStepsPanel } from "@/lib/agent-steps-panel";
+import {
+  AutomationName,
+  automationKind,
+  isCustomerAction,
+} from "@/lib/automation-label";
 import { MessageBody } from "@/lib/message-body";
 import {
   ChannelDelivery,
@@ -37,11 +43,32 @@ export default function InboxConversationPage() {
   const [reply, setReply] = useState("");
   const [note, setNote] = useState("");
   const [tag, setTag] = useState("");
+  // The thread endpoint does not return tags; the tag calls return the full list.
+  const [tagList, setTagList] = useState<string[] | null>(null);
   const [assignee, setAssignee] = useState("");
   const [composerTab, setComposerTab] = useState<"reply" | "note">("reply");
-  const [showDetails, setShowDetails] = useState(true);
+  // Below 1025 px the details pane is a bottom sheet and starts closed. Nothing that depends on
+  // this renders before the thread has loaded, so reading the window here is safe.
+  const [showDetails, setShowDetails] = useState(
+    () =>
+      typeof window === "undefined" ||
+      !window.matchMedia("(max-width: 1024px)").matches,
+  );
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const closeDetailsRef = useRef<HTMLButtonElement>(null);
+
+  // Sheet mode: focus the close button and close on Escape.
+  useEffect(() => {
+    if (!showDetails || !window.matchMedia("(max-width: 1024px)").matches)
+      return;
+    closeDetailsRef.current?.focus();
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setShowDetails(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [showDetails]);
 
   const load = useCallback(async () => {
     try {
@@ -124,6 +151,7 @@ export default function InboxConversationPage() {
               size="sm"
               icon="arrow-left"
               href={backHref}
+              className="head-back"
             >
               Back to inbox
             </LinkButton>
@@ -194,6 +222,7 @@ export default function InboxConversationPage() {
               size="sm"
               icon="arrow-left"
               href={backHref}
+              className="head-back"
             >
               Back to inbox
             </LinkButton>
@@ -201,7 +230,7 @@ export default function InboxConversationPage() {
               <h2 dir="auto" className="conversation-title-text">
                 {conversation.contact_name?.trim() || "Conversation"}
               </h2>
-              <div className="conversation-meta-chips">
+              <div className="conversation-meta-chips" data-scroll-ok>
                 <span className="channel-badge" data-testid="inbox-channel">
                   <ChannelIcon channel={conversation.channel} size={13} />
                   <span>{humanLabel(conversation.channel)}</span>
@@ -268,6 +297,7 @@ export default function InboxConversationPage() {
                 )}
                 <Button
                   variant="quiet"
+                  className="head-resolve"
                   disabled={busy}
                   onClick={() =>
                     void run(() =>
@@ -330,6 +360,9 @@ export default function InboxConversationPage() {
                 <li
                   key={message.id}
                   data-role={isNote ? "note" : message.sender_type}
+                  data-from={
+                    isCustomerAction(message.automation) ? "customer" : undefined
+                  }
                   className={`chat-bubble-item ${isNote ? "is-internal-note" : ""}`}
                 >
                   <div className="bubble-header">
@@ -349,6 +382,12 @@ export default function InboxConversationPage() {
                         "Assistant"
                       ) : message.sender_type === "agent" ? (
                         "Agent"
+                      ) : message.automation ? (
+                        <span data-testid="message-automation">
+                          <AutomationName label={message.automation} />
+                          {" · "}
+                          {automationKind(message.automation)}
+                        </span>
                       ) : (
                         "Conversation event"
                       )}
@@ -605,10 +644,48 @@ export default function InboxConversationPage() {
 
       {/* Pane 3: Customer Context & Metadata Drawer/Pane (Right) */}
       {showDetails && (
+        <button
+          type="button"
+          className="context-sheet-backdrop"
+          aria-label="Close conversation details"
+          tabIndex={-1}
+          onClick={() => setShowDetails(false)}
+        />
+      )}
+      {showDetails && (
         <aside
           className="conversation-context-pane"
           aria-label="Conversation details"
         >
+          <div className="context-sheet-head">
+            <h2>Details</h2>
+            <button
+              ref={closeDetailsRef}
+              type="button"
+              className="icon-button"
+              aria-label="Close conversation details"
+              onClick={() => setShowDetails(false)}
+            >
+              <Icon name="close" size={16} />
+            </button>
+          </div>
+          {canEdit && conversation.status !== "resolved" && (
+            <div className="context-card context-sheet-resolve">
+              <h3 className="context-card-title">Status</h3>
+              <Button
+                disabled={busy}
+                onClick={() =>
+                  void run(async () => {
+                    await api.inboxAction(tenantId, conversationId, "resolve");
+                    setShowDetails(false);
+                  })
+                }
+              >
+                <Icon name="check" size={14} />
+                Resolve conversation
+              </Button>
+            </div>
+          )}
           {/* Quick Actions Card */}
           {canEdit && (
             <div className="context-card">
@@ -698,10 +775,10 @@ export default function InboxConversationPage() {
           <div className="context-card">
             <h3 className="context-card-title">Tags</h3>
             <div className="tag-list">
-              {(conversation.tags?.length ?? 0) === 0 && (
+              {(tagList ?? conversation.tags ?? []).length === 0 && (
                 <span className="no-tags-hint">No tags assigned</span>
               )}
-              {conversation.tags?.map((value) => (
+              {(tagList ?? conversation.tags ?? []).map((value) => (
                 <span key={value} className="tag-item">
                   <bdi>{value}</bdi>
                   {canEdit && (
@@ -710,7 +787,9 @@ export default function InboxConversationPage() {
                       aria-label={`Remove ${value} tag`}
                       onClick={() =>
                         void run(() =>
-                          api.removeInboxTag(tenantId, conversationId, value),
+                          api
+                            .removeInboxTag(tenantId, conversationId, value)
+                            .then((result) => setTagList(result.tags)),
                         )
                       }
                     >
@@ -727,7 +806,12 @@ export default function InboxConversationPage() {
                   e.preventDefault();
                   if (tag.trim())
                     void run(async () => {
-                      await api.addInboxTag(tenantId, conversationId, tag);
+                      const result = await api.addInboxTag(
+                        tenantId,
+                        conversationId,
+                        tag,
+                      );
+                      setTagList(result.tags);
                       setTag("");
                     });
                 }}
@@ -749,6 +833,10 @@ export default function InboxConversationPage() {
               </form>
             )}
           </div>
+          <AgentStepsPanel
+            tenantId={tenantId}
+            conversationId={conversationId}
+          />
         </aside>
       )}
     </div>

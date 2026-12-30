@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 
 import { PageState } from "@/lib/page-state";
-import { useManyData } from "@/lib/use-many";
+import { usePageData } from "@/lib/use-page-data";
 import {
   Button,
   Card,
@@ -32,14 +32,14 @@ import { actionMessage, useWhatsapp } from "../whatsapp-shell";
 import "@/app/whatsapp-screen.css";
 
 export default function WhatsappTemplatesPage() {
-  const { tenantId, account, notify, native, outreach } = useWhatsapp();
+  const { tenantId, account, notify, outreach } = useWhatsapp();
   const [editing, setEditing] = useState<WhatsappTemplate | "new" | null>(null);
   const [testing, setTesting] = useState<WhatsappTemplate | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const { data, status, reload } = useManyData<WhatsappTemplate[]>(
+  const { data, status, reload } = usePageData<WhatsappTemplate[]>(
     () => outreach.listTemplates(account.id),
-    `${native ? "native" : "many"}:${account.id}`,
+    account.id,
     {
       isEmpty: (rows) => rows.length === 0,
       emptyMessage:
@@ -390,7 +390,7 @@ function TestSend({
   notify: (message: string, tone?: "info" | "error") => void;
 }) {
   const { tenantId, account, outreachDisabled, outreach } = useWhatsapp();
-  const { data, status, reload } = useManyData<{ items: WhatsappContact[] }>(
+  const { data, status, reload } = usePageData<{ items: WhatsappContact[] }>(
     () => outreach.listContacts({ accountId: account.id, consent: "opted_in" }),
     account.id,
   );

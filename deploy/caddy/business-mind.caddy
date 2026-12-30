@@ -2,12 +2,12 @@
 # replaces the three placeholders, and adds it with `import`. Nothing else in the Caddyfile changes.
 # Steps and rollback: docs/staging/6B-shared-vm-caddy.md.
 #
-# nginx (inside the Docker stack) listens on 127.0.0.1:18080 only (PROXIED_PORT in .env.unified).
+# nginx (inside the Docker stack) listens on 127.0.0.1:18080 only (PROXIED_PORT in .env.stack).
 # Caddy gets the certificates itself, redirects HTTP to HTTPS, and passes the real client address.
 # Caddy replaces any X-Forwarded-For a client sent (nothing here marks a client as trusted), and nginx
 # trusts that header only from loopback and the Docker bridge.
 
-MANY_HOST_HERE, SAAS_WEB_HOST_HERE, SAAS_API_HOST_HERE {
+WEB_HOST_HERE, API_HOST_HERE {
 	header Strict-Transport-Security "max-age=31536000"
 
 	reverse_proxy 127.0.0.1:18080 {

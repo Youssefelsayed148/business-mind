@@ -90,6 +90,13 @@ export function CustomerOverviewCard({ tenantId }: { tenantId: string }) {
           </dd>
         </div>
         <div>
+          <dt>Platform assistant</dt>
+          <dd>
+            {data.assistant_ai.calls} calls,{" "}
+            {data.assistant_ai.tokens.toLocaleString("en-GB")} tokens.
+          </dd>
+        </div>
+        <div>
           <dt>Outreach service</dt>
           <dd>
             {data.people.known_to_outreach} people known. Not available here:{" "}

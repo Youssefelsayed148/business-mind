@@ -78,6 +78,13 @@ interface Turn {
   citations?: CitedSource[];
   needsHuman?: boolean;
   feedback?: "up" | "down";
+  options?: ReplyOption[];
+}
+
+/** A button under an agent message; the server knows what its id means. */
+interface ReplyOption {
+  id: string;
+  label: string;
 }
 
 function localized(key: string, lang: string): string {
@@ -178,6 +185,7 @@ interface DonePayload {
     citations: CitedSource[];
     needs_human: boolean;
     created_at: string;
+    options?: ReplyOption[];
   } | null;
 }
 
@@ -418,6 +426,7 @@ export default function WidgetFramePage() {
       can_answer: boolean | null;
       needs_human: boolean;
       created_at: string;
+      options?: ReplyOption[];
     }>;
     lastPollAtRef.current = rows.at(-1)?.created_at ?? null;
     applyPollHint(response);
@@ -428,6 +437,7 @@ export default function WidgetFramePage() {
       text: row.text,
       citations: row.citations ?? undefined,
       needsHuman: row.needs_human,
+      options: row.options,
     }));
     if (restored.length === 0) {
       greet(configLocal);
@@ -465,6 +475,7 @@ export default function WidgetFramePage() {
         citations: CitedSource[] | null;
         needs_human: boolean;
         created_at: string;
+        options?: ReplyOption[];
       }>;
       if (widgetDebugEnabled()) {
         console.debug(
@@ -494,6 +505,7 @@ export default function WidgetFramePage() {
                   ? (row.citations ?? undefined)
                   : undefined,
               needsHuman: row.needs_human,
+              options: row.options,
             })),
         ];
       });
@@ -696,6 +708,7 @@ export default function WidgetFramePage() {
   async function streamTurn(
     session: { id: string; token: string },
     text: string,
+    optionId: string | undefined,
     localTurn: Turn,
     signal: AbortSignal,
   ): Promise<"done" | "fallback" | "failed" | "aborted"> {
@@ -710,7 +723,7 @@ export default function WidgetFramePage() {
             Accept: "text/event-stream",
             "X-Session-Token": session.token,
           },
-          body: JSON.stringify({ text, language: lang }),
+          body: JSON.stringify({ text, language: lang, option_id: optionId }),
           signal,
         },
       );
@@ -783,6 +796,7 @@ export default function WidgetFramePage() {
           text: ai.text, // authoritative: replaces whatever streamed
           citations: ai.citations,
           needsHuman: ai.needs_human,
+          options: ai.options,
         };
         const rest = withVisitorId.filter(
           (turn) => turn.id !== STREAMING_TURN_ID && turn.id !== ai.id,
@@ -859,7 +873,11 @@ export default function WidgetFramePage() {
     return "failed";
   }
 
-  async function onSend(event: React.FormEvent, presetText?: string) {
+  async function onSend(
+    event: React.SyntheticEvent,
+    presetText?: string,
+    optionId?: string,
+  ) {
     event.preventDefault();
     const locator = locatorRef.current;
     const text = (presetText ?? draft).trim();
@@ -887,6 +905,7 @@ export default function WidgetFramePage() {
       const outcome = await streamTurn(
         session,
         text,
+        optionId,
         localTurn,
         controller.signal,
       );
@@ -908,7 +927,7 @@ export default function WidgetFramePage() {
             "Content-Type": "application/json",
             "X-Session-Token": session.token,
           },
-          body: JSON.stringify({ text, language: lang }),
+          body: JSON.stringify({ text, language: lang, option_id: optionId }),
         },
       );
       if (!response.ok) {
@@ -931,6 +950,7 @@ export default function WidgetFramePage() {
           citations: CitedSource[];
           needs_human: boolean;
           created_at: string;
+          options?: ReplyOption[];
         } | null;
       };
       noteHandoff(payload.kind, payload.ai_message?.needs_human);
@@ -956,6 +976,7 @@ export default function WidgetFramePage() {
             text: payload.ai_message.text,
             citations: payload.ai_message.citations,
             needsHuman: payload.ai_message.needs_human,
+            options: payload.ai_message.options,
           },
         ];
       });
@@ -1423,6 +1444,28 @@ export default function WidgetFramePage() {
                 </Fragment>
               ))}
             </ul>
+            {!typing && (turns.at(-1)?.options?.length ?? 0) > 0 && (
+              <div
+                className="widget-chips"
+                role="group"
+                aria-label={lang === "ar" ? "اختر رداً" : "Choose a reply"}
+                data-testid="widget-options"
+              >
+                {turns.at(-1)?.options?.map((option) => (
+                  <button
+                    key={option.id}
+                    type="button"
+                    className="widget-chip"
+                    dir="auto"
+                    onClick={(clickEvent) =>
+                      void onSend(clickEvent, option.label, option.id)
+                    }
+                  >
+                    {option.label}
+                  </button>
+                ))}
+              </div>
+            )}
             {typing && !streaming && (
               <p
                 role="status"

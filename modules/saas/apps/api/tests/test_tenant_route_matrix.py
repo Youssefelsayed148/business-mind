@@ -35,7 +35,6 @@ from tests.helpers import logged_in, seeded_tenant
 
 CHANNEL_PLATFORM_ROUTE_ROLES = {
     ("GET", "/api/v1/platform/channel-connections"): "platform_staff_only",
-    ("POST", "/api/v1/platform/channel-connections"): "platform_staff_only",
     ("GET", "/api/v1/platform/channel-connections/{connection_id}"): "platform_staff_only",
     ("PATCH", "/api/v1/platform/channel-connections/{connection_id}"): "platform_staff_only",
     (
@@ -50,14 +49,6 @@ CHANNEL_PLATFORM_ROUTE_ROLES = {
         "POST",
         "/api/v1/platform/channel-connections/{connection_id}/revoke",
     ): "platform_staff_only",
-    (
-        "POST",
-        "/api/v1/platform/channel-connections/{connection_id}/rotate-secret",
-    ): "platform_staff_only",
-    (
-        "POST",
-        "/api/v1/platform/channel-connections/{connection_id}/check-health",
-    ): "platform_staff_only",
 }
 
 
@@ -65,6 +56,12 @@ CHANNEL_PLATFORM_ROUTE_ROLES = {
 # routes (IDENTITY_V2_ENABLED, Phase 3) and the people-across-channels routes
 # (DATA_UNIFICATION_ENABLED, Phase 5).
 FLAG_ON_ONLY_ROUTES = {
+    ("GET", "/api/v1/tenants/{tenant_id}/mcp-access"),
+    ("PUT", "/api/v1/tenants/{tenant_id}/mcp-access"),
+    ("GET", "/api/v1/tenants/{tenant_id}/mcp-actions"),
+    ("GET", "/api/v1/tenants/{tenant_id}/mcp-activity"),
+    ("POST", "/api/v1/tenants/{tenant_id}/mcp-actions/{action_id}/approve"),
+    ("POST", "/api/v1/tenants/{tenant_id}/mcp-actions/{action_id}/reject"),
     ("GET", "/api/v1/tenants/{tenant_id}/customer-links"),
     ("GET", "/api/v1/tenants/{tenant_id}/contacts/{contact_id}/customer-links"),
     ("POST", "/api/v1/tenants/{tenant_id}/customer-links/{link_id}/erase"),
@@ -251,6 +248,7 @@ def test_every_openapi_route_role_and_cross_tenant(
         user_id=uuid4(),
         grant_id=uuid4(),
         link_id=uuid4(),
+        action_id=uuid4(),
         case_id=uuid4(),
         account_id=uuid4(),
         template_id=uuid4(),
@@ -524,7 +522,7 @@ def test_exact_route_contract_and_operator_knowledge(app: Any) -> None:
         for method, operation in methods.items()
         if method.upper() in {"GET", "POST", "PUT", "PATCH", "DELETE"}
     }
-    assert len(actual) == len(TENANT_ROUTE_ROLES) == 178
+    assert len(actual) == len(TENANT_ROUTE_ROLES) == 184
     assert actual == TENANT_ROUTE_ROLES
     base = "/api/v1/tenants/{tenant_id}/bots/{bot_id}"
     for suffix in (

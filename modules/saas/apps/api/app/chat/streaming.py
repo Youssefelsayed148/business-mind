@@ -275,6 +275,7 @@ class StreamTurn:
     extra: dict[str, Any] = field(default_factory=dict)
     # Staff playground draft preview only; visitor_chat_turn refuses it on any other source.
     preview_revision_id: UUID | None = None
+    option_id: str | None = None  # the button the visitor tapped
 
 
 def run_turn(
@@ -298,6 +299,13 @@ def run_turn(
             or (visitor_session is not None and visitor_session.tenant_id != turn.tenant_id)
         ):
             raise ApiError(404, "NOT_FOUND", "Widget not found.")
+        from app.agent.hook import live_mode
+
+        # The v2 agent works in steps the visitor must not see (a knowledge draft, for
+        # example), so its turn is not streamed: `done` carries the whole reply.
+        agent_live = turn.settings.agent_enabled and live_mode(
+            db, turn.settings, turn.tenant_id, conversation
+        )
         model = (
             wrap_for_streaming(
                 turn.model,
@@ -305,7 +313,7 @@ def run_turn(
                 cannot_confirm_text=cannot_confirm_for(bot, turn.text, turn.language_hint),
                 cancelled=cancelled,
             )
-            if turn.model is not None
+            if turn.model is not None and not agent_live
             else None
         )
         result = visitor_chat_turn(
@@ -315,9 +323,10 @@ def run_turn(
             conversation=conversation,
             question=turn.text,
             language_hint=turn.language_hint,
-            model=model,
+            model=turn.model if agent_live else model,
             settings=turn.settings,
             preview_revision_id=turn.preview_revision_id,
+            option_id=turn.option_id,
         )
         ai_message = result.get("ai_message")
         if ai_message and model is not None:
@@ -389,6 +398,7 @@ def prepare_widget_stream(
     ip: str,
     settings: Settings,
     language_hint: str | None,
+    option_id: str | None = None,
 ) -> StreamTurn:
     """Everything the buffered ``widget_message_turn`` checks BEFORE the model
     call, so a refusal is still a normal HTTP error (401/404/409/429/503)
@@ -433,6 +443,7 @@ def prepare_widget_stream(
         language_hint=language_hint,
         settings=settings,
         model=model,
+        option_id=option_id,
     )
 
 

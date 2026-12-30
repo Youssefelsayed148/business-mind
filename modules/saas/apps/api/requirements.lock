@@ -38,3 +38,17 @@ typing-inspection==0.4.4
 tzdata==2026.5; sys_platform == "win32"
 uvicorn==0.54.0
 python-multipart==0.0.32
+# MCP server (mcp==2.4.0) and what it needs.
+attrs==26.1.0
+httpcore2==2.18.1
+httpx2==2.18.1
+jsonschema==4.26.0
+jsonschema-specifications==2025.9.1
+mcp==2.4.0
+mcp-types==2.4.0
+pyjwt==2.15.1
+pywin32==312; sys_platform == "win32"
+referencing==0.37.0
+rpds-py==2026.9.1
+sse-starlette==4.0.1
+truststore==0.10.5

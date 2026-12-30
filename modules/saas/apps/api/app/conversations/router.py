@@ -154,6 +154,7 @@ def conversation_detail(
             {
                 "id": str(message.id),
                 "sender_type": message.sender_type,
+                "automation": message.automation,
                 "text": message.text,
                 "citations": (message.citations or []) if context.user.is_platform_staff else [],
                 "can_answer": message.can_answer,

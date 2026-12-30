@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 """Checks of the edge from OUTSIDE the host (Phase 6B). Standard library only; sends nothing secret.
 
-  python scripts/staging/check_outside.py --many many.example.com --saas-web saas.example.com \
-      --saas-api api.example.com [--resolve many.example.com=127.0.0.1:8443 ...] [--min-days 14]
+  python scripts/staging/check_outside.py --web saas.example.com \
+      --api api.example.com [--resolve saas.example.com=127.0.0.1:8443 ...] [--min-days 14]
 
 Checks: port 80 redirects each host to HTTPS; the certificate chain verifies for each host with the
-system roots and has at least --min-days left; HSTS is sent; every signed or exchange route is an EDGE
-DENY (403 + X-Edge-Deny: 1) over HTTPS; health answers 200 on Many and the SaaS API.
+system roots and has at least --min-days left; HSTS is sent; the SaaS signed events route is an EDGE
+DENY (403 + X-Edge-Deny: 1) over HTTPS on both hosts; the SaaS API /ready answers 200.
 --resolve host=ip:port (repeatable) points a name at a test server, like curl --resolve (port is the
 HTTPS port; the HTTP port is --http-port). Exit 0 when every check passes, 1 otherwise.
 """
@@ -71,7 +71,7 @@ def run(
     def check(ok: bool, text: str) -> None:
         out.append((ok, text))
 
-    many, web, api = targets["many"], targets["saas_web"], targets["saas_api"]
+    web, api = targets["web"], targets["api"]
     for name, t in targets.items():
         try:
             status, headers, _ = _request(t, "http", "GET", "/some/page?x=1")
@@ -91,10 +91,6 @@ def run(
             check(False, f"{name}: https/certificate check failed ({exc})")
 
     denied = [
-        (many, "POST", "/auth/sso/exchange"),
-        (many, "POST", "/api/auth/sso/exchange"),
-        (many, "POST", "/api/saas/messages"),
-        (many, "POST", "/saas/messages"),
         (web, "POST", "/api/channels/manyosiris/events"),
         (api, "POST", "/api/channels/manyosiris/events"),
     ]
@@ -105,12 +101,11 @@ def run(
             check(ok, f"deny over https: {t.host} {method} {path} (got {status})")
         except (OSError, ssl.SSLError) as exc:
             check(False, f"deny over https: {t.host} {path} failed ({exc})")
-    for t, path in ((many, "/health"), (api, "/ready")):
-        try:
-            status, _, _ = _request(t, "https", "GET", path, ctx)
-            check(status == 200, f"health: {t.host}{path} answers 200 (got {status})")
-        except (OSError, ssl.SSLError) as exc:
-            check(False, f"health: {t.host}{path} failed ({exc})")
+    try:
+        status, _, _ = _request(api, "https", "GET", "/ready", ctx)
+        check(status == 200, f"health: {api.host}/ready answers 200 (got {status})")
+    except (OSError, ssl.SSLError) as exc:
+        check(False, f"health: {api.host}/ready failed ({exc})")
     return out
 
 
@@ -125,9 +120,8 @@ def _parse_resolve(items: list[str]) -> dict[str, tuple[str, int]]:
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--many", required=True)
-    ap.add_argument("--saas-web", required=True)
-    ap.add_argument("--saas-api", required=True)
+    ap.add_argument("--web", required=True)
+    ap.add_argument("--api", required=True)
     ap.add_argument("--resolve", action="append", default=[])
     ap.add_argument("--http-port", type=int, default=80)
     ap.add_argument("--min-days", type=float, default=14)
@@ -139,9 +133,8 @@ def main(argv: list[str] | None = None) -> int:
         return Target(host, ip, port, args.http_port)
 
     targets = {
-        "many": target(args.many),
-        "saas_web": target(args.saas_web),
-        "saas_api": target(args.saas_api),
+        "web": target(args.web),
+        "api": target(args.api),
     }
     results = run(targets, args.min_days)
     for ok, text in results:

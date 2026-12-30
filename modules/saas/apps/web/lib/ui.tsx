@@ -1,4 +1,5 @@
 "use client";
+import { useSwipeRow } from "@/lib/swipe-row";
 import {
   useEffect,
   useId,
@@ -235,21 +236,53 @@ export function FormSection({
   description,
   className,
   children,
+  collapsible,
+  defaultCollapsed,
   ...rest
 }: Omit<HTMLAttributes<HTMLElement>, "title"> & {
   title: ReactNode;
   description?: ReactNode;
+  /** On a phone (below 640 px) the section folds to its heading; wide screens never fold it.
+   * A section that holds an invalid field opens by itself, and a link to its id opens it. */
+  collapsible?: boolean;
+  defaultCollapsed?: boolean;
 }) {
   const id = useId();
+  const [collapsed, setCollapsed] = useState(
+    Boolean(collapsible && defaultCollapsed),
+  );
+  const sectionId = rest.id;
+  useEffect(() => {
+    if (!collapsible || !sectionId) return;
+    const open = (event: MouseEvent) => {
+      const link = (event.target as HTMLElement).closest?.('a[href^="#"]');
+      if (link?.getAttribute("href") === `#${sectionId}`) setCollapsed(false);
+    };
+    document.addEventListener("click", open);
+    return () => document.removeEventListener("click", open);
+  }, [collapsible, sectionId]);
   return (
     <section
       className={cx("form-section", className)}
       aria-labelledby={id}
+      data-collapsible={collapsible ? "" : undefined}
+      data-collapsed={collapsible && collapsed ? "" : undefined}
       {...rest}
     >
       <header>
         <h2 id={id}>{title}</h2>
         {description && <p>{description}</p>}
+        {collapsible && (
+          <button
+            type="button"
+            className="fs-toggle"
+            aria-expanded={!collapsed}
+            aria-labelledby={id}
+            onClick={() => setCollapsed(!collapsed)}
+          >
+            <Icon name="chevron-down" size={16} />
+          </button>
+        )}
       </header>
       {children}
     </section>
@@ -358,6 +391,9 @@ export type Column<Row> = {
   header: ReactNode;
   cell: (row: Row) => ReactNode;
   className?: string;
+  /** Label shown beside the value when the row becomes a card on a phone.
+   * Defaults to the header when that is plain text; "" for an actions column. */
+  label?: string;
 };
 /** Table that scrolls horizontally inside its own keyboard-focusable region
  * and never breaks words mid-word. */
@@ -368,6 +404,7 @@ export function DataTable<Row>({
   caption,
   empty,
   className,
+  stack = true,
   ...rest
 }: Omit<HTMLAttributes<HTMLDivElement>, "children"> & {
   columns: Column<Row>[];
@@ -375,6 +412,9 @@ export function DataTable<Row>({
   rowKey: (row: Row) => string;
   caption: string;
   empty?: ReactNode;
+  /** On a phone each row is a card with every value labelled. Pass false for a
+   * comparison table that must keep its columns (it then scrolls sideways). */
+  stack?: boolean;
 }) {
   if (!rows.length && empty) return <>{empty}</>;
   return (
@@ -383,6 +423,8 @@ export function DataTable<Row>({
       role="region"
       aria-label={caption}
       tabIndex={0}
+      data-stack={stack ? "" : undefined}
+      data-scroll-ok={stack ? undefined : ""}
       {...rest}
     >
       <table>
@@ -400,8 +442,14 @@ export function DataTable<Row>({
           {rows.map((row) => (
             <tr key={rowKey(row)}>
               {columns.map((c) => (
-                <td key={c.key} className={c.className}>
-                  {c.cell(row)}
+                <td
+                  key={c.key}
+                  className={c.className}
+                  data-label={
+                    c.label ?? (typeof c.header === "string" ? c.header : "")
+                  }
+                >
+                  <span className="cell-value">{c.cell(row)}</span>
                 </td>
               ))}
             </tr>
@@ -430,6 +478,7 @@ export function Tabs({
   idPrefix: string;
 }) {
   const list = useRef<HTMLDivElement>(null);
+  useSwipeRow<HTMLDivElement>(list);
   function onKeyDown(event: KeyboardEvent<HTMLDivElement>) {
     const rtl = getComputedStyle(event.currentTarget).direction === "rtl";
     const next = rtl ? "ArrowLeft" : "ArrowRight";
@@ -452,7 +501,8 @@ export function Tabs({
     <div
       ref={list}
       role="tablist"
-      className={cx("ui-tabs", className)}
+      data-scroll-ok
+      className={cx("ui-tabs swipe-row", className)}
       onKeyDown={onKeyDown}
       {...rest}
     >
@@ -1003,9 +1053,12 @@ export function SectionNav({
   active?: string;
   label?: string;
 }) {
+  const row = useSwipeRow<HTMLElement>();
   return (
     <nav
-      className={cx("ui-section-nav", className)}
+      ref={row}
+      data-scroll-ok
+      className={cx("ui-section-nav swipe-row", className)}
       aria-label={label}
       {...rest}
     >

@@ -16,11 +16,12 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 from uuid import UUID
 
+from sqlalchemy import select
 from sqlalchemy.orm import Session as OrmSession
 
 from app.analytics import service as analytics
-from app.assistant import many as many_calls
-from app.assistant import signing
+from app.assistant import automations as automation_calls
+from app.assistant import docs, signing
 from app.assistant.guide import GUIDE
 from app.chat.providers import ChatModel, ProviderError
 from app.core.config import Settings
@@ -34,7 +35,9 @@ MAX_ROUNDS = 3
 MAX_ANSWER_CHARS = 4000
 MAX_TOOL_CHARS = 6000
 MAX_OUTPUT_TOKENS = 700
+MAX_BOTS = 10
 TOOLS = (
+    "search_docs",
     "setup_status",
     "analytics_summary",
     "top_questions",
@@ -48,9 +51,13 @@ SYSTEM = (
 the app, get set up and connected, and give advice. You can only read; you never change anything.
 Reply with ONE JSON object and nothing else, in one of these forms:
 {"tool": "<name>", "args": {...}}   to read data. Tools:
+  search_docs {"query": "<a few English keywords>"}   (the product documentation; use it
+    before answering any question about how to do something in the app)
   setup_status {}   (which setup steps are done; use it for any setup or "what next" question)
   analytics_summary {"days": 1-90}, top_questions {"days": 1-90},
   unanswered_questions {"days": 1-90}, list_automations {}
+You belong to the Business Mind platform, not to any one of the organization's bots, and you
+work when it has no bot yet.
 {"answer": "<text for the person>"}   to answer, optionally with
 {"answer": "...", "propose": {"action": "turn_on" | "turn_off", "automation_ref": "A1"}}
 Rules: answer in the person's language, briefly, with the menu path for where to click. Use only
@@ -105,7 +112,6 @@ class Turn:
         settings: Settings,
         user: User,
         tenant: Tenant,
-        bot: Bot,
         model: ChatModel,
         session_token: str | None,
         fingerprint: str,
@@ -113,7 +119,7 @@ class Turn:
         can_read_automations: bool,
         can_read_data: bool = True,
     ) -> None:
-        self.db, self.settings, self.user, self.tenant, self.bot = db, settings, user, tenant, bot
+        self.db, self.settings, self.user, self.tenant = db, settings, user, tenant
         self.model, self.session_token, self.fingerprint = model, session_token, fingerprint
         self.can_manage, self.can_read_automations = can_manage, can_read_automations
         self.can_read_data = can_read_data
@@ -130,31 +136,21 @@ class Turn:
                     "steps": view["steps"],
                     "progress": view["progress"],
                     "email": view["email"],
-                    "channel_workspace_ready": self.tenant.many_workspace_id is not None,
+                    "channel_workspace_ready": self.settings.meta_native_enabled,
                 },
             )
+        if name == "search_docs":
+            query = args.get("query") if isinstance(args, dict) else None
+            found = docs.search(query if isinstance(query, str) else "")
+            return f"Product documentation:\n{_clip(found, MAX_TOOL_CHARS)}"
         if name in DATA_TOOLS:
             if not self.can_read_data:
                 return "You do not have access to analytics for this person."
-            start, end = _window(_days(args))
-            tid, bid = self.tenant.id, self.bot.id
-            if name == "analytics_summary":
-                result: Any = analytics.summary(
-                    self.db, tenant_id=tid, bot_id=bid, start=start, end=end
-                )
-            elif name == "top_questions":
-                result = analytics.top_questions(
-                    self.db, tenant_id=tid, bot_id=bid, start=start, end=end, limit=10
-                )
-            else:
-                result = analytics.unanswered_questions(
-                    self.db, tenant_id=tid, bot_id=bid, start=start, end=end, limit=10
-                )
-            return _data(name, result)
+            return _data(name, self._per_bot(name, _days(args)))
         if name == "list_automations":
             if not self.can_read_automations:
                 return "You do not have access to automations for this person."
-            rows = many_calls.list_automations(
+            rows = automation_calls.list_automations(
                 self.db,
                 self.settings,
                 user=self.user,
@@ -189,6 +185,31 @@ class Turn:
                 )
             return _data(name, shown)
         return "Unknown tool. Use one of: " + ", ".join(TOOLS)
+
+    def _per_bot(self, name: str, days: int) -> Any:
+        """The numbers of every bot the organization has, each under its own name."""
+        bots = self.db.scalars(
+            select(Bot)
+            .where(Bot.tenant_id == self.tenant.id, Bot.status != "archived")
+            .order_by(Bot.created_at)
+            .limit(MAX_BOTS)
+        ).all()
+        if not bots:
+            return "This organization has no bot yet, so there are no conversation numbers."
+        start, end = _window(days)
+        out = []
+        for bot in bots:
+            scope: dict[str, Any] = {"tenant_id": self.tenant.id, "bot_id": bot.id}
+            if name == "analytics_summary":
+                result: Any = analytics.summary(self.db, **scope, start=start, end=end)
+            elif name == "top_questions":
+                result = analytics.top_questions(self.db, **scope, start=start, end=end, limit=10)
+            else:
+                result = analytics.unanswered_questions(
+                    self.db, **scope, start=start, end=end, limit=10
+                )
+            out.append({"bot": bot.name, "result": result})
+        return out
 
     def proposal(self, raw: Any) -> dict[str, Any] | None:
         """A signed proposal, or None. Built only from rows this turn issued."""

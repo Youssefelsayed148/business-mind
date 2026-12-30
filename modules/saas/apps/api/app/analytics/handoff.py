@@ -73,6 +73,7 @@ _CHANNEL_BREAKDOWN_SQL = """
           AND m.sender_type IN ('agent', 'ai')
     ) fr ON TRUE
     WHERE c.tenant_id = :tenant_id AND c.source IN ('website', 'channel')
+      AND NOT c.automation_only
       AND c.created_at >= :start AND c.created_at <= :end<<LOC>>
     GROUP BY c.channel ORDER BY c.channel
     """
@@ -171,7 +172,7 @@ def _totals(
                 count(*) FILTER (WHERE status = 'resolved') AS resolved,
                 count(*) FILTER (WHERE status <> 'resolved') AS open
             FROM conversations
-            WHERE tenant_id = :tenant_id AND {channel_filter}{loc_plain}
+            WHERE tenant_id = :tenant_id AND NOT automation_only AND {channel_filter}{loc_plain}
               AND created_at >= :start AND created_at <= :end"""
             ),
             params,
@@ -238,7 +239,7 @@ def handoff_analytics(
         context.db.execute(
             text(
                 f"""SELECT channel, count(*) AS count FROM conversations
-            WHERE tenant_id = :tenant_id AND {channel_filter}{loc_plain}
+            WHERE tenant_id = :tenant_id AND NOT automation_only AND {channel_filter}{loc_plain}
               AND created_at >= :start AND created_at <= :end
             GROUP BY channel ORDER BY channel"""
             ),

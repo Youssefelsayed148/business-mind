@@ -1,0 +1,462 @@
+/* Phone foundations (docs/PLAN-MOBILE.md, phase 1). Loaded last, so these win over screen CSS.
+ * Logical properties only (RTL). New rules use two breakpoints: 640px (phone) and 900px (small tablet).
+ * Touch rules use `pointer: coarse`, so a narrow desktop window keeps the desktop sizes. */
+
+/* Nothing may widen the page: flex and grid children may shrink below their content. */
+.field,
+.inline-form > *,
+.form-section > *,
+.ui-card,
+.workspace-content > * {
+  min-inline-size: 0;
+}
+select,
+input,
+textarea {
+  max-inline-size: 100%;
+}
+/* The screen-reader-only table caption is absolutely positioned: keep it inside its scroll box. */
+.table-scroll,
+[data-slot="table-container"] {
+  position: relative;
+}
+
+/* Long unbroken text (addresses, ids, URLs) wraps instead of widening the page. */
+.legal-address,
+.wrap-anywhere {
+  overflow-wrap: anywhere;
+}
+
+@media (pointer: coarse) {
+  /* iOS Safari zooms the page when a field with text under 16px gets focus. */
+  input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"], [type="color"]),
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
+  /* 44px touch targets. Inline links inside running text are left alone. */
+  :is(
+      button,
+      [role="button"],
+      [role="tab"],
+      [role="menuitem"],
+      select,
+      input:not([type="checkbox"], [type="radio"], [type="range"], [type="hidden"]),
+      textarea,
+      a.link-button,
+      a.recent-btn-open,
+      a.contact-profile-link,
+      .ui-section-nav a,
+      .bot-nav-bot a,
+      a.setup-list-cta,
+      a.setup-cta,
+      .nav-drawer a,
+      .section-tabs a,
+      .bot-nav-tabs a
+    ) {
+    min-block-size: 44px !important;
+  }
+  /* A checkbox or radio is tapped through its label. */
+  label:has(> input[type="checkbox"], > input[type="radio"]) {
+    min-block-size: 44px;
+    align-items: center;
+  }
+  /* Switches keep their look; the touch area is extended around them. */
+  button[role="switch"] {
+    position: relative;
+  }
+  button[role="switch"]::after {
+    content: "";
+    position: absolute;
+    inset-block: -13px;
+    inset-inline: -6px;
+  }
+}
+
+/* One swipeable row for tabs and section menus: edge fades show that there is more. */
+@media (max-width: 900px) {
+  /* Doubled class: screen stylesheets that load later set flex-wrap on the same elements. */
+  .swipe-row.swipe-row {
+    display: flex;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x proximity;
+    scrollbar-width: none;
+    max-inline-size: 100%;
+    min-inline-size: 0;
+  }
+  .swipe-row::-webkit-scrollbar {
+    display: none;
+  }
+  .swipe-row > * {
+    flex: none;
+    scroll-snap-align: start;
+    white-space: nowrap;
+  }
+  .swipe-row[data-fade-start="true"][data-fade-end="true"] {
+    mask-image: linear-gradient(to right, transparent, #000 1.5rem, #000 calc(100% - 1.5rem), transparent);
+  }
+  .swipe-row[data-fade-start="true"][data-fade-end="false"] {
+    mask-image: linear-gradient(to right, transparent, #000 1.5rem);
+  }
+  .swipe-row[data-fade-start="false"][data-fade-end="true"] {
+    mask-image: linear-gradient(to right, #000 calc(100% - 1.5rem), transparent);
+  }
+  .swipe-row:dir(rtl)[data-fade-start="true"][data-fade-end="true"] {
+    mask-image: linear-gradient(to left, transparent, #000 1.5rem, #000 calc(100% - 1.5rem), transparent);
+  }
+  .swipe-row:dir(rtl)[data-fade-start="true"][data-fade-end="false"] {
+    mask-image: linear-gradient(to left, transparent, #000 1.5rem);
+  }
+  .swipe-row:dir(rtl)[data-fade-start="false"][data-fade-end="true"] {
+    mask-image: linear-gradient(to left, #000 calc(100% - 1.5rem), transparent);
+  }
+  .channel-tabbar > .swipe-row {
+    flex: 1 1 100%;
+  }
+
+}
+
+.icon-button.header-assistant {
+  display: none;
+  place-items: center;
+}
+
+@media (max-width: 640px) {
+  /* Navigation drawer: wider rows, a real close button. */
+  .nav-drawer {
+    inline-size: min(340px, 92vw);
+    padding-block-end: max(var(--space-5), env(safe-area-inset-bottom));
+  }
+  /* The assistant button: out of the way of the safe area, and hidden where a message box
+   * or a save bar sits at the bottom. The top bar has an Assistant button on phones. */
+  .assistant-dock {
+    inset-block-end: max(var(--space-4), env(safe-area-inset-bottom));
+    inset-inline-end: max(var(--space-4), env(safe-area-inset-right));
+  }
+  .assistant-dock .assistant-fab {
+    inline-size: 48px;
+    block-size: 48px;
+  }
+  .assistant-dock[data-quiet] .assistant-fab {
+    display: none;
+  }
+  .icon-button.header-assistant {
+    display: inline-grid;
+  }
+}
+
+.cell-value {
+  display: contents;
+}
+/* ==========================================================================================
+ * Tables become cards on phones (docs/PLAN-MOBILE.md, phase 3). A table opts in with
+ * data-stack on its scroll container (DataTable, RecordTable, the shadcn Table do this); each
+ * cell carries data-label with its column header. First column = card title; a cell with an
+ * empty label (an actions column) spans the full width. Every value and action stays visible.
+ * ========================================================================================== */
+@media (max-width: 640px) {
+  :is(.table-scroll, [data-slot="table-container"])[data-stack] {
+    overflow: visible;
+  }
+  :is(.table-scroll, [data-slot="table-container"])[data-stack] table {
+    display: block;
+    inline-size: 100%;
+    min-inline-size: 0;
+    border: 0;
+  }
+  :is(.table-scroll, [data-slot="table-container"])[data-stack] thead {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  :is(.table-scroll, [data-slot="table-container"])[data-stack] tbody {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  :is(.table-scroll, [data-slot="table-container"])[data-stack] tr {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 12px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--surface);
+  }
+  :is(.table-scroll, [data-slot="table-container"])[data-stack] td {
+    box-sizing: border-box;
+    inline-size: auto;
+    min-inline-size: 0;
+    max-inline-size: none !important;
+    min-block-size: 0;
+    display: grid !important;
+    grid-template-columns: minmax(0, 38%) minmax(0, 1fr);
+    column-gap: 12px;
+    padding: 0 !important;
+    border: 0 !important;
+    white-space: normal !important;
+    text-align: start;
+    overflow-wrap: anywhere;
+  }
+  :is(.table-scroll, [data-slot="table-container"])[data-stack] td::before {
+    content: attr(data-label);
+    color: var(--muted);
+    font-size: 0.75rem;
+    font-weight: 600;
+    line-height: 1.5;
+  }
+  /* Title cell, and cells with no label (actions), use the whole card width. */
+  :is(.table-scroll, [data-slot="table-container"])[data-stack] td:first-child,
+  :is(.table-scroll, [data-slot="table-container"])[data-stack] td[data-label=""],
+  :is(.table-scroll, [data-slot="table-container"])[data-stack] td:not([data-label]) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  :is(.table-scroll, [data-slot="table-container"])[data-stack] td:first-child {
+    font-weight: 600;
+  }
+  :is(.table-scroll, [data-slot="table-container"])[data-stack] td:first-child::before,
+  :is(.table-scroll, [data-slot="table-container"])[data-stack] td[data-label=""]::before,
+  :is(.table-scroll, [data-slot="table-container"])[data-stack] td:not([data-label])::before {
+    content: none;
+  }
+  :is(.table-scroll, [data-slot="table-container"])[data-stack] [data-stack-skip],
+  :is(.table-scroll, [data-slot="table-container"])[data-stack] [data-stack-dup] {
+    display: none !important;
+  }
+  :is(.table-scroll, [data-slot="table-container"])[data-stack] .cell-value {
+    display: block;
+    min-inline-size: 0;
+  }
+  :is(.table-scroll, [data-slot="table-container"])[data-stack] td :is(form, .row-actions, .inline-form) {
+    flex-wrap: wrap;
+  }
+  :is(.table-scroll, [data-slot="table-container"])[data-stack] td :is(input, select, textarea) {
+    max-inline-size: 100%;
+  }
+}
+@media (max-width: 640px) and (pointer: coarse) {
+  :is(.table-scroll, [data-slot="table-container"])[data-stack] td a:not(.link-button) {
+    display: inline-flex;
+    align-items: center;
+    min-block-size: 44px;
+    max-inline-size: 100%;
+  }
+}
+
+/* ==========================================================================================
+ * Forms, dialogs, editors (docs/PLAN-MOBILE.md, phase 4).
+ * ========================================================================================== */
+/* Foldable form sections (FormSection collapsible): a phone shows the heading; a tap opens it. */
+.form-section .fs-toggle {
+  display: none;
+}
+@media (max-width: 640px) {
+  .form-section[data-collapsible] > header {
+    position: relative;
+    padding-inline-end: 44px;
+  }
+  .form-section[data-collapsible] .fs-toggle {
+    display: grid;
+    place-items: center;
+    position: absolute;
+    inset: 0;
+    justify-items: end;
+    padding-inline: 12px;
+    border: 0;
+    border-radius: inherit;
+    background: transparent;
+    color: var(--muted);
+    cursor: pointer;
+  }
+  .form-section[data-collapsible] .fs-toggle svg {
+    transition: transform var(--ease);
+  }
+  .form-section[data-collapsible] .fs-toggle[aria-expanded="true"] svg {
+    transform: rotate(180deg);
+  }
+  /* A section with an invalid field stays open so the error is seen. */
+  .form-section[data-collapsed]:not(:has([aria-invalid="true"])) > :not(header) {
+    display: none;
+  }
+  .form-section[data-collapsed] {
+    padding-block-end: var(--space-3);
+  }
+  .form-section[data-collapsed] > header {
+    margin-block-end: 0;
+  }
+
+  /* Dialogs are bottom sheets: full width, scrolling body, close to the thumb. */
+  dialog[open]:not(.command-palette) {
+    inline-size: 100%;
+    max-inline-size: 100%;
+    max-block-size: 90dvh;
+    margin: auto 0 0;
+    padding-block-end: calc(var(--space-5) + env(safe-area-inset-bottom, 0px));
+    border-end-start-radius: 0;
+    border-end-end-radius: 0;
+    overflow-y: auto;
+  }
+  [data-slot="dialog-content"] {
+    inset-block: auto 0 !important;
+    inset-inline: 0 !important;
+    inline-size: 100% !important;
+    max-inline-size: 100% !important;
+    max-block-size: 90dvh;
+    /* Tailwind centres the dialog with these two variables (the build drops `translate: none`). */
+    --tw-translate-x: 0px !important;
+    --tw-translate-y: 0px !important;
+    transform: none !important;
+    overflow-y: auto;
+    border-end-start-radius: 0 !important;
+    border-end-end-radius: 0 !important;
+    padding-block-end: calc(1rem + env(safe-area-inset-bottom, 0px));
+  }
+  /* Actions stay in reach while a long form scrolls. */
+  dialog .action-row,
+  [data-slot="dialog-footer"] {
+    position: sticky;
+    inset-block-end: calc(-1 * var(--space-5));
+    padding-block: var(--space-3);
+    background: var(--surface);
+  }
+}
+/* Save bars sit above the home indicator. */
+.ui-sticky-actions,
+.settings-savebar {
+  padding-block-end: calc(0.75rem + env(safe-area-inset-bottom, 0px));
+}
+@media (max-width: 640px) {
+  .ui-sticky-actions {
+    margin-inline: calc(-1 * var(--space-3));
+    border-radius: 0;
+  }
+}
+
+/* ---------------------------------------------------------------------------------------------
+ * Phase 5: remaining client pages (channels, insights, account, approvals, campaign detail).
+ * Appended section: page-specific phone fixes. Logical properties only.
+ * ------------------------------------------------------------------------------------------- */
+
+/* On a phone a switch row keeps its track at the top of a multi-line label (the checkbox rules
+ * above and in globals.css centre it, which puts it beside the middle of the hint text). */
+@media (max-width: 640px) {
+  .app-shell .ui-switch.ui-switch:has(> input),
+  .ui-switch.ui-switch.ui-switch:has(> input) {
+    align-items: flex-start;
+  }
+}
+@media (pointer: coarse) and (max-width: 640px) {
+  .ui-switch-track {
+    margin-block-start: 10px; /* centred on the first line of the 44px-high row */
+  }
+}
+
+/* A status label may wrap on a narrow screen instead of running past the edge. */
+.status-pill,
+.status-badge {
+  max-inline-size: 100%;
+  min-inline-size: 0;
+}
+@media (max-width: 640px) {
+  .status-pill.status-pill {
+    white-space: normal;
+    text-align: start;
+    overflow-wrap: anywhere;
+  }
+}
+
+/* Cards in a grid, and card titles, may shrink: a long unbroken name (template, bot) wraps. */
+.wa-grid > *,
+.wa-stack > * {
+  min-inline-size: 0;
+}
+.ui-card > header {
+  min-inline-size: 0;
+}
+.ui-card > header :is(h2, h3) {
+  overflow-wrap: anywhere;
+  min-inline-size: 0;
+}
+
+@media (max-width: 640px) {
+  /* Campaign, health and template counters: two per row instead of one card per row. */
+  .wa-metrics.wa-metrics,
+  .wa-metrics.wa-metrics-3,
+  .wa-metrics.wa-metrics-4 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-2);
+  }
+  .wa-metrics .stat-card {
+    padding: var(--space-3);
+    gap: var(--space-1);
+  }
+  .wa-metrics .stat-card > strong {
+    font-size: 1.4rem;
+    overflow-wrap: anywhere;
+  }
+
+  /* Account, AI access: one block per organization with its own separators. */
+  .account-page [data-testid^="ai-switches-"] {
+    display: grid;
+    gap: var(--space-1);
+    padding-block: var(--space-3);
+    border-block-start: 1px solid var(--border);
+  }
+  .account-page [data-testid^="ai-switches-"] .ui-switch {
+    padding-block: var(--space-1);
+  }
+
+  /* AI approvals: each waiting action is its own block; Approve and Reject share the row. */
+  .ai-pending {
+    display: grid;
+    gap: var(--space-3);
+    padding-block: var(--space-4);
+    border-block-start: 1px solid var(--border);
+  }
+  .ai-pending > :is(h3, h4, p, dl, pre) {
+    margin: 0;
+  }
+  .ai-pending dl > div {
+    display: grid;
+    gap: var(--space-1);
+    margin-block-end: var(--space-2);
+  }
+  .ai-pending dd {
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+  .ai-pending pre {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+  .ai-pending-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-2);
+  }
+  .ai-pending-actions > * {
+    inline-size: 100%;
+  }
+}
+.ai-pending-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+@media (max-width: 640px) {
+  .ai-pending-actions {
+    display: grid;
+  }
+}
+
+/* Ids and other unbroken strings in a card or table cell wrap instead of widening the page. */
+@media (max-width: 640px) {
+  .mono.mono {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+}

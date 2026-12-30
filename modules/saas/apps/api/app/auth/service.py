@@ -25,6 +25,7 @@ from app.core.config import Settings
 from app.core.errors import ApiError
 from app.core.ratelimit import rate_limit
 from app.db.models import Invitation, Membership, Session, Tenant, User
+from app.identity.sessions import revoke_user_api_tokens
 
 
 class AuthService:
@@ -165,6 +166,7 @@ class AuthService:
             )
             .values(revoked_at=datetime.now(UTC))
         )
+        revoke_user_api_tokens(self.db, user.id)
         # Rotation (the login pattern): new session, then revoke the presented one.
         _session_row, token = self._create_session(user)
         self._revoke_token(presented_token)
@@ -224,6 +226,7 @@ class AuthService:
                 raise ApiError(401, "INVALID_CREDENTIALS", "Email or password is incorrect.")
 
     def revoke_all_sessions(self, user: User) -> None:
+        revoke_user_api_tokens(self.db, user.id)
         self.db.execute(
             update(Session)
             .where(Session.user_id == user.id, Session.revoked_at.is_(None))

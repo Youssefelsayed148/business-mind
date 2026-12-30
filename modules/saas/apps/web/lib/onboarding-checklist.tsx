@@ -29,7 +29,13 @@ export function Checklist({
   items: ChecklistItem[];
   act: SetupAct;
 }) {
-  const [open, setOpen] = useState(true);
+  // One line on a phone until it is tapped; open on wider screens. (Rendered after the setup
+  // state has loaded, so reading the window here cannot mismatch the server markup.)
+  const [open, setOpen] = useState(
+    () =>
+      typeof window === "undefined" ||
+      !window.matchMedia("(max-width: 640px)").matches,
+  );
   const id = useId();
   const count = items.filter(settled).length;
   const next = items.find((item) => !settled(item) && !item.lock);

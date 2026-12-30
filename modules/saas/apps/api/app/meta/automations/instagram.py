@@ -34,13 +34,21 @@ from datetime import UTC, datetime
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.orm import Session as OrmSession
 
 from app.channels.outbound import SendRetry
 from app.core.config import Settings
-from app.db.models import ChannelConnection, Contact, ContactIdentity, Job, MetaChannelAccount
-from app.meta.automations import service
+from app.db.models import (
+    ChannelConnection,
+    Contact,
+    ContactIdentity,
+    Conversation,
+    Job,
+    Message,
+    MetaChannelAccount,
+)
+from app.meta.automations import recorder, service
 from app.meta.automations.matching import render_template
 from app.meta.automations.models import ChannelComment, CommentCampaign
 from app.meta.events import MetaEvent, register_processor
@@ -49,6 +57,7 @@ from app.meta.facebook.sender import mark_auth_expired
 from app.meta.graph import GraphSendResult
 from app.meta.graph.errors import AUTH_EXPIRED_CODES
 from app.meta.instagram.messaging import (
+    FOLLOW_BUTTON_LABEL,
     FOLLOW_CHECK_PREFIX,
     InstagramMessagingClient,
     account_token,
@@ -324,6 +333,26 @@ def process_postback(
         account_id=account.id,
         details=details,
     )
+    connection = _connection(db, account)
+    campaign = db.scalar(
+        select(CommentCampaign).where(
+            CommentCampaign.tenant_id == comment.tenant_id,
+            CommentCampaign.id == comment.campaign_id,
+        )
+    )
+    if connection is not None and campaign is not None:
+        mid = payload.get("mid")
+        recorder.record(
+            db,
+            account=account,
+            connection=connection,
+            campaign=campaign,
+            comment=comment,
+            recipient_id=sender,
+            kind="tap",
+            text=(campaign.follow_prompt_button_label or "").strip() or FOLLOW_BUTTON_LABEL,
+            provider_message_id=mid if isinstance(mid, str) else None,
+        )
     enqueue_meta_job(
         db,
         tenant_id=account.tenant_id,
@@ -455,6 +484,61 @@ def _link_recipient(
             contact_id=comment.contact_id,
             external_id=igsid,
         )
+
+
+def _record_sent(
+    db: OrmSession,
+    loaded: Loaded,
+    result: GraphSendResult,
+    *,
+    kind: recorder.Kind,
+    with_comment: bool,
+) -> None:
+    """Show the sent card or message in the inbox, labelled as this automation's."""
+    comment, campaign, account, connection = loaded
+    text = comment.reply_text or ""
+    if kind == "follow_card":
+        parts = (campaign.follow_prompt_title, campaign.follow_prompt_description)
+        text = "\n".join(part.strip() for part in parts if part and part.strip())
+    recipient = normalize_igsid((result.raw_response or {}).get("recipient_id"))
+    recorder.record(
+        db,
+        account=account,
+        connection=connection,
+        campaign=campaign,
+        comment=comment,
+        recipient_id=recipient or normalize_igsid(comment.author_id),
+        kind=kind,
+        text=text,
+        provider_message_id=result.provider_message_id,
+        with_comment=with_comment,
+    )
+
+
+def _has_interacted(db: OrmSession, connection: ChannelConnection, igsid: str) -> bool:
+    """The person wrote to this account or tapped a card before. Only then does Meta share
+    whether they follow it (user consent); a comment alone does not count."""
+    return (
+        db.scalar(
+            select(Message.id)
+            .join(
+                Conversation,
+                (Conversation.tenant_id == Message.tenant_id)
+                & (Conversation.id == Message.conversation_id),
+            )
+            .where(
+                Conversation.tenant_id == connection.tenant_id,
+                Conversation.connection_id == connection.id,
+                Conversation.external_conversation_id == igsid,
+                or_(
+                    Message.sender_type == "visitor",
+                    Message.automation["kind"].as_string() == "tap",
+                ),
+            )
+            .limit(1)
+        )
+        is not None
+    )
 
 
 def _comment_reply(
@@ -593,6 +677,7 @@ def handle_private_reply(db: OrmSession, job: Job, settings: Settings) -> str | 
                 )
                 _link_recipient(db, account, connection, comment, result)
                 _comment_reply(db, client, token, comment, campaign, account)
+                _record_sent(db, loaded, result, kind="message", with_comment=True)
                 db.commit()
                 return None
     except ValueError:
@@ -603,7 +688,8 @@ def handle_private_reply(db: OrmSession, job: Job, settings: Settings) -> str | 
 
 
 def handle_follow_prompt(db: OrmSession, job: Job, settings: Settings) -> str | None:
-    """Follow gate, step 1: the card is the comment's private reply."""
+    """Follow gate, step 1: the card is the comment's private reply. A person Meta already
+    confirms as a follower skips the card: the DM itself is the private reply."""
     loaded = _load(db, job, _WAITING)
     if loaded is None:
         return None
@@ -616,11 +702,48 @@ def handle_follow_prompt(db: OrmSession, job: Job, settings: Settings) -> str | 
         return None
     try:
         with messaging_client(settings, account) as client:
+            known = normalize_igsid(comment.author_id)
+            if (
+                known is not None
+                and _has_interacted(db, connection, known)
+                and client.is_following(token, known) is True
+            ):
+                result = client.send_private_reply(
+                    token, account.external_id, comment.comment_id, comment.reply_text or ""
+                )
+                if not result.success:
+                    _failed(
+                        db,
+                        job,
+                        loaded,
+                        result,
+                        retry_status="queued",
+                        failed_action="message_failed",
+                    )
+                    return None
+                comment.provider_message_id = result.provider_message_id
+                _finish(
+                    db,
+                    comment,
+                    campaign,
+                    account,
+                    status="sent",
+                    action="already_following_delivered",
+                    extra={"provider_message_id": result.provider_message_id},
+                )
+                _link_recipient(db, account, connection, comment, result)
+                _comment_reply(db, client, token, comment, campaign, account)
+                _record_sent(db, loaded, result, kind="message", with_comment=True)
+                db.commit()
+                return None
             result = client.send_follow_prompt_card(
                 token,
                 account.external_id,
                 title=campaign.follow_prompt_title or "",
                 description=campaign.follow_prompt_description or "",
+                profile_url=campaign.follow_prompt_profile_url,
+                button_label=campaign.follow_prompt_button_label,
+                profile_label=campaign.follow_prompt_profile_label,
                 postback_ref=str(comment.id),
                 comment_id=comment.comment_id,
             )
@@ -648,6 +771,7 @@ def handle_follow_prompt(db: OrmSession, job: Job, settings: Settings) -> str | 
                 "provider_message_id": result.provider_message_id,
             },
         )
+    _record_sent(db, loaded, result, kind="follow_card", with_comment=True)
     db.commit()
     return None
 
@@ -716,6 +840,7 @@ def handle_follow_check(db: OrmSession, job: Job, settings: Settings) -> str | N
                         extra={"provider_message_id": result.provider_message_id},
                     )
                     _comment_reply(db, client, token, comment, campaign, account)
+                    _record_sent(db, loaded, result, kind="message", with_comment=False)
                     db.commit()
                     return None
             else:
@@ -724,6 +849,9 @@ def handle_follow_check(db: OrmSession, job: Job, settings: Settings) -> str | N
                     account.external_id,
                     title=campaign.follow_prompt_title or "",
                     description=campaign.follow_prompt_description or "",
+                    profile_url=campaign.follow_prompt_profile_url,
+                    button_label=campaign.follow_prompt_button_label,
+                    profile_label=campaign.follow_prompt_profile_label,
                     postback_ref=str(comment.id),
                     recipient_id=recipient,
                 )
@@ -732,9 +860,12 @@ def handle_follow_check(db: OrmSession, job: Job, settings: Settings) -> str | N
                     tenant_id=comment.tenant_id,
                     platform=comment.platform,
                     action=(
-                        "follow_not_confirmed_reprompted"
-                        if resend.success
-                        else "follow_reprompt_failed"
+                        "follow_reprompt_failed"
+                        if not resend.success
+                        # None: Meta gave no usable answer; the person may well be a follower.
+                        else "follow_check_no_answer_reprompted"
+                        if following is None
+                        else "follow_not_confirmed_reprompted"
                     ),
                     campaign_id=campaign.id,
                     account_id=account.id,
@@ -744,6 +875,8 @@ def handle_follow_check(db: OrmSession, job: Job, settings: Settings) -> str | N
                         **({} if resend.success else {"error_code": resend.error_code}),
                     },
                 )
+                if resend.success:
+                    _record_sent(db, loaded, resend, kind="follow_card", with_comment=False)
                 db.commit()
                 return None
     except ValueError:

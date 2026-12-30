@@ -481,3 +481,248 @@ Not run: the whole backend and web suites (a full backend run was started and st
 - Fixed, tests only: the Alembic head pin (now "one head", chain read down from 0035); the r19 index test (no Unix socket or `PGHOST` needed, skips without `APP_ENV=test` or a local database, loads `app.main` before the drift check); the route matrix (`POST /api/v1/tenants` by a member expects 409 `ALREADY_PROVISIONED`). `saas-ci.yml` no longer deselects the r19 test (workflow not run).
 - Checks: the three files, 13 passed (throwaway `pgvector/pgvector:pg17`, `127.0.0.1:55611/sidefix_test`, `APP_ENV=test`); ruff, ruff format and mypy clean on them. Full suite not run.
 - Open: `alembic/env.py` loads only `app.db.models`, so `alembic revision --autogenerate` would propose dropping the Meta tables.
+
+## MCP access: Account page section (2026-12-19)
+Claude Code. Step 2 of `docs/PLAN-MCP-ACCESS.md`, branch `claude/mcp-account-ui-2026-12-19` on top of PR 110, draft PR; not merged, not deployed.
+"AI access" on `/account`: create a token (level, organizations, 7/30/90 days, shown once), revoke, and the Owner's allow switch per owned organization. Hidden while `MCP_ENABLED` is off and for platform staff.
+Checks: `npx playwright test -c playwright.ai.config.ts` (mocked API) 4 passed; `tests/account.spec.ts` against the real API with the flag off 5 passed; a temporary walkthrough against the real API with `MCP_ENABLED` and `IDENTITY_V2_ENABLED` on passed (throwaway container on 127.0.0.1:15491, then removed; spec not kept); `typecheck`, `lint`, `check:logical-css` clean; `test:unit` 105 passed. Full Playwright suite not run.
+Next: step 3 (`/mcp` read tools). Privacy and terms wording is still to do.
+
+## MCP access: plan and access tokens (2026-12-19)
+Claude Code. Owner approved `docs/PLAN-MCP-ACCESS.md` (read, write or owner access for Claude and ChatGPT across the client organizations one person belongs to). Branch `claude/mcp-tokens-2026-12-19`, draft PR; not merged, not deployed. No Instagram code.
+Built: step 0 test (one account invited into two organizations, `tests/test_multi_org_invites.py`); step 1: migration `0050_api_tokens`, token service and routes, the Owner's block switch, flag `MCP_ENABLED` (default off).
+Checks, throwaway pgvector pg17 container on 127.0.0.1:15490, `APP_ENV=test`, related tests only: 37 related files gave 260 passed, 7 failed; after fixes the 2 caused by this change pass, and a final run of 10 files gave 89 passed. The other 5 also fail on unchanged `main`: `test_single_head_chains_on_previous_head` (stale head), `test_r19_index_migration` (needs `PGHOST`), and three route-matrix roles stopping at `POST /tenants` 409 since the one-organization rule; with that step skipped temporarily the whole matrix passed (7 passed). ruff and mypy clean. Full suite and web checks not run (no web change).
+Next: step 2 (AI access section on the Account page), then step 3 (`/mcp` read tools). Privacy and terms wording for AI access is still to do.
+
+## MCP access: `/mcp` read tools (2026-12-19)
+Claude Code. Step 3 of `docs/PLAN-MCP-ACCESS.md`, branch `claude/mcp-server-2026-12-19` (stacked on the step 2 branch), draft PR; not merged, not deployed. No migration, no Instagram code, no Meta or OpenAI call.
+Built: `POST /mcp` (stateless, behind `MCP_ENABLED`) with 9 read tools over an allowlist of existing GET routes; bearer token; requests with an `Origin` header refused; 120 requests per minute per token; each tool call audited per organization. `get_current_user` accepts the person from a server-side scope key, GET only. New pin `mcp==2.4.0` and its dependencies in both lock files.
+Checks, throwaway pgvector pg17 on 127.0.0.1:15490, `APP_ENV=test`: 9 related files, including the new `tests/test_mcp_server.py`, 76 passed, 3 failed (route matrix viewer/editor/admin, 409 `ALREADY_PROVISIONED`, also failing on `main`; PR #111 addresses them). ruff, format, mypy clean. `pip install -r requirements.lock` and `pip check` passed in `python:3.12-slim`. Claude Code with a read token against a temporary local server (identity v2 on, native Meta off) listed two organizations and their bots and read one organization. Full suite not run.
+Next: step 4 (security review, then deploy with the flag off). Privacy and terms wording for AI access is still to do.
+
+## MCP access: security review (2026-12-19)
+Claude Code, over the three MCP branches against `main` (plan step 4, review only; nothing merged or deployed).
+Held up: flag off answers 404; JSON-RPC batches refused (the rate limit counts real calls); bodies over 4 MB get 413; library errors carry no exception text; in-process identity cannot be set from the network and is GET only; role, tenant and organization block are checked on every call; password change, reset, staff reset, deactivation, MFA reset and "sign out everywhere" revoke tokens; `pip-audit` on `requirements.lock` (Linux) found no known vulnerabilities.
+Fixed: (1) a tool that crashed left no audit row; (2) the two-step sign-in rule was checked when a token was created but not when used. After the fixes, 6 related files: 60 passed; ruff and mypy clean.
+Left for the owner (low): no email or notice when a token is created; no rate limit on requests with a wrong token (tokens are long random values); removing and re-inviting a person, or unblocking an organization, brings an unexpired token's access back.
+Next: privacy and terms wording, then deploy with the flag off when the owner says.
+
+## MCP access: privacy and terms wording (2026-12-19)
+Claude Code. Branch `claude/mcp-legal-wording-2026-12-19` (stacked on the step 3 branch), draft PR; not merged, not deployed. A section on AI assistants connected by business staff in `app/privacy/page.tsx` and on connecting an assistant in `app/terms/page.tsx`; both dated 19 December 2026. Not legally reviewed. Describes read access only: rewrite before write tools ship.
+Checks: `typecheck`, `lint`, `check:logical-css` clean; `test:unit` 105 passed; `tests/privacy-terms.spec.ts` with a temporary config without the API setup: 3 passed.
+
+## MCP stages 2 and 3: plan (2026-12-19)
+Claude Code. PRs #110, #112, #113 and #114 merged into `main` on the owner's word (this supersedes "not merged" in the entries above); not deployed; CI not run on the merged `main`. Wrote `docs/PLAN-MCP-WRITE-OAUTH.md` (assistants that act, with approvals, and ChatGPT / Claude sign-in), approved by the owner the same day.
+Next: step 2 (sign-in).
+
+## MCP sign-in for ChatGPT and Claude: plan step 2 (2026-12-19)
+Claude Code, branch `claude/mcp-oauth-2026-12-19`, draft PR. Not merged, not deployed, not tried with the real ChatGPT or Claude.
+- OAuth 2.1 (public clients, PKCE S256, `iss`, resource check), dynamic registration and client metadata documents (only `claude.ai`, `chatgpt.com`), consent page `/connect/assistant`, migration `0051_mcp_oauth`, mail on every new connection. Flags `MCP_ENABLED` and `MCP_OAUTH_ENABLED` (both off) plus `MCP_PUBLIC_BASE_URL`.
+- Sign-in grants **read only**. Step 3 must give existing write/owner tokens no write areas by default.
+- Checks (throwaway pgvector:pg17, 127.0.0.1:15490/mcp): `pytest` on the MCP, invite, migration and route files: 92 passed before a test-helper fix, 3 failed (`test_tenant_route_matrix` viewer/editor/admin, 409 ALREADY_PROVISIONED, already on `main`, PR #111); the MCP files passed apart from 3 cases broken by that helper. Playwright `assistant-consent` + `ai-access`: 6 passed (mocked API). ruff, mypy, web typecheck and lint clean. A rerun with the two migration files after the fix: 59 passed, 1 failed (`test_identity_migrations` still expects head `0040_onboarding_state`, stale on `main`). Full suite not run.
+- Open, low: the rate limit trusts `X-Forwarded-For` (existing helper); unused registered clients and used codes are never cleaned up.
+
+## MCP stages 2 and 3: acting assistants (2026-12-19)
+Claude Code with four subagents (three tool areas, one security review). Plan `docs/PLAN-MCP-WRITE-OAUTH.md` steps 3 to 8, branch `claude/mcp-write-2026-12-19`, merged into `main` on the owner's word; NOT deployed, all flags off. No Instagram receive, dispatch or send code edited. No Meta or OpenAI call.
+Built: acting tools for bots, knowledge, channels, automations, campaigns, templates, inbox, contacts and team (each one existing route); migration `0052_mcp_actions`; areas per connection and per organization (inbox off until the Owner turns it on); approval queue at `/account/ai-approvals` with a preview of the target, refused if the target changed; AI activity list; sign-in consent now offers level and areas; privacy and terms rewritten (not legally reviewed).
+Security review: 2 high and 4 medium findings, all fixed with regression tests in `tests/test_mcp_approvals.py`. Not re-reviewed by a second pass after the fixes. Open low: pausing automations and campaigns needs no approval; rate limit trusts X-Forwarded-For; unused OAuth clients and used codes are never cleaned.
+Checks, throwaway pgvector pg17 on 127.0.0.1:15490, `APP_ENV=test`: `tests/test_mcp_*.py` and `tests/test_migrations.py` passed (failures from the first run fixed and rerun alone); `tests/test_tenant_route_matrix.py`: viewer/editor/admin fail with 409 `ALREADY_PROVISIONED` as on `main` (PR #111), so routes after `POST /tenants` are unchecked for those roles. ruff, mypy (291 files), web typecheck, lint, logical CSS clean; Playwright `ai-access` and `assistant-consent` 7 passed (mocked API). Full suites not run, as asked.
+Not built (no suitable route): connect link, stored reply draft, choosing a channel's bot, editing a follow-up, creating organizations.
+Before turning on: deploy with migrations, `MCP_ENABLED`, `MCP_OAUTH_ENABLED`, `MCP_PUBLIC_BASE_URL`, `CLIENT_OWNED_BOTS_ENABLED`; then try claude.ai and ChatGPT for real (never done), and check which ChatGPT plan allows tools that change things.
+
+## MCP deployed with flags on (2026-12-19)
+Claude Code, on the owner's word ("Yes, deploy"). galaxy `/opt/business-mind` moved from `0a16d55` to `main` `6e2f8ae`; SaaS database `0048` to `0052_mcp_actions`. Added to `.env.saas`: `MCP_ENABLED=true`, `MCP_OAUTH_ENABLED=true`, `MCP_PUBLIC_BASE_URL=https://api.business-mind.theosirislabs.com` (`CLIENT_OWNED_BOTS_ENABLED` was already true). No host or Caddy change; Many containers not recreated.
+Backup first: `backups/backup_20261219T154121Z` (both databases, plus `env.saas.before-mcp`); restore not drilled, no offsite copy made.
+Checked after `scripts/platform.sh up --build` (log `/root/bm-mcp-deploy.log`): API `/ready` 200; web `/privacy`, `/account/ai-approvals`, `/connect/assistant` 200; both OAuth metadata documents 200; `POST /mcp` without a token 401 with `WWW-Authenticate`; no ERROR or Traceback lines in saas-api or saas-worker just after start.
+Not yet done: a real sign-in from claude.ai or ChatGPT. Rollback: set the two `ENABLED` flags to false and recreate saas-api.
+
+## Phone layout: audit and plan (2026-12-19)
+Claude Code. Wrote `docs/PLAN-MOBILE.md` (waiting for the owner's OK); no app code changed, nothing committed. Rendered 81 routes at 390 px (measured at 360 px) against a local production build and a throwaway pgvector container on 127.0.0.1:15570 (`mobile_test`, `ENVIRONMENT=test`), removed afterwards. No tests run besides `check:logical-css` (OK).
+Also found: staff `/platform/channels` returns 500 when a native connection exists (`StaffConnectionOut.many_base_url`).
+Update the same day: the owner approved the plan and will run all phases (0 to 7) from a cloud session on GitHub. A local Phase 0 helper was stopped before it wrote anything. Staff Channels 500 fixed on branch `claude/fix-staff-channels-500-2026-12-19` (draft PR, not merged or deployed). Next: Phase 0. Open: which real phone(s) the owner will test on.
+
+## Agency accounts (2026-12-19)
+Claude Code, branch `claude/agency-account-2026-12-19`, draft PR; not merged, not deployed. Plan approved by the owner ("Build it").
+Built: `users.organization_limit` (migration `0053_organization_limit`, default 1); creation (`POST /tenants` and self-service provisioning) refuses past the limit; platform staff turn an account into an agency (limit 10) from a client's page, audited as `platform.user.agency_changed` (`PATCH /api/v1/platform/users/{user_id}/agency`); "Your organizations" shows "Agency", "n of 10" and "New organization". New organizations get the free plan and the creator is Owner. Joining by invitation is not limited.
+Checks, throwaway pgvector pg17 on 127.0.0.1:15492, `APP_ENV=test`: 15 related test files, 112 passed, 4 failed; the migration failure was caused by this change, fixed, and `test_migrations`, `test_agency_accounts`, `test_tenants`, `test_platform` then 25 passed. The other 3 are `test_tenant_route_matrix` viewer/editor/admin 409 `ALREADY_PROVISIONED`, as on `main` (PR #111). ruff, mypy, web typecheck, lint, logical CSS clean; Playwright `agency-account` 2 passed (mocked API). Full suites not run.
+Note: `signup_guards`' per-IP limit on creating organizations (default 5 an hour) applies to agency accounts too when `SIGNUP_GUARDS_ENABLED` is on.
+
+## Phone layout, phase 0: test harness (2026-12-19)
+Claude Code, branch `claude/mobile-p0-harness` (from `main`), draft PR. Plan: `docs/PLAN-MOBILE.md` (approved); harness notes: `docs/MOBILE-HARNESS.md`. No app code, no API code, no Instagram code changed.
+Done: `playwright.mobile.config.ts`, `npm run test:mobile` and `test:mobile:strict`, `tests/mobile/` (setup, seed, routes, checks, baseline). 89 routes at 360 and 430 px with touch, screenshots also at 1280 px. Checks: sideways page scroll, input text under 16 px, control off screen, control shorter than 44 px. Seed: long and Arabic names, filled lists, conversations in every state, WhatsApp templates, campaigns and QR codes, automations, assistant tokens and approvals, a user with two-step verification, valid reset, verify, invite and opt-in links.
+Baseline today (finding counts, `tests/mobile/baseline.json`): 360 px: tap-target 945, input-font 153, off-screen 54, page-overflow 4; 430 px: 949, 153, 50, 3. Later phases shrink these numbers.
+Not measured: staff Instagram campaign detail and stats (need the Many proxy; skipped), the on-screen keyboard, landscape, iOS Safari. Staff Channels shows "Unexpected server error" on this base (PR #117 not merged).
+Environment used: PostgreSQL 16 with pgvector installed in the container (no Docker), Python 3.13 venv from `requirements-dev.lock`, throwaway database `mobile_test` on 127.0.0.1:15570.
+Next: phase 1 (shared foundations).
+
+## Phone layout, phase 1: shared foundations (2026-12-19)
+Claude Code, branch `claude/mobile-p1-foundations` (from `claude/mobile-p0-harness`), draft PR based on the phase 0 branch. Merge order: P0, then P1. No API code, no Instagram receive/dispatch/send code changed.
+Done: `app/mobile.css` (touch sizing under `pointer: coarse`: inputs 16 px, controls 44 px; swipeable one-line tab rows; wrap-anywhere; safe-area assistant button), `lib/swipe-row.tsx` used by section tabs, bot nav, WhatsApp tabs, `Tabs`, `SectionNav`; assistant button hidden on busy screens (inbox, bot settings/knowledge/playground, automations, campaign editor, contact profile) with a header icon on phones instead; contact profile form no longer squashed; automation account radios and data-deletion URL no longer overflow. Harness: overflow culprit finder, measure-before-screenshot, baseline merge mode.
+Measured (phone-360 / 430, same numbers): page-overflow 0 (was 4/3), input-font 0 (was 153), off-screen 39 (was 54/50), tap-target 28 (was 945/949 — part of this is the new measuring order, the old numbers were taken after the full-page screenshot reset touch emulation). What is left is all table-related: Phase 3 (shared tables) and Phase 6 (staff).
+Checks: typecheck, lint, check:logical-css clean; unit tests 105 passed; desktop specs contacts, phase4c-whatsapp, c-bot-settings: 42 passed, 2 failed — both failures also fail without these changes (a no-connected-number link check and a QR-code test that needs a blocked host `qr.example.test`).
+Not checked: real iPhone/Android; desktop 1280 viewed on 5 routes only.
+Next: phases 2 to 6 (parallel where files do not overlap), then 7.
+
+## Phone layout, phase 2: inbox and conversation (2026-12-19)
+Claude Code, branch `claude/mobile-p2-inbox` (from `claude/mobile-p1-foundations`), draft PR based on the phase 1 branch. Merge order: P0, P1, P2. No API code, no Instagram code changed.
+Done: open thread takes the whole phone screen (page title and tabs hidden); one-line header (Back icon, name, Take over / Return to AI, details button) with the channel/status/mode chips on a swipeable second line; details pane is now a bottom sheet below 1025 px (was hidden, though its toggle showed) with assignee, contact info, "View contact details", tags, and a Resolve button; closes with the X, the backdrop or Escape; composer pinned at the bottom of the screen. Fix found on the way: tags added in the thread never showed (the thread endpoint does not return tags); the page now uses the list the add/remove calls return. Tags already on a conversation when it is opened are still not shown in the pane (needs the thread endpoint to return them; backend not touched).
+Phone spec `tests/mobile/phone-flows-inbox.spec.ts` (360 and 430): take over, reply, internal note, assign, tag, Escape closes sheet, return to AI, open contact, resolve: passed. New harness route `inbox-thread-sheet`.
+Checks: typecheck, lint, check:logical-css clean; desktop specs b5-conversations, conversations, channel-delivery, followups: 23 passed; harness inbox and history routes: no findings.
+Not checked: on-screen keyboard on a real phone (iOS does not shrink the page for the keyboard), landscape, inbox list pull-to-refresh (does not exist).
+
+## Phone layout, phase 3: tables become cards (2026-12-19)
+Claude Code, branch `claude/mobile-p3-tables` (from `claude/mobile-p2-inbox`), draft PR based on the phase 2 branch. Merge order: P0, P1, P2, P3. No API code, no Instagram code changed.
+Done: below 640 px every `DataTable`, `RecordTable`, `ContactsTable`, the shadcn `Table` and the staff job table render each row as a card: first column is the title, every other column is a "label: value" line, actions columns use the full width; nothing is hidden any more (the old `hidden md:table-cell` columns now show on phones, and the duplicate summary lines under the name are dropped). `DataTable stack={false}` keeps a comparison table as a scrolling table (none needed so far). Cells carry `data-label`; the value sits in a `span.cell-value` (display: contents on wide screens). Harness: `tests/mobile/baseline.json` is now empty; the strict run (no baseline) at 360 and 430 px found nothing.
+Phone spec `tests/mobile/phone-flows-tables.spec.ts`: change a member's role, remove a member, sign out other devices (account), retry a failed job (staff operations): passed at 360 and 430. Seed now adds two extra members and two failed jobs.
+Checks: typecheck, lint, check:logical-css, unit 105 passed; desktop specs contacts, group-a-members, w4-automations, account, phase4e-identity, platform: 30 passed, 1 failed once and passed on rerun (`platform.spec` "staff create an organization": two elements carry `data-testid=platform-staff-badge`, strict-mode race, not caused by this change; it passed 3 of 4 times with the change and on a clean tree).
+Not checked: screen readers with the card layout (table semantics are lost below 640 px in some browsers), real phones.
+
+## Phone layout, phase 4: forms, dialogs, editors (2026-12-19)
+Claude Code, branch `claude/mobile-p4-forms` (from `claude/mobile-p3-tables`), draft PR based on the phase 3 branch. Merge order: P0, P1, P2, P3, P4. No API code, no Instagram code changed.
+Done: `FormSection collapsible defaultCollapsed` folds a section to its heading below 640 px (a section with an invalid field stays open; a jump link to it opens it); used on bot settings (Identity open, the rest folded; the "Live preview" jump link stays the way to the preview). Setup checklist starts collapsed to one line on phones. Dialogs (native `<dialog>` and the Radix/shadcn dialog) are bottom sheets below 640 px with a scrolling body and sticky action row; save bars sit above the home indicator.
+Phone spec `tests/mobile/phone-flows-forms.spec.ts` (360 and 430): save bot settings, upload and ingest a knowledge file, create a contact in the sheet, create an automation draft, create a WhatsApp campaign draft: 10 passed. Strict harness at 360: no findings.
+Existing spec changed: `c-bot-settings` "preview stays accessible ... at 375px" now opens the Appearance and Messages sections first (they fold below 640 px).
+Checks: typecheck, lint, logical CSS clean; desktop specs c-bot-settings, knowledge, contacts, w4-automations, w1-onboarding, b6-settings: 61 passed after that fix.
+Not checked: on-screen keyboard over the sheets and sticky bars on a real phone; strict harness at 430 for this phase (run in phase 7).
+
+## Phone layout, phase 5: remaining client pages (2026-12-19)
+Claude Code (helper), branch `claude/mobile-p5-client-pages` (from `claude/mobile-p4-forms`), draft PR #126. Merge order: P0 #120, P1 #121, P2 #122, P3 #123, P4 #124, P5 #126, P6 #125, P7. No API code, no Instagram code changed.
+Done: new harness check `text-clipped` (text cut by the screen edge or an overflow box); `page-overflow` also counts `.workspace-content`; contact-links data seeded. Fixes: account/AI-access switch rows, WhatsApp health and campaign counters (two per row), template names wrap, `BarList` no longer widens the page, AI approvals blocks and full-width Approve/Reject, staff Bots UUID wrap. Phone spec `phone-flows-pages.spec.ts`: accept invitation, create AI token, reject approval, automation keyword and test comment.
+Checks: strict harness 360 and 430: 0 findings; typecheck, lint, logical CSS, unit 105 clean; desktop specs account, overview, channel-insights, phase4c-whatsapp, b4-dashboards, ai-access: pass except the 2 phase4c-whatsapp failures that also fail without changes.
+Not checked: 1280 px pixel comparison (reasoned from CSS), real phones, MFA setup completion, contact-link erase/retry (call Many). `/verify-email` with the seeded token shows "invalid or expired" (not investigated).
+
+## Phone layout, phase 6: staff console (2026-12-19)
+Claude Code (helper), branch `claude/mobile-p6-staff` (from `claude/mobile-p4-forms`), draft PR #125. No API code, no Instagram code changed.
+Done: staff screens phone block (`app/staff-screens.css`): tighter cards, wrapping ids and emails, quota 2-per-row, full-width filters; client detail "Recent audit" folds; plan-limits table keeps its columns and scrolls sideways (`DataTable stack={false}`). Phone spec `phone-flows-staff.spec.ts`: create organization, bot, user, change plan.
+Checks: strict harness on 20 staff routes at both phones: no findings; desktop specs platform, staff-bots, staff-members, phase4d-staff: pass; `meta-leads-staff` 5 failures that also fail without the changes (not investigated). Staff Channels needs PR #117 (500 on this base).
+Not checked: staff Instagram campaign pages (need the Many proxy), real phones.
+
+## Phone layout, phase 7: widget, final run, checklist (2026-12-19)
+Claude Code, branch `claude/mobile-p7-final` (P5 + P6 merged), draft PR based on `claude/mobile-p4-forms`; merge after P5 and P6 (it contains both, so it may also be merged alone after P4). No API code, no Instagram code changed.
+Done: `phone-flows-widget.spec.ts` (real `loader.js` on a host page: bubble, open panel inside the screen, composer font 16 px, close); `DataTable stack={false}` marks its scroll region `data-scroll-ok` (found by the first full strict run: the plan-limits table was reported as clipped); `docs/MOBILE-CHECKLIST.md`; harness doc updated.
+Final run, merged P5+P6+P7, `MOBILE_STRICT=1`, phone-360 + phone-430: 216 passed, 4 skipped (staff Instagram, no Many proxy), 2 failed (platform-operations, text-clipped, fixed in this branch and rerun: 4 passed). Not re-run as one full pass after that one-line fix.
+Other checks: typecheck, lint, logical CSS, unit 105 clean; desktop specs widget-layout, widget-panel, widget-domain, platform, staff-bots, phase4d-staff: 40 passed.
+Not checked: real iPhone/Android (see checklist), on-screen keyboard, landscape, truly cross-origin widget embed (Chrome blocks it on loopback).
+Open owner decisions: raw ISO "Last activity" timestamps on staff lists wrap (changing the format changes desktop); plan-limits table scrolls instead of cards; tags already on a conversation do not show on open (needs a backend change); `platform.spec` "staff create an organization" is flaky (duplicate `platform-staff-badge` test id); `/verify-email` seeded token.
+Next: owner walks `docs/MOBILE-CHECKLIST.md`, merges in order, fixes what the real phones show.
+Blockers: none.
+
+## v2 agent, phase 0: design (2026-12-20)
+Claude Code, branch `claude/bold-davinci-skll6l` (from `main` at `c4eb361`), draft PR. Docs only: no code, migration, server or Instagram file changed.
+Done: `docs/V2-AGENT-DESIGN.md`: an agent (orders, tickets, refund requests, handover) inside Business Mind as module `app/agent/`, flag off by default, one hook at `run_ai_turn` so the widget and Meta channels share it; Shopify connector first, then a signed custom-store contract; verification levels L0/L1/L2, refs instead of raw IDs, server-written confirmations with signed single-use tokens, deterministic policy engine, action ledger with idempotency, layered prompt-injection controls and a 40-case eval suite; phases 1 to 6 with exit criteria; self-review section.
+Owner decisions taken: V-D1 to V-D5 (module in this repo, Shopify first, widget + Meta channels, refunds request-only, phased approval).
+Open: S1 Shopify dev store, S2 email/SMS sender for codes, S3 production model, R1 refund execution, T1 own tickets vs helpdesk, C1 first custom-system client.
+Not checked: interactive buttons per channel (phase 4), any real model or store call (none made).
+Next: owner reviews the design and approves phase 1 (agent core in shadow mode).
+
+## v2 agent: phases 1 to 6 built (2026-12-20)
+Claude Code with three helpers (tickets and refunds, store connectors, staff web UI), branch `claude/bold-davinci-skll6l`, draft PR #128. Flag `AGENT_ENABLED` off by default; Instagram frozen check OK on every commit.
+Done: module `modules/saas/apps/api/app/agent/` (step loop with policy engine, refs, `<data>` wrapping, reply filter, server-signed confirmations, action ledger with idempotency, verification L0/L1, lockouts, shadow/supervised/autonomous modes, handover), Shopify Admin GraphQL and custom-store (HMAC, SSRF guard) connectors with encrypted credentials, own tickets and request-only refunds, staff API, migrations 0054 to 0057, staff web UI (entry below). Docs: `docs/V2-AGENT-RESULTS.md`, `docs/V2-AGENT-RUNBOOK.md`, `docs/V2-CUSTOM-STORE-CONTRACT.md`.
+Owner defaults used: S1 fake store until a Shopify dev store exists; S2 L2 actions (cancel, address change) hand over until an email/SMS sender exists; S3 provider-neutral; T1 own tickets; R1 refunds request-only.
+Checks (throwaway local Postgres 16 + pgvector, `APP_ENV=test`, `_test` DB): agent test files 255 passed in total over the session (each file run after its change, not rerun as one suite); ruff and strict mypy clean. After merging the UI: web typecheck, lint, unit 6/6 re-run on the merged tree. Full API and web suites NOT run (owner asked not to). Known failure on `main` too: `test_identity_migrations.py::test_single_head_chains_on_previous_head`.
+Not checked: any real model, Shopify or Meta call; the UI against the real API; interactive buttons per channel; real phones.
+Next: owner reviews PR #128; creates a Shopify dev store (S1); picks an email/SMS sender (S2); turns on shadow mode for one test organization on staging.
+
+## v2 agent: full API suite and migration check (2026-12-21)
+Claude Code, cloud container, throwaway local Postgres 16 + pgvector, `APP_ENV=test`, no real model, Shopify or Meta call. Full API suite on `claude/bold-davinci-skll6l` at `27d740b`: **2674 passed, 20 failed** (59 min 57 s). The same 20 tests were re-run on a clean `origin/main` (`c4eb361`) in a separate DB and fail the same way (20 failed): embedding readiness (3), hybrid retrieval (4), identity migrations head (1), location filters (1), meta webhook processing (1), r19 index migration (1), RAG evaluation (2), self-service signup (4), tenant route matrix (3). So none come from the agent. Migrations 0054 to 0057: upgrade head, downgrade to 0053, upgrade head again, all clean on a scratch DB; single head `0057_agent_verification`. Not run: web full suite, anything on a live server.
+
+## v2 agent: merged to main (2026-12-21)
+PR #128 merged as `7aa5212` (merge commit) after the full API suite (2674 passed, 20 failed, the same 20 fail on `main`) and the migration up/down/up check. Runbook now has the deploy steps (`docs/V2-AGENT-RUNBOOK.md`, "Deploying it without touching the running system"). Not done: deploy to the server, keys, any real model, Shopify or Meta call (owner steps). Next: owner deploys with `AGENT_ENABLED=false`, checks chat, then turns on shadow mode for one test organization.
+
+## v2 agent: staff web UI (2026-12-20)
+Claude Code (helper), worktree branch `worktree-agent-a7c452c47c3a35aa8` (fast-forwarded to `claude/bold-davinci-skll6l` at `1b55042`). Web only: no API code, no `backend/`, no Instagram file changed.
+Done: `/app/{tenant}/agent` (settings: on/off, autonomy with plain explanations, tool switches grouped by tier from `catalog`, always-on tools locked on, store tools locked without a store, business limits; PUT 404 = read-only notice), `/agent/store` (Shopify or custom store, write-only password field cleared after submit, test, disconnect with confirm; built against the parallel `store_router.py` contract), `/agent/actions` (ledger with status filter; supervised mode Approve/Reject for `confirmed` rows with a confirm dialog showing the server summary as plain text), `/agent/tickets` and `/agent/tickets/[ticketId]` (status filter, notes with author badges, status/priority, staff note, linked refund request with Approve/Reject and the "no money is moved by Business Mind" note), `/agent/refunds` (list linking to the ticket). Inbox conversation details: collapsible "Agent steps" card (mode, outcome, handover reason, steps, "Draft (not sent)" for shadow turns), hidden on 404. Sidebar section "Agent" (Agent settings, Store, Actions, Tickets, Refunds) only after GET settings answers 200; the same pages are tabs inside the screen. Feature off = calm "not available", never an error. All customer/model text is plain text. `SectionTab` got an optional `exact` flag (index tab).
+Tests: `tests/agent-ui.unit.mjs` (6), `tests/v2-agent.spec.ts` with mocked API (`playwright.agent.config.ts`, 10 tests incl. an injected-HTML check and a 360 px RTL fit check).
+Checks: typecheck, lint (max-warnings 0), logical CSS: clean; unit 6/6; Playwright v2-agent 10/10 (8 first run + 1 failure fixed in the spec mock and its 2 inbox tests rerun, the other 7 rerun after the mock default changed, phone test added and run once). Full suites not run (owner instruction).
+Not checked: real API (store router not merged on this branch), real phones, screen readers.
+
+## Platform assistant without a bot (2026-12-22)
+Claude Code, branch `claude/kind-sagan-ojk24s`, PR #130, merged into `main` on the owner's word; not deployed. Plan approved by the owner ("Build with own allowance").
+Done: the assistant no longer needs or borrows a bot (platform model; analytics per bot, or "no bot yet"); product docs in `app/assistant/docs/` searched by a `search_docs` tool; migration `0058_assistant_usage` (`usage_events.bot_id` may be NULL for `ai_usage`, tenant foreign key; downgrade deletes those rows); own monthly allowance `ASSISTANT_MONTHLY_TOKENS` (PLACEHOLDER default 200000) and `ASSISTANT_PLAN_MONTHLY_TOKENS`; "Assistant tokens" in plan usage and a "Platform assistant" line in the customer overview, apart from bot usage. No Instagram code; no real model or Meta call.
+Checks, throwaway pgvector PostgreSQL 16 on 127.0.0.1:15595, `APP_ENV=test`: assistant, Many assistant and migration tests 20 passed; quota, metering, migration, tenant, platform, overview, linking, erasure, embedding and RAG files 219 passed, 10 failed; the same 10 fail on the unchanged code. ruff, mypy, web typecheck, lint, logical CSS clean; web unit 111 passed. Playwright and full suites not run.
+Also seen: Divido (agency account) is readable over MCP: no bots, no channels.
+Next: review the docs' wording; owner sets the allowance numbers; deploy (run migrations) when asked.
+
+## v2 agent: review and seven fixes (2026-12-24)
+Claude Code, cloud container, branch `claude/upbeat-hawking-3ewzhk`, draft PR #131. Plan approved by the owner. No Instagram or `backend/` code, no real model, store or Meta call, nothing deployed.
+Done: reply filter no longer reads dates and store tracking numbers as phone numbers; daily order limit checked again when the order runs; a failed action can be confirmed again; a finished order or address change can be repeated; the ledger commits before and after the store call; a turn has a time budget; shadow mode is an `agent_shadow_turn` job on a new `saas-agent-worker` service (migration `0059_agent_shadow_job`).
+Checks, throwaway local Postgres 16 + pgvector, `APP_ENV=test`: agent tests 266 passed; full API suite 2671 passed, 31 failed, 6 errors. The first scratch cluster used SQL_ASCII, so the 37 were re-run on a UTF-8 cluster: 17 passed, 20 failed, the same 20 as on a clean `origin/main`. ruff, mypy, migration up/down/up, compose script tests, Instagram frozen check: clean. Not run: web suites, anything with Docker containers or on a server.
+In progress: owner review of PR #131.
+Next: handover summary for staff (never saved today); real-model eval tool; platform off switch, fraud handover, per-contact and per-tenant rate limits, confirm buttons; deploy with the agent off, then shadow for one test organization; Shopify development store (S1) and code sender (S2). Owner also has Business Mind optimizations to discuss.
+
+## The 20 known API test failures, explained (2026-12-24)
+Claude Code, throwaway local Postgres 16, `APP_ENV=test`. No app or test code changed.
+- 9 search tests (embedding readiness, hybrid retrieval, RAG evaluation): the scratch server had pgvector 0.6.0. With 0.8.6 they pass, on this branch and on `main`.
+- 5 (migration head, r19 index, tenant route matrix): out of date; draft PR #111 targets them (not re-run with that PR).
+- 4 self-service signup: they do not expect the `meta_native` field in the auth config.
+- 1 location analytics: expects website-only totals; since 2026-12-14 totals count every channel. Probed: location-limited users still see only their locations' conversations.
+- 1 Meta webhook "ignored": a WhatsApp message processor now exists. Probed: with no processor the change is still marked ignored.
+Next, if approved: update the 6 tests that PR #111 does not cover.
+
+## v2 agent made easier for customers (2026-12-24, PR #131)
+Claude Code. Fake store and scripted model only; no real model, store or Meta call.
+- Done: plain "yes" to confirm the only open request; order summaries in Arabic; store refusals in plain words, and no longer overwritten by the generic handoff text; prompt `agent.v2` (one question at a time, no repeated questions, next step); handover summary saved and shown to staff (migration `0060_agent_handover_summary`). The 11 out-of-date tests are fixed too.
+- Checks, throwaway Postgres 16 with pgvector 0.8.6, `APP_ENV=test`: 340 API tests (all agent tests plus handoff, channel events and migrations) passed; migration 0060 up, down, up; ruff and mypy on `app` clean; web typecheck, lint and 6 unit tests passed; `v2-agent.spec.ts` 11 passed in Chromium with a mocked API; frozen Instagram check OK.
+- Not run: the full API and web suites after this change (stopped on the owner's request), Docker, a real model. Whether the new prompt helps real customers is not known until step 2.
+- Next: buttons and options (built, next section); then a real-model trial (needs the owner's model choice and OK); then shadow mode on one organization.
+
+## v2 agent buttons and choices (2026-12-24, PR #131)
+Claude Code. Fake store, scripted model and fake Meta only; no real call.
+- Done: Yes / Change it / No under every order summary, and choices (size, product, order) as buttons. Website buttons; WhatsApp reply buttons or list; Messenger quick replies; numbered list on Instagram and on accounts still sent through Many. Typing still works everywhere. Migration `0061_message_options`; prompt `agent.v3`; code in `app/agent/options.py`. How it behaves: `docs/V2-AGENT-RUNBOOK.md`, last section.
+- Changed on purpose: "Change it" closes the old request and a new one is made; website replies of a live agent arrive in one piece, because streaming could have shown its internal knowledge draft.
+- Checks: throwaway Postgres 16 (127.0.0.1, `APP_ENV=test`): 584 API tests passed, run in groups (agent, WhatsApp and Messenger messaging, channel events and sending, website widget, streaming, migrations); migration 0061 up, down, up; ruff and mypy on `app` clean; web typecheck and lint clean; 24 browser tests passed with a mocked API (buttons, widget streaming, agent pages; Arabic at 320px included); frozen Instagram check OK.
+- Not run: full API and web suites, Docker, a real model, real WhatsApp or Messenger buttons. `widget-streaming.spec.ts` "real stack" needs a running API and failed here for that reason only (connection refused on port 8000).
+- PR #131 merged into `main` on the owner's go (2026-12-24). Not deployed yet: the owner runs `docs/V2-AGENT-RUNBOOK.md`, step 1.
+- Next: owner taps each button on their own WhatsApp and Messenger; real-model trial (needs the owner's model choice and OK); shadow mode on one organization.
+
+## Follow check fixes and automation messages in the inbox (2026-12-24)
+Claude Code, cloud container, branch `claude/modest-lovelace-9orxy6`, draft PR. Plan approved by the owner, including small edits to the native Instagram sending code (`app/meta/automations/instagram.py`, `app/meta/instagram/messaging.py`). No real Meta or model call; nothing deployed. The 5 frozen Many files are unchanged.
+- Review: the follow check existed for Instagram only and worked in tests; automation messages were not stored in conversations at all. Facebook has no follow status in Meta's documented profile fields, so it stays without a follow check.
+- Done, follow check: the card links to the profile; both button texts are editable (Arabic); 80 and 20 character limits as Meta documents; someone who wrote or tapped before and already follows gets the message without a card; "Instagram did not say" is logged apart from "not following"; the option is in the New automation form; the profile link must be https.
+- Done, inbox: the comment, card, tap and message are stored as `automation` rows with the platform and automation name, shown in the list and the thread (`app/meta/automations/recorder.py`). Migration `0062_automation_messages`. They do not count as AI replies or unread, and an automation-only conversation is left out of Insights until someone writes. New messages only, no backfill.
+- Also changed: the shared inbound retry check and the agent's "yes" and choices lookups ignore automation rows, so a recorded message cannot silence the bot.
+- Checks: full SaaS API suite on throwaway databases (127.0.0.1, `APP_ENV=test`): everything passed except 8 search tests (`test_embedding_readiness.py` 3, `test_hybrid_retrieval.py` 3, `test_rag_evaluation.py` 2) that fail the same way on unchanged `main` here: they need pgvector 0.8 (`hnsw.iterative_scan`) and this container has 0.6. `test_fts_and_embedding_run_in_parallel_on_separate_sessions` (3-second waits) failed once under heavy load and passed on 4 reruns. My scratch database servers died partway through the first run, so its 128 affected test files were run again in full; `test_r19_index_migration.py` was run a third time because it needs a database name ending in `_test`. Migration 0062 up, down, up. `ruff`, `mypy app` clean. Web: typecheck, lint, logical CSS, 111 unit tests, 66 mocked Meta browser tests and 2 channel tests passed.
+- Known limits: after a tap alone the inbox still refuses a manual reply until the person writes (the 24-hour check counts written messages only). The bot does not read automation messages as context. A busy post adds one conversation per person; there is no filter to hide them. Rolling back the migration deletes the recorded automation rows.
+- Next: owner tries the follow check on a real Instagram account after deploy (no record of it being proven live); deploy with migration 0062 when asked.
+
+## ManyOsirisChat removed from the repository, release 1 (2026-12-29)
+
+Owner's request: remove Many completely, including the frozen Instagram files and their check.
+
+**Done** (branch `claude/upbeat-hawking-3ewzhk`, draft PR; supersedes draft PR #84)
+- Removed `backend/`, `dashboard/`, `e2e/`, the Many proxy, sign-in handoff and delegation code, the old
+  screens, the old containers (`many-*`, `pg15`, `redis`), the `many.` host, old compose files, scripts
+  and Many-only documents. Database migrations are unchanged.
+- The deploy and `platform.sh up` now use `--remove-orphans`; volumes are kept.
+- Server steps: `docs/REMOVE-OLD-APP-STEPS.md`.
+
+**Server report of 2026-12-29 (read-only, supplied by the owner)**
+- Main `89dad63` deployed, database `0062_automation_messages`, 12 containers healthy.
+- Many empty and unused; Meta webhooks go to the Business Mind API.
+- Open: all bots on the free model tier; WhatsApp token expired 17 Dec; one Instagram message
+  unanswered; backups only at deploy time and the shared nightly backup failing; no MFA; old env
+  backups and images on disk. The owner deferred the WhatsApp/Instagram and security items.
+
+**Next**
+- Owner: merge, then follow the server steps.
+- Release 2 (renames): see the next section.
+- Later: backups and off-server copy, Premium model for the test bot, agent in shadow mode.
+
+## Plain container and env file names, release 2 (2026-12-29)
+
+**Done** (built on release 1)
+- Services `api`, `web`, `worker`, `agent-worker`, `migrate`; compose project `business-mind`; images
+  `business-mind-api` and `business-mind-web`; `.env.business-mind` and `.env.stack`; `WEB_HOST` and
+  `API_HOST`. Database name, user, password variable and volumes unchanged.
+- The server already used the project name `business-mind` (proxied overlay), so its volumes keep their
+  names. A local development stack started before this gets new, empty volumes.
+- Server steps, including a new internal certificate: `docs/RENAME-STEPS.md`.
+
+**Next**
+- Owner: merge and deploy release 1, check it, then release 2.
+
+Checked 2026-12-29: release 1 is draft PR #133. Release 2 is on branch
+`claude/upbeat-hawking-3ewzhk-release-2` as a draft PR on top of release 1. Script tests passed for release 2; the renamed
+stack was built and started on throwaway settings with internal TLS (all containers up, `/ready`, `/login`
+and `/api/v1/auth/config` answered 200). API and web tests were not rerun for release 2: it changes no
+application code. Known: 142 browser tests fail on `main` too and need their own fix.

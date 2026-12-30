@@ -54,9 +54,7 @@ jobs:
       - name: Check signed channel contract copies
         working-directory: ${{ github.workspace }}
         run: |
-          python scripts/check_contract_copies.py
           python modules/saas/scripts/check_contract_copies.py
-          python scripts/check_policy_copies.py
       - run: pip install -r requirements-dev.lock
       - run: ruff check .
       - run: ruff format --check .

@@ -10,7 +10,7 @@ with the same Page token (Graph "Comments" edge; Many only did this for Instagra
 from __future__ import annotations
 
 import logging
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from typing import Any
 
 from app.meta.graph.config import GraphConfig
@@ -19,10 +19,15 @@ from app.meta.graph.results import (
     GraphSendResult,
     send_result_from_response,
     send_result_from_transport_error,
+    shorten,
 )
 from app.meta.graph.transport import GraphTransport
 
 logger = logging.getLogger(__name__)
+
+# Send API limits for quick replies.
+MAX_QUICK_REPLIES = 13
+QUICK_REPLY_TITLE = 20
 
 
 def _message_id(body: Mapping[str, Any]) -> object:
@@ -80,9 +85,14 @@ class FacebookPageClient:
         return self._send("send_private_reply", access_token, page_id, payload)
 
     def send_direct_message(
-        self, access_token: str, page_id: str, recipient_id: str, text: str
+        self,
+        access_token: str,
+        page_id: str,
+        recipient_id: str,
+        text: str,
+        options: Sequence[tuple[str, str]] = (),
     ) -> GraphSendResult:
-        """Plain text to a PSID in an open conversation (after a message or postback)."""
+        """Text to a PSID in an open conversation; ``options`` (id, label) are quick replies."""
         if self._config.mock_sends:
             mock_id = f"mock_fb_dm_{recipient_id}"
             return GraphSendResult(
@@ -90,7 +100,17 @@ class FacebookPageClient:
                 provider_message_id=mock_id,
                 raw_response={"recipient_id": recipient_id, "message_id": mock_id},
             )
-        payload = {"recipient": {"id": recipient_id}, "message": {"text": text}}
+        message: dict[str, Any] = {"text": text}
+        if options:
+            message["quick_replies"] = [
+                {
+                    "content_type": "text",
+                    "title": shorten(label, QUICK_REPLY_TITLE),
+                    "payload": option_id,
+                }
+                for option_id, label in options[:MAX_QUICK_REPLIES]
+            ]
+        payload = {"recipient": {"id": recipient_id}, "message": message}
         return self._send("send_direct_message", access_token, page_id, payload)
 
     def reply_to_comment(self, access_token: str, comment_id: str, text: str) -> GraphSendResult:

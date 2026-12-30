@@ -241,7 +241,14 @@ def test_follow_gate_card_tap_follow_check_and_dm(app: Any, db: Session, graph: 
     assert card["recipient"] == {"comment_id": "c_g"}
     element = card["message"]["attachment"]["payload"]["elements"][0]
     assert element["title"] == "Follow us first"
-    assert element["buttons"][0]["payload"] == f"FOLLOW_CHECK:{comment.id}"
+    assert element["buttons"] == [
+        {"type": "web_url", "title": "Visit profile", "url": "https://instagram.com/acme.shop"},
+        {
+            "type": "postback",
+            "title": "I'm following!",
+            "payload": f"FOLLOW_CHECK:{comment.id}",
+        },
+    ]
 
     # Tap while not following: the same card again, to the person's id; no DM.
     assert deliver(db, settings, tap(comment)) == ["processed"]

@@ -529,9 +529,14 @@ def test_analytics_by_bot_follow_the_callers_locations(v2_app: FastAPI, db: Sess
 def test_organization_analytics_follow_the_callers_locations(v2_app: FastAPI, db: Session) -> None:
     w = build_world(v2_app, db)
     base = w.url("/analytics")
-    # Website-only default: the website conversation is organization-wide.
-    assert w.full_admin.client.get(base).json()["total_conversations"] == 1
-    assert w.lim_admin.client.get(base).json()["total_conversations"] == 0
+    # The default counts every channel, still only within the caller's locations.
+    assert w.full_admin.client.get(base).json()["total_conversations"] == 5
+    assert w.lim_admin.client.get(base).json()["total_conversations"] == 1
+    assert w.lim_both.client.get(base).json()["total_conversations"] == 3
+    # The website conversation is organization-wide: hidden from a limited person.
+    website = {"channel": "website"}
+    assert w.full_admin.client.get(base, params=website).json()["total_conversations"] == 1
+    assert w.lim_admin.client.get(base, params=website).json()["total_conversations"] == 0
     both = w.full_admin.client.get(base, params={"channel": "whatsapp"}).json()
     one = w.lim_admin.client.get(base, params={"channel": "whatsapp"}).json()
     two = w.lim_both.client.get(base, params={"channel": "whatsapp"}).json()
@@ -554,12 +559,12 @@ def test_organization_analytics_follow_the_callers_locations(v2_app: FastAPI, db
         w.url("/analytics/timeseries"),
         params={"from": (today - timedelta(days=1)).isoformat(), "to": today.isoformat()},
     ).json()["days"]
-    assert sum(day["conversations"] for day in series) == 0  # website only, hidden from limited
+    assert sum(day["conversations"] for day in series) == 1  # only their own location
     full_series = w.full_admin.client.get(
         w.url("/analytics/timeseries"),
         params={"from": (today - timedelta(days=1)).isoformat(), "to": today.isoformat()},
     ).json()["days"]
-    assert sum(day["conversations"] for day in full_series) == 1
+    assert sum(day["conversations"] for day in full_series) == 5
 
 
 def test_follow_ups_follow_the_callers_locations(v2_app: FastAPI, db: Session) -> None:

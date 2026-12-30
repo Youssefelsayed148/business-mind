@@ -27,10 +27,10 @@ export interface Status {
 export type Problem = "quota" | "rate" | "busy" | "setup" | "other";
 
 export const PROBLEM_TEXT: Record<Problem, string> = {
-  quota: "Your plan's usage limit has been reached. Upgrade or wait for the next period.",
+  quota: "This month's assistant allowance is used up. Ask our team or wait for next month.",
   rate: "You have asked a lot of questions this hour. Please try again later.",
   busy: "The assistant is busy right now. Try again in a moment.",
-  setup: "The assistant needs a bot first. Open Setup from the menu or the Overview page to create one.",
+  setup: "The assistant is not available right now.",
   other: "Something went wrong. Try again.",
 };
 

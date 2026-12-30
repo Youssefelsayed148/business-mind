@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session as OrmSession
 from app.auth.security import hash_token
 from app.core.config import Settings
 from app.core.errors import ApiError
-from app.db.models import Session, User
+from app.db.models import ApiToken, Session, User
 
 
 def revoke_user_sessions(
@@ -24,6 +24,15 @@ def revoke_user_sessions(
         statement = statement.where(Session.token_hash != except_token_hash)
     result = db.execute(statement.values(revoked_at=datetime.now(UTC)))
     return int(getattr(result, "rowcount", 0) or 0)
+
+
+def revoke_user_api_tokens(db: OrmSession, user_id: UUID) -> None:
+    """Credential changes and "sign out everywhere". The caller commits."""
+    db.execute(
+        update(ApiToken)
+        .where(ApiToken.user_id == user_id, ApiToken.revoked_at.is_(None))
+        .values(revoked_at=datetime.now(UTC))
+    )
 
 
 TOUCH_INTERVAL = timedelta(minutes=1)

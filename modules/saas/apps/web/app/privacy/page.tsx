@@ -9,7 +9,7 @@ export default function PrivacyPage() {
   return (
     <main style={{ maxWidth: 800, margin: "0 auto", padding: "48px 24px" }}>
       <h1>Privacy notice</h1>
-      <p>Updated 11 December 2026</p>
+      <p>Updated 19 December 2026</p>
       <h2>Who uses your information</h2>
       <p>
         The business whose chatbot you use determines why it collects your
@@ -42,6 +42,41 @@ export default function PrivacyPage() {
         inaccurate. The business can arrange a human handoff; the service is for
         that business&apos;s support, rather than a general-purpose assistant.
         Information is not used to train our own general-purpose AI model.
+      </p>
+      <h2>AI assistants connected by business staff</h2>
+      <p>
+        A member of a business&apos;s team may connect an AI assistant they
+        choose, such as Claude or ChatGPT, to Business Mind, by signing in or
+        with a personal access token. The assistant can then work with the
+        organizations covered by that connection, within the person&apos;s role,
+        the access level and the areas they selected. Depending on these, it can
+        read and change organization details, bot settings, knowledge, channel
+        accounts, automations, campaigns, templates, analytics and team
+        membership.
+      </p>
+      <p>
+        Conversations, contact records and follow-ups, which contain
+        customers&apos; personal data, are given to an assistant only after the
+        organization&apos;s Owner turns that area on and the person selects it
+        for the connection. It is off until then. Sending messages, publishing,
+        making a bot or automation live, starting campaigns, deleting,
+        disconnecting and team changes are carried out only after a person
+        approves them in Business Mind.
+      </p>
+      <p>
+        Information the assistant receives is processed by that assistant&apos;s
+        provider under the provider&apos;s own terms and privacy policy, which
+        may involve processing in another country. We record who made each
+        request, which connection and function were used, and the outcome, but
+        not the content returned. We keep what an assistant asked to change, so
+        that it can be shown for approval.
+      </p>
+      <p>
+        An organization&apos;s Owner can turn AI access, or any area of it, off
+        for their organization on the Account page. Connections end within 90
+        days and can be revoked at any time. Turning access off or revoking a
+        connection stops further requests; it does not remove information
+        already received by the assistant or its provider.
       </p>
       <h2>Access, retention and erasure</h2>
       <p>

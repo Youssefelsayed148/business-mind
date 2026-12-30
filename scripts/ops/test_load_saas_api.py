@@ -49,7 +49,7 @@ class StatsTest(unittest.TestCase):
 
 class SafetyTest(unittest.TestCase):
     def test_staging_host_detection(self):
-        for h in ("localhost", "127.0.0.1", "::1", "saas-api.staging.example.com", "staging.example.com",
+        for h in ("localhost", "127.0.0.1", "::1", "api.staging.example.com", "staging.example.com",
                   "api-staging.example.com", "stg-api.example.com"):
             self.assertTrue(la.is_staging_host(h), h)
         for h in ("saas.example.com", "app.example.com", "stagingfoo.example.com", "", "10.0.0.5"):

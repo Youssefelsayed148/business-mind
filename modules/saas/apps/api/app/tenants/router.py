@@ -35,7 +35,7 @@ from app.tenants.schemas import (
     TenantSummaryOut,
     TenantUpdateRequest,
 )
-from app.tenants.service import TenantService, require_no_organization
+from app.tenants.service import TenantService, require_organization_room
 
 router = APIRouter(tags=["tenants"])
 
@@ -81,7 +81,7 @@ def create_tenant(
     # A6: the same per-IP organization budget as /provisioning/self-service (guards flag only).
     signup_guards.enforce_provision_limit(db, settings, ip=client_ip(request))
     if not user.is_platform_staff:
-        require_no_organization(db, user.id)
+        require_organization_room(db, user.id)
     service = TenantService(db)
     tenant = service.create_tenant(
         user,

@@ -51,6 +51,9 @@ class MeResponse(BaseModel):
     # W1.2: only present while email verification is enabled (None is dropped from the JSON,
     # so the flag-off answer is byte-for-byte what it was).
     email_verified: bool | None = None
+    # Agency accounts only (dropped otherwise): the limit and how much of it is used.
+    organization_limit: int | None = None
+    organizations_used: int | None = None
 
 
 class VerifyEmailRequest(BaseModel):

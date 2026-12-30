@@ -12,11 +12,13 @@ delegated path did with `emit_message_status`.
 """
 
 import logging
+from collections.abc import Sequence
 from datetime import UTC, datetime, timedelta
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session as OrmSession
 
+from app.agent.options import tappable
 from app.core.config import Settings
 from app.db.models import ChannelConnection, Message, MetaChannelAccount
 from app.meta.credentials import CredentialMissing, read_credential
@@ -80,6 +82,7 @@ def send_text(
     account: MetaChannelAccount,
     psid: str,
     text: str,
+    options: Sequence[tuple[str, str]] = (),
 ) -> GraphSendResult | None:
     """One Send API text message with the Page token. None: no usable token."""
     try:
@@ -95,7 +98,7 @@ def send_text(
     config = graph_client.graph_config(settings)
     with graph_client.graph_transport(config) as transport:
         return FacebookPageClient(transport, config).send_direct_message(
-            token, account.external_id, psid, text
+            token, account.external_id, psid, text, options
         )
 
 
@@ -142,7 +145,7 @@ def send_reply(db: OrmSession, settings: Settings, request: OutboundRequest) -> 
     if not window_open(db, request):
         return SendOutcome("failed", error_code=WINDOW_CLOSED)
     try:
-        result = send_text(db, settings, account, psid, request.text)
+        result = send_text(db, settings, account, psid, request.text, tappable(request.message))
     except ValueError:
         # Invalid Graph configuration (version, timeout): not fixable by retrying.
         return SendOutcome("failed", error_code=UNKNOWN)
