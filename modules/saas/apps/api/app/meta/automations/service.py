@@ -40,6 +40,7 @@ from app.meta.automations.models import (
     CommentCampaign,
     CommentCampaignKeyword,
 )
+from app.meta.instagram.messaging import is_web_url
 
 logger = logging.getLogger(__name__)
 
@@ -447,6 +448,10 @@ def check_can_activate(
             "FOLLOW_PROMPT_INCOMPLETE",
             "The follow prompt needs a title, text and profile link.",
         )
+    if campaign.delivery_mode == "follow_prompt" and not is_web_url(
+        campaign.follow_prompt_profile_url
+    ):
+        raise ApiError(422, "INVALID_PROFILE_URL", "The profile link must start with https://.")
 
 
 def change_status(

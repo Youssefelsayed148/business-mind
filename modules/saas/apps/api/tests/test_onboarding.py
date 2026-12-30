@@ -157,7 +157,7 @@ def test_native_on_channels_need_an_active_native_connection(app: FastAPI, db: O
     _connection(db, users.tenant_id, bot_id, mode="native", status="active")
     assert steps(admin.get(url(users.tenant_id)).json())["channels"]["status"] == "done"
     # Tenant B sees none of tenant A's connection.
-    other = seeded_tenant(app, db)
+    other = seeded_tenant(app, db, prefix="other")
     assert steps(other.as_user("admin").get(url(other.tenant_id)).json())["channels"] == {
         "key": "channels",
         "status": "todo",
@@ -346,3 +346,36 @@ def test_retention_only_patch_behaves_as_before(app: FastAPI, db: OrmSession) ->
     assert (
         client.patch(base, json={}, headers=csrf_headers(client)).json()["retention_days"] is None
     )
+
+
+def test_screen_checks_follow_real_data_and_can_be_skipped(app: FastAPI, db: OrmSession) -> None:
+    use(app, **ON)
+    users = seeded_tenant(app, db)
+    admin = users.as_user("admin")
+    empty = admin.get(url(users.tenant_id)).json()
+    assert empty["bot_id"] is None
+    assert not any(empty["checks"].values()) and empty["skipped_items"] == []
+
+    bot = make_bot(users, "Aida")
+    db.execute(
+        text(
+            "UPDATE bots SET tone_and_rules = 'Be brief.', config = config || "
+            """'{"colour": "#112233", "allowed_domains": ["example.com"]}'::jsonb """
+            "WHERE tenant_id = CAST(:t AS uuid)"
+        ),
+        {"t": str(users.tenant_id)},
+    )
+    db.commit()
+    body = admin.get(url(users.tenant_id)).json()
+    assert body["bot_id"] and bot
+    checks = body["checks"]
+    assert checks["tone"] and checks["appearance"] and checks["domain"]
+    assert not checks["website_chat"] and not checks["automation_created"]
+    assert not checks["channel_whatsapp"]
+
+    skipped = admin.post(
+        url(users.tenant_id, "/steps/channel_facebook/skip"), headers=csrf_headers(admin)
+    )
+    assert skipped.status_code == 200, skipped.text
+    assert skipped.json()["skipped_items"] == ["channel_facebook"]
+    assert skipped.json()["progress"] == body["progress"]  # items never change the five steps

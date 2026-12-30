@@ -1,6 +1,7 @@
 "use client";
 
 import { useParams, useRouter } from "next/navigation";
+import { ScreenChecklist } from "@/lib/onboarding-checklist";
 import { useCallback, useEffect, useState } from "react";
 
 import { BotCard } from "@/components/app/bot-card";
@@ -120,10 +121,35 @@ export default function BotsListPage() {
           )
         }
       />
+      <ScreenChecklist tenant={tenantId} groups={["bot"]} />
       {sessionLoading && <Loading label="Loading session…" />}
       {!sessionLoading && sessionError && (
         <Notice message={sessionError} tone="error" />
       )}
+      {bots === null && !sessionLoading && <Loading label="Loading bots…" />}
+      {botsError && <Notice message={botsError} tone="error" />}
+      {bots && bots.length === 0 && (
+        <Empty>
+          No bots yet{showArchived ? " (no archived bots either)." : "."}
+        </Empty>
+      )}
+      {bots && bots.length > 0 && (
+        <ul className="bots-grid" aria-label="Bots">
+          {bots.map((bot) => (
+            <li key={bot.id} data-testid="bot-card">
+              <BotCard tenantId={tenantId} bot={bot} />
+            </li>
+          ))}
+        </ul>
+      )}
+      <label className="muted archived-toggle">
+        <input
+          type="checkbox"
+          checked={showArchived}
+          onChange={(event) => setShowArchived(event.target.checked)}
+        />
+        Show archived bots
+      </label>
       {!sessionLoading && !sessionError && quota && (
         <Card aria-label="Plan usage" title="Plan usage">
           <p className="muted">{quota.plan} plan</p>
@@ -158,7 +184,8 @@ export default function BotsListPage() {
           </p>
         </Card>
       )}
-      {caps.client_owned && (
+      {/* A full plan has no create form; the usage card says the limit is reached. */}
+      {caps.client_owned && quota && !quotaFull && (
         <Card
           aria-label={CLIENT_BOTS_TEXT.createBot}
           title={CLIENT_BOTS_TEXT.createBot}
@@ -171,21 +198,13 @@ export default function BotsListPage() {
                     {...control}
                     value={newName}
                     maxLength={100}
-                    disabled={quotaFull || creating}
+                    disabled={creating}
                     onChange={(event) => setNewName(event.target.value)}
                   />
                 )}
               </Field>
-              {quotaFull && (
-                <p role="status" data-testid="create-bot-quota">
-                  {CLIENT_BOTS_TEXT.quotaReached}
-                </p>
-              )}
               {createError && <Notice message={createError} tone="error" />}
-              <Button
-                type="submit"
-                disabled={quotaFull || creating || !newName.trim()}
-              >
+              <Button type="submit" disabled={creating || !newName.trim()}>
                 {CLIENT_BOTS_TEXT.createBotSubmit}
               </Button>
             </form>
@@ -194,30 +213,6 @@ export default function BotsListPage() {
           )}
         </Card>
       )}
-      {bots === null && !sessionLoading && <Loading label="Loading bots…" />}
-      {botsError && <Notice message={botsError} tone="error" />}
-      {bots && bots.length === 0 && (
-        <Empty>
-          No bots yet{showArchived ? " (no archived bots either)." : "."}
-        </Empty>
-      )}
-      {bots && bots.length > 0 && (
-        <ul className="bots-grid" aria-label="Bots">
-          {bots.map((bot) => (
-            <li key={bot.id} data-testid="bot-card">
-              <BotCard tenantId={tenantId} bot={bot} />
-            </li>
-          ))}
-        </ul>
-      )}
-      <label className="muted archived-toggle">
-        <input
-          type="checkbox"
-          checked={showArchived}
-          onChange={(event) => setShowArchived(event.target.checked)}
-        />
-        Show archived bots
-      </label>
     </main>
   );
 }

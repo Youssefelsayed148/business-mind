@@ -41,7 +41,7 @@ class MeteredChatModel(ChatModel):
         inner: ChatModel,
         db: Session,
         tenant_id: UUID,
-        bot_id: UUID,
+        bot_id: UUID | None,  # None: the platform assistant, metered on the organization
         settings: Settings,
         channel: str,
     ) -> None:

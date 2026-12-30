@@ -66,6 +66,7 @@ def history_for_turn(
     *,
     settings: Settings,
     exclude_message_id: UUID | None = None,
+    before: datetime | None = None,
 ) -> History:
     """The last ``chat_history_exchanges`` usable exchanges, oldest first."""
     wanted = settings.chat_history_exchanges
@@ -81,6 +82,7 @@ def history_for_turn(
                 Message.id != exclude_message_id,
                 Message.sender_type.in_(("visitor", "ai")),
                 Message.created_at > _window_start(settings),
+                *([Message.created_at < before] if before is not None else []),
             )
             .order_by(Message.created_at.desc(), Message.id.desc())
             .limit(SCAN_LIMIT)

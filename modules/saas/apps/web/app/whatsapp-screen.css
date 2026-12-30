@@ -46,31 +46,6 @@
   border-color: var(--warning);
 }
 
-.wa-filters {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 14rem);
-  gap: var(--space-4);
-  margin-block-end: var(--space-4);
-}
-.wa-filters :is(input, select) {
-  inline-size: 100%;
-  min-block-size: var(--control-height);
-}
-@media (max-width: 40rem) {
-  .wa-filters {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-
-.wa-row-link {
-  padding: 0;
-  border: 0;
-  background: transparent;
-  color: var(--accent);
-  font-weight: 650;
-  text-align: start;
-  cursor: pointer;
-}
 .wa-mono {
   font-family: ui-monospace, monospace;
   font-size: var(--text-sm);
@@ -334,4 +309,16 @@
   display: inline-flex;
   flex-wrap: wrap;
   gap: var(--space-2);
+}
+
+/* Contacts tab: search sits in the card header beside the consent filter. */
+.app-shell .contacts-card-tools input[type="search"] {
+  inline-size: 14rem;
+}
+@media (max-width: 40rem) {
+  .app-shell .contacts-card-tools input[type="search"] {
+    flex: 1;
+    inline-size: auto;
+    min-inline-size: 0;
+  }
 }

@@ -221,3 +221,61 @@ th.num {
 .platform-client-detail p.action-row {
   justify-content: flex-start;
 }
+
+/* ==========================================================================================
+ * Phone layout, phase 6: staff console (docs/PLAN-MOBILE.md). Page-specific, phones only.
+ * ========================================================================================== */
+@media (max-width: 640px) {
+  /* Ids, addresses and emails wrap inside their card instead of running past its edge. */
+  .staff-page :is(.mono, code, h1, small, [data-slot="table-container"] td) {
+    overflow-wrap: anywhere;
+  }
+  .staff-page .mono {
+    white-space: normal;
+  }
+  .staff-page h1 {
+    font-size: 1.5rem;
+  }
+  /* Denser cards: staff read many rows, so label and value sit closer together. */
+  .staff-page :is(.table-scroll, [data-slot="table-container"])[data-stack] tr {
+    gap: 4px;
+    padding: 10px 12px;
+  }
+  .staff-page :is(.table-scroll, [data-slot="table-container"])[data-stack] td {
+    column-gap: 8px;
+    grid-template-columns: minmax(0, 34%) minmax(0, 1fr);
+  }
+  .staff-page :is(.table-scroll, [data-slot="table-container"])[data-stack] :is(td:first-child, td[data-label=""], td:not([data-label])) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  /* Quota usage on a client page: used and limit side by side, two quotas per row. */
+  .staff-page section[aria-label="Quota usage"] [data-stack] tbody {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .staff-page section[aria-label="Quota usage"] [data-stack] td {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  /* Organizations: the manual "New organization" shortcut is the first thing under the header. */
+  .platform-clients {
+    display: flex;
+    flex-direction: column;
+  }
+  .platform-clients > [data-testid="organization-form"] {
+    order: -1;
+  }
+  .platform-clients > .page-header {
+    order: -2;
+  }
+  /* Filter bars: every field on its own full-width row, button last. */
+  .filter-bar > .field {
+    flex-basis: 100%;
+  }
+  .filter-bar > button {
+    inline-size: 100%;
+  }
+  .staff-page [data-stack] {
+    margin-block-start: var(--space-3);
+  }
+}

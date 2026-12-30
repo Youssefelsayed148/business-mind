@@ -18,7 +18,14 @@ from sqlalchemy.orm import Session
 import app.meta.facebook.client as fb_client
 from app.channels.outbound import SendRetry
 from app.core.config import Settings
-from app.db.models import Contact, ContactIdentity, Job, MetaChannelAccount
+from app.db.models import (
+    Contact,
+    ContactIdentity,
+    Conversation,
+    Job,
+    Message,
+    MetaChannelAccount,
+)
 from app.meta.automations.facebook import JOB_TYPE
 from app.meta.automations.models import (
     AutomationLog,
@@ -214,6 +221,15 @@ def test_match_creates_lead_queues_and_sends_private_reply(
     assert identity is not None and identity.contact_id == contact.id
     assert identity.channel == "messenger"
     assert actions(db, users.tenant_id) == ["campaign_matched", "message_queued", "message_sent"]
+    # The inbox shows the comment and the message, labelled as this automation's.
+    stored = db.scalars(select(Message).order_by(Message.created_at)).all()
+    label = {"campaign_id": str(row.id), "name": row.name, "platform": "facebook"}
+    assert [(m.sender_type, m.text, m.automation) for m in stored] == [
+        ("automation", comment.text, {**label, "kind": "comment"}),
+        ("automation", comment.reply_text, {**label, "kind": "message"}),
+    ]
+    conversation = db.scalars(select(Conversation)).one()
+    assert (conversation.channel, conversation.contact_id) == ("messenger", contact.id)
 
     # Running the job again never sends twice.
     assert run(db, settings, job) is None

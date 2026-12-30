@@ -164,3 +164,58 @@ test("sign-up asks for the account only", async ({ page }) => {
   await expect(page.getByTestId("register-page")).toBeVisible();
   await expect(page.getByLabel("Organization name")).toHaveCount(0);
 });
+
+const CHECKS = {
+  channel_whatsapp: true,
+  channel_facebook: false,
+  channel_instagram: false,
+  tone: false,
+  appearance: false,
+  domain: false,
+  website_chat: false,
+  automation_created: true,
+  automation_on: true,
+  automation_ran: true,
+};
+
+test("each screen shows its own checklist, the overview sums them up", async ({ page }) => {
+  await mockApi(page);
+  let skipped: string[] = [];
+  await page.route(`**/api/v1/onboarding/${T}**`, async (route) => {
+    if (route.request().url().endsWith("/steps/channel_facebook/skip")) skipped = ["channel_facebook"];
+    await route.fulfill(
+      json(
+        state({
+          checks: CHECKS,
+          skipped_items: skipped,
+          bot_id: "bot-1",
+          steps: steps({ channels: { lock: null } }),
+        }),
+      ),
+    );
+  });
+  // The overview needs real-shaped answers for its own numbers.
+  await page.route(`**/api/v1/tenants/${T}/**`, async (route) => {
+    const path = new URL(route.request().url()).pathname.split(`${T}/`)[1];
+    const bodies: Record<string, unknown> = {
+      "inbox/counts": { open: 0, waiting_human: 0, mine: 0, unassigned: 0, unread: 0 },
+      inbox: { conversations: [], total: 0 },
+      bots: [],
+      quota: { at_limit: [], warnings: [], limits: {}, usage: {} },
+    };
+    await route.fulfill(json(bodies[path] ?? {}));
+  });
+  await page.goto(`/app/${T}/channels`);
+  const list = page.getByTestId("checklist-channels");
+  await expect(list).toContainText("1 of 3 steps done");
+  await list.getByTestId("check-channel_facebook").getByRole("button", { name: "Skip for now" }).click();
+  await expect(list.getByTestId("check-channel_facebook")).toHaveAttribute("data-status", "skipped");
+  await page.screenshot({ path: "test-results/w1/checklist-channels.png" });
+  // A finished group stays off its screen.
+  await page.goto(`/app/${T}/automations`);
+  await expect(page.getByTestId("checklist-automations")).toHaveCount(0);
+  await page.goto(`/app/${T}`);
+  await expect(page.getByTestId("setup-group-channels")).toContainText("2/3");
+  await expect(page.getByTestId("setup-group-website")).toContainText("0/3");
+  await page.screenshot({ path: "test-results/w1/checklist-overview.png" });
+});

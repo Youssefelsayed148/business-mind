@@ -2,6 +2,7 @@
 
 import { MessageBody } from "@/lib/message-body";
 import { useParams } from "next/navigation";
+import { ScreenChecklist } from "@/lib/onboarding-checklist";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import * as api from "@/lib/api";
@@ -316,6 +317,7 @@ export default function PlaygroundPage() {
         title="Playground"
         purpose="Test answers against your published knowledge before visitors do."
       />
+      <ScreenChecklist tenant={tenantId} groups={["bot"]} />
       {!canChat && <Notice message={CLIENT_BOTS_TEXT.playgroundNoAccess} />}
       {notReady && (
         <Notice

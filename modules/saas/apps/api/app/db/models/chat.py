@@ -229,6 +229,11 @@ class Conversation(Base):
     # Where the conversation came from; playground conversations are excluded
     # from operator-facing analytics/inbox in later phases.
     source: Mapped[str] = mapped_column(Text, nullable=False, default="website")
+    # True while it only holds what a comment automation did (nobody wrote yet): left out of
+    # Insights. Cleared by the first real message (`begin_if_automation_only`).
+    automation_only: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default=sa_text("false")
+    )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, default=utcnow
     )
@@ -305,6 +310,13 @@ class Conversation(Base):
     )
 
 
+def begin_if_automation_only(conversation: Conversation, now: datetime) -> None:
+    """The first real message starts the conversation; the automation before it does not."""
+    if conversation.automation_only:
+        conversation.automation_only = False
+        conversation.created_at = now
+
+
 class Message(Base):
     __tablename__ = "messages"
 
@@ -318,6 +330,10 @@ class Message(Base):
     # AI turns only: validated citations [{"chunk_id","title","heading",
     # "source_url","page_ref"}] produced by the chat service contract.
     citations: Mapped[list[dict[str, Any]] | None] = mapped_column(JSONB)
+    # v2 agent only: buttons or choices under this message (app/agent/options.py).
+    options: Mapped[list[dict[str, Any]] | None] = mapped_column(JSONB(none_as_null=True))
+    # Automation messages only: {campaign_id, name, platform, kind} (app/meta/automations).
+    automation: Mapped[dict[str, Any] | None] = mapped_column(JSONB(none_as_null=True))
     can_answer: Mapped[bool | None] = mapped_column(Boolean)
     needs_human: Mapped[bool] = mapped_column(
         Boolean, nullable=False, default=False, server_default=sa_text("false")
@@ -335,7 +351,7 @@ class Message(Base):
 
     __table_args__ = (
         CheckConstraint(
-            "sender_type IN ('visitor', 'ai', 'agent', 'system')",
+            "sender_type IN ('visitor', 'ai', 'agent', 'system', 'automation')",
             name="ck_messages_sender_type",
         ),
         CheckConstraint(
@@ -472,7 +488,8 @@ class UsageEvent(Base):
 
     id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
     tenant_id: Mapped[UUID] = mapped_column(nullable=False)
-    bot_id: Mapped[UUID] = mapped_column(nullable=False)
+    # NULL only for platform assistant AI usage, which belongs to the organization.
+    bot_id: Mapped[UUID | None] = mapped_column()
     kind: Mapped[str] = mapped_column(Text, nullable=False)
     message_id: Mapped[UUID | None] = mapped_column()
     conversation_id: Mapped[UUID | None] = mapped_column()
@@ -490,6 +507,12 @@ class UsageEvent(Base):
             "'handoff', 'sentiment_run')"
             " OR kind = 'ai_usage' OR kind = 'unavailable'",
             name="ck_usage_events_kind",
+        ),
+        CheckConstraint(
+            "bot_id IS NOT NULL OR kind = 'ai_usage'", name="ck_usage_events_bot_required"
+        ),
+        ForeignKeyConstraint(
+            ["tenant_id"], ["tenants.id"], name="fk_usage_events_tenant", ondelete="CASCADE"
         ),
         ForeignKeyConstraint(
             ["tenant_id", "bot_id"],

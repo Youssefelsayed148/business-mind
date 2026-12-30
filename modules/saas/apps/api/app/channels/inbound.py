@@ -29,6 +29,7 @@ from app.db.models import (
     Job,
     Message,
 )
+from app.db.models.chat import begin_if_automation_only
 from app.inbox.events import add_inbox_event
 
 _STATUS_RANK = {"pending": 0, "unconfirmed": 0, "sent": 1, "delivered": 2, "read": 3}
@@ -179,6 +180,7 @@ def _conversation(
             mode="ai",
             status="open",
             source="channel",
+            automation_only=payload.get("automation_only") is True,
         )
         try:
             with db.begin_nested():
@@ -198,6 +200,20 @@ def _conversation(
         # First available origin sticks; later messages cannot rewrite it.
         conversation.origin = _clean_origin(payload["origin"])
     return conversation
+
+
+def conversation_for_automation(
+    db: OrmSession, *, connection: ChannelConnection, channel: str, external_id: str
+) -> Conversation:
+    """The person's conversation on this connection, the same one their own messages use."""
+    payload = {
+        "channel": channel,
+        "external_contact_id": external_id,
+        "external_conversation_id": external_id,
+        "automation_only": True,
+    }
+    identity = _identity(db, connection=connection, payload=payload)
+    return _conversation(db, connection=connection, identity=identity, payload=payload)
 
 
 _UNSUPPORTED_PLACEHOLDER = {
@@ -241,6 +257,7 @@ def _received(
     )
     db.add(message)
     now = datetime.now(UTC)
+    begin_if_automation_only(conversation, now)
     conversation.last_message_at = now
     conversation.updated_at = now
     db.add(conversation)
@@ -348,13 +365,14 @@ def _earlier_pending(db: OrmSession, event: ChannelEvent) -> list[ChannelEvent]:
 
 
 def _unanswered(db: OrmSession, visitor_message: Message) -> bool:
-    """True when nothing (AI, staff or system) followed the stored visitor message."""
+    """True when nothing (AI, staff or system) followed the stored visitor message.
+    A comment automation's message is not an answer."""
     later = db.scalar(
         select(Message.id)
         .where(
             Message.tenant_id == visitor_message.tenant_id,
             Message.conversation_id == visitor_message.conversation_id,
-            Message.sender_type != "visitor",
+            Message.sender_type.not_in(("visitor", "automation")),
             Message.created_at >= visitor_message.created_at,
         )
         .limit(1)
@@ -402,6 +420,13 @@ def _handle_received(
             db.commit()
             return
         existing.external_contact_id = recipient
+    option_id = payload.get("option_id")
+    if existing is not None and option_id is not None and payload.get("type") == "text":
+        from app.agent.options import resolve
+
+        tapped = resolve(db, existing, option_id)
+        if tapped is not None:
+            payload = {**payload, "text": tapped["label"]}  # apps shorten long button titles
     bot_language = (
         str(bot.config.get("default_language", "en")) if isinstance(bot.config, dict) else "en"
     )
@@ -420,6 +445,7 @@ def _handle_received(
             question=str(payload.get("text", "")),
             supported=payload.get("type") == "text",
             settings=settings,
+            option_id=option_id if isinstance(option_id, str) else None,
         )
     event.status = "processed"
     event.processed_at = datetime.now(UTC)

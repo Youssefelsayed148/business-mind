@@ -59,7 +59,7 @@ def get_onboarding(
 
 
 def _step_or_422(step: str) -> str:
-    if step not in service.STEP_KEYS:
+    if step not in service.STEP_KEYS and step not in service.CHECK_KEYS:
         raise ApiError(422, "VALIDATION_ERROR", "Unknown setup step.")
     return step
 

@@ -1,6 +1,6 @@
 # ruff: noqa: F811  (pytest fixture imported from test_channel_outbound)
 """R-04 outbound + delivery: byte-aware splitting, closed error enum, unconfirmed
-sweep and owner-triggered resend, against the fake Many (contract v1.1 A2-A4)."""
+sweep and owner-triggered resend, against a fake native sender (contract v1.1 A2-A4)."""
 
 from datetime import UTC, datetime, timedelta
 from typing import Any
@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session
 
 from app.channels.outbound import split_reply, sweep_unconfirmed
 from app.db.models import Job, Membership, Message, User
+from app.meta.delivery import SendOutcome
 from tests.helpers import PASSWORD, csrf_headers
 from tests.test_channel_outbound import callbacks, run, send_context  # noqa: F401
 
@@ -32,12 +33,12 @@ def test_instagram_splits_by_utf8_bytes_while_other_channels_use_characters() ->
     assert [len(part) for part in ascii_parts] == [900, 900, 200]
 
 
-def test_fake_many_never_truncates_and_the_failure_is_permanent(
+def test_a_too_long_failure_is_permanent(
     send_context: Any,
     db: Session,
 ) -> None:
     _connection, _conversation, message, job, settings, fake = send_context
-    fake.limit_chars = 5
+    fake.responses.append(SendOutcome(status="failed", error_code="message_too_long"))
     run(db, job, settings)
     assert message.delivery_status == "failed" and message.error_code == "message_too_long"
     assert len(fake.requests) == 1  # permanent: not retried
@@ -157,7 +158,7 @@ def test_resend_after_connection_paused_failure_is_owner_triggered_and_scoped(
     assert len(pending) == 1
     run(db, pending[0], settings)
     db.refresh(message)
-    assert message.channel_message_id == "many-1" and len(fake.requests) == 1
+    assert message.channel_message_id == "wamid-1" and len(fake.requests) == 1
 
     # Not resendable again (no longer failed), nor other failures, nor foreign ids.
     again = editor.post(resend, headers=headers)

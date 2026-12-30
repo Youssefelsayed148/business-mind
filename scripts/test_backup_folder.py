@@ -24,7 +24,7 @@ class BackupFolder(unittest.TestCase):
 
     def test_the_backup_folder_and_its_dumps_can_never_be_committed(self) -> None:
         for path in (
-            "backups/backup_20261130T024000Z/many_x.dump",
+            "backups/backup_20261130T024000Z/saas_x.dump",
             "backups/last_success",
             "backups/backup_x/SHA256SUMS",
         ):

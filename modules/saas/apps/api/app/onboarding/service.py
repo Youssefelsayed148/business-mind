@@ -27,8 +27,24 @@ from app.db.base import utcnow
 from app.db.models import Bot, ChannelConnection, Conversation, Tenant, User
 from app.db.models.identity import OnboardingState
 from app.db.models.knowledge import Source
+from app.db.models.meta import MetaChannelAccount
+from app.meta.automations.models import CommentCampaign
+from app.meta.whatsapp_campaigns.models import WhatsappCampaign
 
 STEP_KEYS = ("profile", "channels", "documents", "bot", "test")
+CHANNELS = ("whatsapp", "facebook", "instagram")
+# Finer items for the per-screen checklists. Derived like the steps; only skips are stored.
+CHECK_KEYS = (
+    *(f"channel_{name}" for name in CHANNELS),
+    "tone",
+    "appearance",
+    "domain",
+    "website_chat",
+    "automation_created",
+    "automation_on",
+    "automation_ran",
+)
+APPEARANCE_KEYS = ("colour", "theme", "avatar", "position")
 
 
 @dataclass
@@ -95,6 +111,49 @@ def _lock(key: str, tenant: Tenant, settings: Settings, user: User) -> str | Non
     return None
 
 
+def _first_bot(db: OrmSession, tenant_id: UUID) -> Bot | None:
+    return db.scalar(
+        select(Bot)
+        .where(Bot.tenant_id == tenant_id, Bot.status != "archived")
+        .order_by(Bot.created_at, Bot.id)
+        .limit(1)
+    )
+
+
+def _derived_checks(db: OrmSession, tenant: Tenant, bot: Bot | None) -> dict[str, bool]:
+    tid = tenant.id
+
+    def found(*where: Any) -> bool:
+        return bool(db.scalar(select(exists().where(*where))))
+
+    connected = set(
+        db.scalars(
+            select(MetaChannelAccount.platform)
+            .join(ChannelConnection, ChannelConnection.id == MetaChannelAccount.connection_id)
+            .where(
+                MetaChannelAccount.tenant_id == tid,
+                ChannelConnection.mode == "native",
+                ChannelConnection.status == "active",
+            )
+        )
+    )
+    config = bot.config if bot is not None and isinstance(bot.config, dict) else {}
+    comment = CommentCampaign.tenant_id == tid
+    whatsapp = WhatsappCampaign.tenant_id == tid
+    return {
+        **{f"channel_{name}": name in connected for name in CHANNELS},
+        "tone": bool(bot is not None and (bot.tone_and_rules or "").strip()),
+        "appearance": any(config.get(key) for key in APPEARANCE_KEYS),
+        "domain": bool(config.get("allowed_domains")),
+        "website_chat": found(Conversation.tenant_id == tid, Conversation.source == "website"),
+        "automation_created": found(comment) or found(whatsapp),
+        "automation_on": found(comment, CommentCampaign.status == "active")
+        or found(whatsapp, WhatsappCampaign.status.in_(("scheduled", "running", "completed"))),
+        "automation_ran": found(comment, CommentCampaign.successful_sends > 0)
+        or found(whatsapp, WhatsappCampaign.started_at.is_not(None)),
+    }
+
+
 def build_view(db: OrmSession, tenant: Tenant, user: User, settings: Settings) -> dict[str, Any]:
     state = _state(db, tenant.id)
     skipped = set(state.skipped_steps) if state else set()
@@ -104,7 +163,11 @@ def build_view(db: OrmSession, tenant: Tenant, user: User, settings: Settings) -
         status = "done" if done[key] else ("skipped" if key in skipped else "todo")
         steps.append(StepView(key, status, _lock(key, tenant, settings, user)))
     finished = sum(1 for s in steps if s.status in ("done", "skipped"))
+    bot = _first_bot(db, tenant.id)
     return {
+        "bot_id": str(bot.id) if bot else None,
+        "checks": _derived_checks(db, tenant, bot),
+        "skipped_items": sorted(skipped.intersection(CHECK_KEYS)),
         "enabled": True,
         "dismissed": bool(state and state.dismissed_at),
         "completed": finished == len(steps),

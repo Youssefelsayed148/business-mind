@@ -1,6 +1,7 @@
 "use client";
 
 import { useParams } from "next/navigation";
+import { ScreenChecklist } from "@/lib/onboarding-checklist";
 import { useEffect, useState } from "react";
 
 import * as api from "@/lib/api";
@@ -131,6 +132,7 @@ export default function OverviewPage() {
         title={<span data-testid="overview-title">Overview</span>}
         purpose="Measure conversations, answers and leads using stored activity."
       />
+      <ScreenChecklist tenant={tenantId} groups={["bot"]} />
       <form
         aria-label="Date range"
         data-testid="overview-range"

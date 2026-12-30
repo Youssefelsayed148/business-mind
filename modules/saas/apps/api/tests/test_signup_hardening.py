@@ -146,14 +146,17 @@ def create(client: TestClient, name: str, ip: str) -> int:
 
 def test_post_tenants_has_the_provisioning_ip_budget_with_guards(app: FastAPI) -> None:
     use(app, **GUARDS, provision_ip_hourly_limit=2)
-    client, _ = logged_in(app, "orgs@example.com")
-    assert [create(client, f"Org {i}", "10.8.8.8") for i in range(3)] == [201, 201, 429]
+    # One organization per account, so the address budget is spent by three accounts.
+    clients = [logged_in(app, f"orgs{i}@example.com")[0] for i in range(3)]
+    codes = [create(client, f"Org {i}", "10.8.8.8") for i, client in enumerate(clients)]
+    assert codes == [201, 201, 429]
 
 
 def test_post_tenants_unlimited_with_guards_off(app: FastAPI) -> None:
     use(app, provision_ip_hourly_limit=1)
-    client, _ = logged_in(app, "orgs-off@example.com")
-    assert [create(client, f"Free {i}", "10.8.8.9") for i in range(3)] == [201, 201, 201]
+    clients = [logged_in(app, f"orgs-off{i}@example.com")[0] for i in range(3)]
+    codes = [create(client, f"Free {i}", "10.8.8.9") for i, client in enumerate(clients)]
+    assert codes == [201, 201, 201]
 
 
 # --- legacy login does not reveal unknown addresses by timing -----------------------------------

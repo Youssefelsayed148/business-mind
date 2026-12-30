@@ -1,44 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
 
 import * as api from "@/lib/api";
+import { Checklist } from "@/lib/onboarding-checklist";
+import { checklistItems, GROUP_TEXT, GROUPS, settled } from "@/lib/onboarding-items";
+import { useSetup } from "@/lib/use-setup";
 import { LOCK_TEXT, SETUP, STEP_TEXT } from "@/lib/onboarding-copy";
 import { Button, Card, Loading, Notice } from "@/lib/ui";
 import "@/app/onboarding-screen.css";
-
-/** The five setup steps with locked, done and skipped states. Used by /setup and the home card. */
-export function useSetup(tenant: string) {
-  const [state, setState] = useState<api.SetupState | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [hidden, setHidden] = useState(false); // flag off (404): render nothing
-  useEffect(() => {
-    let live = true;
-    api
-      .setupState(tenant)
-      .then((s) => live && setState(s))
-      .catch((caught) => {
-        if (!live) return;
-        if ((caught as { status?: number }).status === 404) setHidden(true);
-        else setError(SETUP.loadError);
-      });
-    return () => {
-      live = false;
-    };
-  }, [tenant]);
-  const act = useCallback(
-    async (call: () => Promise<api.SetupState>) => {
-      try {
-        setState(await call());
-      } catch {
-        setError(SETUP.loadError);
-      }
-    },
-    [],
-  );
-  return { state, error, hidden, act };
-}
 
 export function SetupSteps({
   tenant,
@@ -114,13 +84,48 @@ export function SetupSteps({
   );
 }
 
-/** Compact card on the organization home while setup is unfinished and not hidden. */
-export function SetupCard({ tenant }: { tenant: string }) {
-  const { state, hidden, act } = useSetup(tenant);
-  if (hidden || !state || state.dismissed || state.completed) return null;
+/** Organization home card: progress of every screen's checklist, with a way into each. */
+export function SetupCard({
+  tenant,
+  setup,
+}: {
+  tenant: string;
+  setup: ReturnType<typeof useSetup>;
+}) {
+  const { state, hidden, act } = setup;
+  if (hidden || !state?.steps || state.dismissed) return null;
+  const groups = state.checks
+    ? GROUPS.map((group) => ({ group, items: checklistItems(tenant, state, group) }))
+    : [];
+  const all = groups.flatMap(({ items }) => items);
+  if (state.completed && all.every(settled)) return null;
   return (
     <Card title={SETUP.title} data-testid="setup-card">
       <p>{SETUP.progress(state.progress.done, state.progress.total)}</p>
+      {groups.length > 0 && (
+        <ul className="setup-groups">
+          {groups.map(({ group, items }) => {
+            const count = items.filter(settled).length;
+            const next = items.find((item) => !settled(item) && !item.lock);
+            return (
+              <li key={group} data-testid={`setup-group-${group}`}>
+                <Link href={next?.href ?? `/app/${tenant}/setup`}>
+                  <span className="setup-group-head">
+                    <strong>{GROUP_TEXT[group].short}</strong>
+                    <span>
+                      {count}/{items.length}
+                    </span>
+                  </span>
+                  <span className="setup-list-bar" aria-hidden="true">
+                    <i style={{ inlineSize: `${(count / items.length) * 100}%` }} />
+                  </span>
+                  <small>{next ? next.title : count === items.length ? SETUP.done : SETUP.waiting}</small>
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+      )}
       <div className="setup-card-actions">
         <Link className="setup-cta" href={`/app/${tenant}/setup`}>
           Continue setup
@@ -144,6 +149,16 @@ export function SetupPage({ tenant }: { tenant: string }) {
       {state.completed && <Notice message={SETUP.complete} scope="item" />}
       {error && <Notice message={error} tone="error" scope="item" />}
       <SetupSteps tenant={tenant} state={state} act={act} />
+      {state.checks &&
+        GROUPS.map((group) => (
+          <Checklist
+            key={group}
+            tenant={tenant}
+            group={group}
+            items={checklistItems(tenant, state, group)}
+            act={act}
+          />
+        ))}
       <div className="setup-card-actions">
         {state.dismissed ? (
           <Button variant="quiet" onClick={() => act(() => api.setupReopen(tenant))}>

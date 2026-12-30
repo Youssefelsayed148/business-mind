@@ -49,6 +49,8 @@ def decide_handoff(
         return None
     if reply_kind == "invalid_output":
         return None  # an unusable model reply is not a provider failure and never hands off
+    if reply_kind == "agent_handover":
+        return HandoffDecision("agent_handover", language)  # v2 agent: always reaches a person
     config = bot.config if isinstance(bot.config, dict) else {}
     if reply_kind == "busy":
         return HandoffDecision("provider_failure", language)

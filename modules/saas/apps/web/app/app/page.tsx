@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
+import { OrganizationCard } from "@/components/app/organization-card";
 import * as api from "@/lib/api";
 import { useSession } from "@/lib/session";
 import "@/app/bots-list.css";
@@ -181,49 +182,59 @@ export default function OrgSelectorPage() {
           </Empty>
         )}
       {!loading && !error && me && me.memberships.length > 0 && (
-        <ul className="bots-grid" aria-label="Your organizations">
+        <ul
+          className="my-4 grid list-none gap-4 p-0"
+          aria-label="Your organizations"
+        >
           {me.memberships.map((membership) => (
-            <li key={membership.tenant_id} className="bot-card">
-              <h2 className="bot-card-name">{membership.tenant_name}</h2>
-              <span className="muted">Your role: {membership.role}</span>
-              <LinkButton
-                variant="primary"
-                size="sm"
-                href={`/app/${membership.tenant_id}`}
-                aria-label={`Open ${membership.tenant_name}`}
-              >
-                Open
-              </LinkButton>
+            <li key={membership.tenant_id}>
+              <OrganizationCard membership={membership} />
             </li>
           ))}
         </ul>
       )}
-      {!loading && !error && me && selfServeSignup && (
-        <section aria-label="Create organization">
-          <h2>Create organization</h2>
-          <form onSubmit={onCreate}>
-            <Field label="Name">
-              {(control) => (
-                <input
-                  {...control}
-                  name="name"
-                  required
-                  maxLength={100}
-                  value={name}
-                  onChange={(event) => setName(event.target.value)}
-                />
-              )}
-            </Field>
-            <Button
-              type="submit"
-              disabled={creating || name.trim().length === 0}
-            >
-              {creating ? "Creating…" : "Create"}
-            </Button>
-          </form>
-          {createError && <Notice message={createError} tone="error" />}
-        </section>
+      {!loading && !error && me?.organization_limit && (
+        <p data-testid="agency-usage">
+          <StatusBadge value="Agency" /> {me.organizations_used ?? 0} of{" "}
+          {me.organization_limit} organizations
+        </p>
       )}
+      {/* One organization per client account, more for an agency account. */}
+      {!loading &&
+        !error &&
+        me &&
+        (me.memberships.length === 0 ||
+          (me.organizations_used ?? 1) < (me.organization_limit ?? 1)) &&
+        selfServeSignup && (
+          <section aria-label="Create organization">
+            <h2>
+              {me.memberships.length === 0
+                ? "Create organization"
+                : "New organization"}
+            </h2>
+            <form onSubmit={onCreate}>
+              <Field label="Name">
+                {(control) => (
+                  <input
+                    {...control}
+                    name="name"
+                    required
+                    maxLength={100}
+                    value={name}
+                    onChange={(event) => setName(event.target.value)}
+                  />
+                )}
+              </Field>
+              <Button
+                type="submit"
+                disabled={creating || name.trim().length === 0}
+              >
+                {creating ? "Creating…" : "Create"}
+              </Button>
+            </form>
+            {createError && <Notice message={createError} tone="error" />}
+          </section>
+        )}
       {!loading &&
         !error &&
         me &&

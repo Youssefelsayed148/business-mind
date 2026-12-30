@@ -64,6 +64,10 @@ class JobClaim:
         self.cancelled = cancelled
 
 
+def _types(raw: str) -> list[str]:
+    return [item.strip() for item in raw.split(",") if item.strip()]
+
+
 def claim_job(db: OrmSession, worker_id: str, settings: Settings) -> Job | None:
     """Atomically claim one runnable job for ``worker_id``; returns None if idle.
 
@@ -71,15 +75,16 @@ def claim_job(db: OrmSession, worker_id: str, settings: Settings) -> Job | None:
     (the job never runs).
     """
     now = datetime.now(UTC)
+    query = select(Job).where(
+        (Job.status == "pending") & (Job.run_at <= now)
+        | (Job.status == "running") & (Job.lease_expires_at < now)
+    )
+    if only := _types(settings.worker_job_types):
+        query = query.where(Job.type.in_(only))
+    if excluded := _types(settings.worker_exclude_job_types):
+        query = query.where(Job.type.not_in(excluded))
     job = db.execute(
-        select(Job)
-        .where(
-            (Job.status == "pending") & (Job.run_at <= now)
-            | (Job.status == "running") & (Job.lease_expires_at < now)
-        )
-        .order_by(Job.created_at, Job.id)
-        .limit(1)
-        .with_for_update(skip_locked=True)
+        query.order_by(Job.created_at, Job.id).limit(1).with_for_update(skip_locked=True)
     ).scalar_one_or_none()
     if job is None:
         return None

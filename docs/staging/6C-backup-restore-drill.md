@@ -1,3 +1,5 @@
+> Written before ManyOsirisChat was removed. Steps and names that refer to it no longer apply.
+
 # 6C: Backup and restore drill
 
 Status: **scripts written and syntax-checked; the Docker parts have NOT been run** (the build container has no Docker). The owner runs this on the staging server (backup) and on a clean machine (restore). Throwaway or staging data only. Exit criterion from `docs/MERGE-PLAN.md`: backup restored successfully on a clean machine; row counts and Alembic heads match.

@@ -28,6 +28,7 @@ import {
   StatusBadge,
 } from "../../ui";
 import {
+  LOG_ACTIONS,
   SIMULATION_BLOCKERS,
   addAutomationKeyword,
   automationConflicts,
@@ -503,7 +504,8 @@ export function AutomationDetailView({
                   {
                     key: "action",
                     header: "What happened",
-                    cell: (row) => row.action.replace(/_/g, " "),
+                    cell: (row) =>
+                      LOG_ACTIONS[row.action] ?? row.action.replace(/_/g, " "),
                   },
                 ]}
               />

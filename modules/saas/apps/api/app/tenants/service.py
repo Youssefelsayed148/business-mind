@@ -31,6 +31,44 @@ SLUG_RE = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
 DEFAULT_INVITATION_EXPIRY_DAYS = 7
 
 
+AGENCY_ORGANIZATION_LIMIT = 10
+
+
+def organizations_used(db: OrmSession, user_id: UUID) -> int:
+    """Every active membership counts, also in an archived organization, so
+    archiving one does not free a place."""
+    return int(
+        db.scalar(
+            select(func.count())
+            .select_from(Membership)
+            .where(Membership.user_id == user_id, Membership.status == "active")
+        )
+        or 0
+    )
+
+
+def require_organization_room(db: OrmSession, user_id: UUID) -> None:
+    """Refuse to create another organization past the account's limit: one for a
+    client account, more for an agency account.
+
+    The user row is locked until commit, so two requests at the same moment cannot
+    both pass. Platform staff are not limited; callers skip this check for them.
+    """
+    limit = db.scalar(
+        select(User.organization_limit).where(User.id == user_id).with_for_update(key_share=True)
+    )
+    used = organizations_used(db, user_id)
+    if used < (limit or 1):
+        return
+    if (limit or 1) == 1:
+        raise ApiError(
+            409, "ALREADY_PROVISIONED", "This account already belongs to an organization."
+        )
+    raise ApiError(
+        409, "ORGANIZATION_LIMIT_REACHED", f"This account can have up to {limit} organizations."
+    )
+
+
 class TenantService:
     def __init__(self, db: OrmSession) -> None:
         self.db = db

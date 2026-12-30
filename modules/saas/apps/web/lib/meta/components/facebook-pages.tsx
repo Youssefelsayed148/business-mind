@@ -16,7 +16,7 @@ import {
 } from "../facebook";
 import { useMetaResource, type MetaResourceState } from "../hooks";
 import type { FacebookPage, MetaAccount } from "../types";
-import { MetaAccountList } from "./account-card";
+import { MetaAccountList, MetaSectionHead } from "./account-card";
 import { MetaConnectButton } from "./connect-button";
 
 import "@/app/meta-shell.css";
@@ -99,6 +99,11 @@ export function FacebookPagesPanel({
     />
   );
 
+  const headAction =
+    state.kind === "ready" && state.data.length > 0 && canChange
+      ? connectButton
+      : null;
+
   return (
     <section
       className="meta-shell-section"
@@ -107,20 +112,20 @@ export function FacebookPagesPanel({
       data-testid="meta-facebook-pages"
     >
       {heading && (
-        <>
-          <h2 id="meta-facebook-title">{META_COPY.facebook.title}</h2>
-          <p className="muted">{purpose}</p>
-        </>
+        <MetaSectionHead
+          platform="facebook"
+          titleId="meta-facebook-title"
+          title={META_COPY.facebook.title}
+          purpose={purpose}
+          action={headAction}
+        />
       )}
       {note && (
         <div data-testid="meta-facebook-note">
           <Notice message={note.text} tone={note.tone} scope="item" />
         </div>
       )}
-      {state.kind === "ready" &&
-        state.data.length > 0 &&
-        canChange &&
-        connectButton}
+      {!heading && headAction}
       <MetaAccountList
         state={accounts}
         platform="facebook"

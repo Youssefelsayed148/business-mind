@@ -3,9 +3,10 @@ onboarding, so the reviewed tenant route matrix is untouched). Off = 404 for eve
 
 Access (W7): any active member can ask for guidance and setup help. Reading the business's
 analytics and automations, and proposing changes, still need org-wide access (no location limit)
-plus ``analytics.read`` / ``campaigns.read``; proposals need the permission of the Many route that
-applying would call, checked again at confirm (which stays org-wide only). Nothing is stored: no
-conversation text, no proposals. The audit rows hold tool names and the applied change only.
+plus ``analytics.read`` / ``campaigns.read``; proposals need the permission the native automations
+API asks for (``automations.PERMISSION_FOR``), checked again at confirm (org-wide only).
+Nothing is stored: no conversation text, no proposals. The audit rows hold tool names and the
+applied change only.
 """
 
 from __future__ import annotations
@@ -18,7 +19,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session as OrmSession
 
-from app.assistant import many as many_calls
+from app.assistant import automations as automation_calls
 from app.assistant import service, signing
 from app.auth import cookies
 from app.chat.models import model_from_settings
@@ -27,10 +28,11 @@ from app.core.audit import record_audit
 from app.core.config import Settings, get_settings
 from app.core.errors import ApiError
 from app.core.ratelimit import rate_limit
-from app.db.models import Bot, Membership, Tenant, User
+from app.db.models import Membership, Tenant, User
 from app.db.session import get_session
 from app.identity.access import Access, resolve_access
 from app.quotas.ai import MeteredChatModel
+from app.quotas.rag import ASSISTANT_CHANNEL
 
 router = APIRouter(prefix="/api/v1/assistant", tags=["assistant"])
 
@@ -41,9 +43,9 @@ CsrfOk = Annotated[None, Depends(cookies.require_csrf)]
 
 
 def get_chat_model(
-    settings: Settings, bot: Bot
+    settings: Settings,
 ) -> ChatModel | None:  # seam: tests replace this, never a real model
-    return model_from_settings(settings, bot)
+    return model_from_settings(settings)  # the platform's model, never a bot's
 
 
 class Message(BaseModel):
@@ -102,7 +104,7 @@ def status(
         "data": org_wide and "analytics.read" in access.permissions,
         "automations": org_wide
         and "campaigns.read" in access.permissions
-        and many_calls.automations_available(settings, tenant),
+        and automation_calls.automations_available(settings, tenant),
         "asks_per_hour": settings.assistant_asks_per_hour,
     }
 
@@ -125,30 +127,22 @@ def ask(
     db.commit()  # keep the count even when refused
     if count > limit:
         raise ApiError(429, "RATE_LIMITED", "Too many questions. Please try again later.")
-    bot = db.scalar(
-        select(Bot)
-        .where(Bot.tenant_id == tenant.id, Bot.status != "archived")
-        .order_by(Bot.created_at)
-    )
-    if bot is None:
-        raise ApiError(409, "ASSISTANT_NOT_READY", "Create an assistant first.")
-    inner = get_chat_model(settings, bot)
+    inner = get_chat_model(settings)
     if inner is None:
         raise ApiError(503, "ASSISTANT_NOT_READY", "The assistant is not available right now.")
-    model = MeteredChatModel(inner, db, tenant.id, bot.id, settings, "assistant")
+    model = MeteredChatModel(inner, db, tenant.id, None, settings, ASSISTANT_CHANNEL)
     perms = access.permissions if access.location_ids is None else frozenset()
     turn = service.Turn(
         db=db,
         settings=settings,
         user=user,
         tenant=tenant,
-        bot=bot,
         model=model,
         session_token=cookies.read_session_token(request, settings),
         fingerprint=_fingerprint(access),
-        can_manage={p: many_calls.PERMISSION_FOR[p] in perms for p in many_calls.PERMISSION_FOR},
+        can_manage={p: needed in perms for p, needed in automation_calls.PERMISSION_FOR.items()},
         can_read_automations="campaigns.read" in perms
-        and many_calls.automations_available(settings, tenant),
+        and automation_calls.automations_available(settings, tenant),
         can_read_data="analytics.read" in perms,
     )
     result = service.ask(turn, service.clean_history([m.model_dump() for m in body.messages]))
@@ -183,9 +177,12 @@ def confirm(
         tenant_id=tenant.id,
         user_id=user.id,
     )
-    if many_calls.PERMISSION_FOR[data["p"]] not in access.permissions:
+    permission = automation_calls.PERMISSION_FOR.get(data["p"])
+    if permission is None:
+        raise ApiError(404, "NOT_FOUND", "That automation no longer exists.")
+    if permission not in access.permissions:
         raise ApiError(403, "FORBIDDEN", "You do not have permission for this action.")
-    many_calls.toggle(
+    automation_calls.toggle(
         db,
         settings,
         user=user,

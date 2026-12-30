@@ -307,6 +307,9 @@ export interface Me {
   memberships: Membership[];
   /** Present only while email verification is on (W1.2). */
   email_verified?: boolean;
+  /** Agency accounts only: how many organizations they may have, and have. */
+  organization_limit?: number;
+  organizations_used?: number;
 }
 
 export function authConfig(): Promise<{
@@ -444,6 +447,8 @@ export interface CustomerOverview {
     calls_with_cost: number;
     cost_usd: number;
   };
+  /** The platform assistant's own usage, never part of the bots' numbers. */
+  assistant_ai: { calls: number; tokens: number };
   not_available: string[];
 }
 
@@ -641,6 +646,7 @@ export interface PlatformTenantDetail {
     email: string;
     role: string;
     status: string;
+    agency?: boolean;
   }>;
   pending_invitations: Array<{ id: string; email: string; role: string }>;
   recent_audit: Array<{
@@ -727,7 +733,8 @@ export interface PlatformChannelConnection {
   bot_id: string;
   channel: string;
   display_name: string;
-  many_base_url: string;
+  /** Historic delegated (Many) rows only; native rows have none. */
+  many_base_url: string | null;
   many_channel_ref: string | null;
   status: string;
   ai_enabled: boolean;
@@ -751,24 +758,10 @@ export async function listChannelConnections(tenantId?: string): Promise<{
   return api(`platform/channel-connections${suffix}`);
 }
 
-export async function createChannelConnection(payload: {
-  tenant_id: string;
-  bot_id: string;
-  channel: string;
-  display_name: string;
-  many_base_url: string;
-  many_channel_ref?: string;
-  start_paused?: boolean;
-}): Promise<PlatformChannelConnection & { secret: string }> {
-  return api("platform/channel-connections", { method: "POST", body: payload });
-}
-
 export async function updateChannelConnection(
   connectionId: string,
   patch: {
     display_name?: string;
-    many_base_url?: string;
-    many_channel_ref?: string;
     ai_enabled?: boolean;
   },
 ): Promise<PlatformChannelConnection> {
@@ -783,39 +776,6 @@ export async function channelConnectionStatusAction(
   action: "pause" | "resume" | "revoke",
 ): Promise<PlatformChannelConnection> {
   return api(`platform/channel-connections/${connectionId}/${action}`, {
-    method: "POST",
-    body: {},
-  });
-}
-
-export async function rotateChannelSecret(
-  connectionId: string,
-): Promise<PlatformChannelConnection & { secret: string }> {
-  return api(`platform/channel-connections/${connectionId}/rotate-secret`, {
-    method: "POST",
-    body: {},
-  });
-}
-
-/**
- * Staff "Connect to SaaS" (Facebook and WhatsApp): the server makes a new secret, hands it to
- * Many itself and turns delegation on. No secret ever reaches the browser. Answers 404 while
- * CHANNEL_AUTO_DELEGATE_ENABLED is off.
- */
-export async function connectChannelDelegation(
-  connectionId: string,
-): Promise<PlatformChannelConnection & { delegation: "enabled" }> {
-  return api(`platform/channel-connections/${connectionId}/connect-delegation`, {
-    method: "POST",
-    body: {},
-  });
-}
-
-/** Staff "Check now": one signed pull to Many; returns the updated state. */
-export async function checkChannelHealth(
-  connectionId: string,
-): Promise<PlatformChannelConnection> {
-  return api(`platform/channel-connections/${connectionId}/check-health`, {
     method: "POST",
     body: {},
   });
@@ -933,6 +893,16 @@ export interface InboxConversation {
   tags?: string[];
   /** Set when the conversation originated from a Many campaign (P6-02 origin). */
   campaign_name?: string;
+  /** The latest comment automation that wrote in this conversation. */
+  automation?: AutomationLabel | null;
+}
+
+/** Label of a message a comment automation sent, or of the comment or tap it answered. */
+export interface AutomationLabel {
+  campaign_id: string;
+  name: string;
+  platform: string;
+  kind: "comment" | "follow_card" | "tap" | "message";
 }
 
 export interface InboxResponse {
@@ -955,6 +925,8 @@ export interface InboxMessage {
   error_code?: string | null;
   id: string;
   sender_type: string;
+  /** Set only when sender_type is "automation". */
+  automation?: AutomationLabel | null;
   sender_user_id?: string | null;
   text: string;
   citations: Array<{
@@ -1059,7 +1031,7 @@ export async function addInboxTag(
   tenantId: string,
   conversationId: string,
   tag: string,
-): Promise<void> {
+): Promise<{ tags: string[] }> {
   return api(`tenants/${tenantId}/inbox/${conversationId}/tags`, {
     method: "POST",
     body: { tag },
@@ -1070,7 +1042,7 @@ export async function removeInboxTag(
   tenantId: string,
   conversationId: string,
   tag: string,
-): Promise<void> {
+): Promise<{ tags: string[] }> {
   return api(
     `tenants/${tenantId}/inbox/${conversationId}/tags/${encodeURIComponent(tag)}`,
     { method: "DELETE" },
@@ -1634,6 +1606,16 @@ export async function platformTenantDetail(
   tenantId: string,
 ): Promise<PlatformTenantDetail> {
   return api<PlatformTenantDetail>(`platform/tenants/${tenantId}`);
+}
+
+export async function platformSetAgency(
+  userId: string,
+  agency: boolean,
+): Promise<void> {
+  await api(`platform/users/${userId}/agency`, {
+    method: "PATCH",
+    body: { agency },
+  });
 }
 
 export async function platformCreateOrganization(payload: {
@@ -2630,7 +2612,9 @@ export const acceptInviteNewAccount = (token: string, password: string) =>
 
 // --- W1: email verification and setup wizard -------------------------------
 
-export function verifyEmail(token: string): Promise<{ email_verified: boolean }> {
+export function verifyEmail(
+  token: string,
+): Promise<{ email_verified: boolean }> {
   return api("auth/verify-email", { method: "POST", body: { token } });
 }
 
@@ -2639,15 +2623,21 @@ export function resendVerification(): Promise<{ message: string }> {
 }
 
 export type SetupStepKey =
-  | "profile"
-  | "channels"
-  | "documents"
-  | "bot"
-  | "test";
+  "profile" | "channels" | "documents" | "bot" | "test";
+/** Screen checklist items derived by the API, on top of the five steps. */
+export type SetupCheckKey =
+  | "channel_whatsapp"
+  | "channel_facebook"
+  | "channel_instagram"
+  | "tone"
+  | "appearance"
+  | "domain"
+  | "website_chat"
+  | "automation_created"
+  | "automation_on"
+  | "automation_ran";
 export type SetupLock =
-  | "workspace_pending"
-  | "not_available_yet"
-  | "email_unverified";
+  "workspace_pending" | "not_available_yet" | "email_unverified";
 export interface SetupStep {
   key: SetupStepKey;
   status: "done" | "todo" | "skipped";
@@ -2660,15 +2650,27 @@ export interface SetupState {
   email: { verified: boolean; required: boolean };
   steps: SetupStep[];
   progress: { done: number; total: number };
+  bot_id?: string | null;
+  checks?: Record<SetupCheckKey, boolean>;
+  skipped_items?: SetupCheckKey[];
 }
 
 export function setupState(tenantId: string): Promise<SetupState> {
   return api(`onboarding/${tenantId}`);
 }
-export function setupSkip(tenantId: string, step: SetupStepKey): Promise<SetupState> {
-  return api(`onboarding/${tenantId}/steps/${step}/skip`, { method: "POST", body: {} });
+export function setupSkip(
+  tenantId: string,
+  step: SetupStepKey | SetupCheckKey,
+): Promise<SetupState> {
+  return api(`onboarding/${tenantId}/steps/${step}/skip`, {
+    method: "POST",
+    body: {},
+  });
 }
-export function setupUnskip(tenantId: string, step: SetupStepKey): Promise<SetupState> {
+export function setupUnskip(
+  tenantId: string,
+  step: SetupStepKey | SetupCheckKey,
+): Promise<SetupState> {
   return api(`onboarding/${tenantId}/steps/${step}/skip`, { method: "DELETE" });
 }
 export function setupDismiss(tenantId: string): Promise<SetupState> {
@@ -2680,6 +2682,8 @@ export function setupReopen(tenantId: string): Promise<SetupState> {
 
 /** Whether the Assistant is turned on for this person in this organization (off = 404). */
 export async function assistantEnabled(tenantId: string): Promise<boolean> {
-  const status = await api<{ enabled?: boolean }>(`assistant/${tenantId}/status`);
+  const status = await api<{ enabled?: boolean }>(
+    `assistant/${tenantId}/status`,
+  );
   return status?.enabled === true;
 }

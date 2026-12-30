@@ -10,10 +10,16 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 
 import {
+  RECORD_TITLE,
+  RecordCount,
+  RecordName,
+  RecordTable,
+} from "@/components/app/record-table";
+
+import {
   Button,
   Card,
   ConfirmAction,
-  DataTable,
   Field,
   LinkButton,
   Notice,
@@ -155,67 +161,97 @@ export function WhatsappCampaignsPanel({ tenantId }: { tenantId: string }) {
           ) : campaigns.length === 0 ? (
             <MetaEmpty message={COPY.empty} action={newButton} />
           ) : (
-            <DataTable
-              caption={COPY.title}
-              data-testid="wa-native-campaigns-table"
-              rows={campaigns}
-              rowKey={(row) => row.id}
-              columns={[
-                {
-                  key: "name",
-                  header: COPY.columns.name,
-                  cell: (row) => (
-                    <Link
-                      href={`${base}/${row.id}`}
-                      dir="auto"
-                      data-testid={`wa-native-campaign-${row.id}`}
-                    >
-                      {row.name}
-                    </Link>
-                  ),
-                },
-                {
-                  key: "number",
-                  header: COPY.columns.number,
-                  cell: (row) => (
-                    <span dir="auto">{numberName(health, row.account_id)}</span>
-                  ),
-                },
-                {
-                  key: "template",
-                  header: COPY.columns.template,
-                  cell: (row) => (
-                    <span dir="ltr">
-                      {COPY.templateLine(
-                        row.template_name,
-                        row.template_language,
-                      )}
-                    </span>
-                  ),
-                },
-                {
-                  key: "status",
-                  header: COPY.columns.status,
-                  cell: (row) => <WaCampaignStatusBadge status={row.status} />,
-                },
-                {
-                  key: "progress",
-                  header: COPY.columns.progress,
-                  cell: (row) =>
-                    COPY.progress(
-                      row.sent_count,
-                      row.total_recipients,
-                      row.failed_count,
-                      row.skipped_count,
-                    ),
-                },
-                {
-                  key: "created",
-                  header: COPY.columns.created,
-                  cell: (row) => formatWhen(row.created_at),
-                },
-              ]}
-            />
+            <Card
+              title="All campaigns"
+              actions={<RecordCount count={campaigns.length} noun="campaign" />}
+            >
+              <div data-testid="wa-native-campaigns-table">
+                <RecordTable
+                  caption={COPY.title}
+                  rows={campaigns}
+                  rowKey={(row) => row.id}
+                  rowHref={(row) => `${base}/${row.id}`}
+                  columns={[
+                    {
+                      key: "name",
+                      header: COPY.columns.name,
+                      cell: (row) => (
+                        <RecordName
+                          name={row.name}
+                          title={
+                            <Link
+                              href={`${base}/${row.id}`}
+                              dir="auto"
+                              data-testid={`wa-native-campaign-${row.id}`}
+                              data-slot="record-link"
+                              className={RECORD_TITLE}
+                            >
+                              {row.name}
+                            </Link>
+                          }
+                          details={
+                            <span className="text-xs text-muted-foreground md:hidden">
+                              {row.sent_count} of {row.total_recipients} sent
+                            </span>
+                          }
+                        />
+                      ),
+                    },
+                    {
+                      key: "number",
+                      header: COPY.columns.number,
+                      className: "hidden xl:table-cell",
+                      cell: (row) => (
+                        <span dir="auto">
+                          {numberName(health, row.account_id)}
+                        </span>
+                      ),
+                    },
+                    {
+                      key: "template",
+                      header: COPY.columns.template,
+                      className: "hidden lg:table-cell",
+                      cell: (row) => (
+                        <span dir="ltr">
+                          {COPY.templateLine(
+                            row.template_name,
+                            row.template_language,
+                          )}
+                        </span>
+                      ),
+                    },
+                    {
+                      key: "status",
+                      header: COPY.columns.status,
+                      cell: (row) => (
+                        <WaCampaignStatusBadge status={row.status} />
+                      ),
+                    },
+                    {
+                      key: "progress",
+                      header: COPY.columns.progress,
+                      className: "hidden whitespace-normal md:table-cell",
+                      cell: (row) =>
+                        COPY.progress(
+                          row.sent_count,
+                          row.total_recipients,
+                          row.failed_count,
+                          row.skipped_count,
+                        ),
+                    },
+                    {
+                      key: "created",
+                      header: COPY.columns.created,
+                      className: "hidden text-muted-foreground xl:table-cell",
+                      cell: (row) =>
+                        row.created_at
+                          ? new Date(row.created_at).toLocaleDateString()
+                          : "",
+                    },
+                  ]}
+                />
+              </div>
+            </Card>
           )
         }
       </MetaStateView>

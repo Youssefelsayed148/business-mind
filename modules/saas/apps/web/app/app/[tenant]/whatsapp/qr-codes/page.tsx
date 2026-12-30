@@ -3,20 +3,24 @@
 import Link from "next/link";
 import { useState } from "react";
 
+import {
+  RecordCount,
+  RecordName,
+  RecordTable,
+} from "@/components/app/record-table";
 import { PageState } from "@/lib/page-state";
 import { safeHttpUrl } from "@/lib/safe-url";
-import { useManyData } from "@/lib/use-many";
+import { usePageData } from "@/lib/use-page-data";
 import {
   Button,
   Card,
   ConfirmAction,
-  DataTable,
   Empty,
   Field,
   Notice,
   PageHeader,
 } from "@/lib/ui";
-import { formatDate, type WhatsappQrCode } from "@/lib/whatsapp-types";
+import { type WhatsappQrCode } from "@/lib/whatsapp-types";
 
 import { actionMessage, useWhatsapp } from "../whatsapp-shell";
 
@@ -29,28 +33,20 @@ import "@/app/whatsapp-screen.css";
  * that opens in a new tab; the page never relays image bytes.
  */
 export default function WhatsappQrCodesPage() {
-  const {
-    tenantId,
-    account,
-    health,
-    outreachDisabled,
-    notify,
-    native,
-    outreach,
-  } = useWhatsapp();
-  const base = `/app/${tenantId}/whatsapp`;
-  // Native numbers carry their keywords (set on Channels); Many sends them with the health.
-  const keywords = native ? account.opt_in_keywords : health?.opt_in_keywords;
+  const { tenantId, account, outreachDisabled, notify, outreach } =
+    useWhatsapp();
+  // Native numbers carry their keywords (set on Channels).
+  const keywords = account.opt_in_keywords;
   const hasOptInKeywords = (keywords ?? []).length > 0;
-  const keywordsHref = native ? `/app/${tenantId}/channels` : `${base}/health`;
+  const keywordsHref = `/app/${tenantId}/channels`;
   const [label, setLabel] = useState("");
   const [tag, setTag] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const { data, status, reload } = useManyData<WhatsappQrCode[]>(
+  const { data, status, reload } = usePageData<WhatsappQrCode[]>(
     () => outreach.listQrCodes(account.id),
-    `${native ? "native" : "many"}:${account.id}`,
+    account.id,
     {
       isEmpty: (rows) => rows.length === 0,
       emptyMessage: "No QR codes yet.",
@@ -130,9 +126,7 @@ export default function WhatsappQrCodesPage() {
               scope="item"
             />
             <p>
-              <Link href={keywordsHref}>
-                {native ? "Open Channels" : "Open the Health tab"}
-              </Link>
+              <Link href={keywordsHref}>Open Channels</Link>
             </p>
           </div>
         ) : (
@@ -186,83 +180,112 @@ export default function WhatsappQrCodesPage() {
       <PageState status={status} homeHref={`/app/${tenantId}`}>
         {data && (
           <div data-testid="wa-qr-list">
-            <DataTable
-              caption="WhatsApp QR codes"
-              rows={data}
-              rowKey={(row) => row.id}
-              empty={<Empty>No QR codes yet.</Empty>}
-              columns={[
-                {
-                  key: "label",
-                  header: "Label",
-                  cell: (row) => (
-                    <span dir="auto">
-                      {row.label}
-                      {row.tag ? ` · ${row.tag}` : ""}
-                    </span>
-                  ),
-                },
-                {
-                  key: "message",
-                  header: "Sends",
-                  cell: (row) => (
-                    <span dir="auto">{row.prefilled_message}</span>
-                  ),
-                },
-                {
-                  key: "link",
-                  header: "Link",
-                  cell: (row) => (
-                    <span dir="ltr" className="wa-qr-link">
-                      {row.deep_link_url}
-                    </span>
-                  ),
-                },
-                {
-                  key: "created",
-                  header: "Created",
-                  cell: (row) => formatDate(row.created_at),
-                },
-                {
-                  key: "actions",
-                  header: "Actions",
-                  cell: (row) => (
-                    <span className="wa-qr-actions">
-                      <Button
-                        variant="quiet"
-                        data-testid={`wa-qr-svg-${row.id}`}
-                        onClick={() => void openImage(row, "SVG")}
-                      >
-                        SVG (print)
-                      </Button>
-                      <Button
-                        variant="quiet"
-                        data-testid={`wa-qr-png-${row.id}`}
-                        onClick={() => void openImage(row, "PNG")}
-                      >
-                        PNG
-                      </Button>
-                      <Button
-                        variant="quiet"
-                        data-testid={`wa-qr-copy-${row.id}`}
-                        onClick={() => void copyLink(row)}
-                      >
-                        Copy link
-                      </Button>
-                      <ConfirmAction
-                        testId={`wa-qr-delete-${row.id}`}
-                        title={`Delete ${row.label}?`}
-                        description="Printed copies stop working immediately. This cannot be undone."
-                        confirmLabel="Delete QR code"
-                        onConfirm={() => void remove(row)}
-                      >
-                        Delete
-                      </ConfirmAction>
-                    </span>
-                  ),
-                },
-              ]}
-            />
+            <Card
+              title="Your QR codes"
+              actions={<RecordCount count={data.length} noun="QR code" />}
+            >
+              {data.length === 0 ? (
+                <Empty>No QR codes yet.</Empty>
+              ) : (
+                <RecordTable
+                  caption="WhatsApp QR codes"
+                  rows={data}
+                  rowKey={(row) => row.id}
+                  columns={[
+                    {
+                      key: "label",
+                      header: "Label",
+                      cell: (row) => (
+                        <RecordName
+                          name={row.label}
+                          title={
+                            <span
+                              dir="auto"
+                              className="max-w-full truncate font-medium text-foreground"
+                            >
+                              {row.label}
+                              {row.tag ? ` · ${row.tag}` : ""}
+                            </span>
+                          }
+                          details={
+                            <span
+                              dir="auto"
+                              className="max-w-full truncate text-xs text-muted-foreground md:hidden"
+                            >
+                              {row.prefilled_message}
+                            </span>
+                          }
+                        />
+                      ),
+                    },
+                    {
+                      key: "message",
+                      header: "Sends",
+                      className: "hidden md:table-cell",
+                      cell: (row) => (
+                        <span dir="auto">{row.prefilled_message}</span>
+                      ),
+                    },
+                    {
+                      key: "link",
+                      header: "Link",
+                      className: "hidden whitespace-normal lg:table-cell",
+                      cell: (row) => (
+                        <span dir="ltr" className="wa-qr-link">
+                          {row.deep_link_url}
+                        </span>
+                      ),
+                    },
+                    {
+                      key: "created",
+                      header: "Created",
+                      className: "hidden text-muted-foreground xl:table-cell",
+                      cell: (row) =>
+                        new Date(row.created_at).toLocaleDateString(),
+                    },
+                    {
+                      key: "actions",
+                      header: "Actions",
+                      className: "whitespace-normal",
+                      cell: (row) => (
+                        <span className="wa-qr-actions">
+                          <Button
+                            variant="quiet"
+                            data-testid={`wa-qr-svg-${row.id}`}
+                            onClick={() => void openImage(row, "SVG")}
+                          >
+                            SVG (print)
+                          </Button>
+                          <Button
+                            variant="quiet"
+                            data-testid={`wa-qr-png-${row.id}`}
+                            onClick={() => void openImage(row, "PNG")}
+                          >
+                            PNG
+                          </Button>
+                          <Button
+                            variant="quiet"
+                            data-testid={`wa-qr-copy-${row.id}`}
+                            onClick={() => void copyLink(row)}
+                          >
+                            Copy link
+                          </Button>
+                          <ConfirmAction
+                            testId={`wa-qr-delete-${row.id}`}
+                            title={`Delete ${row.label}?`}
+                            description="Printed copies stop working immediately. This cannot be undone."
+                            confirmLabel="Delete QR code"
+                            onConfirm={() => void remove(row)}
+                          >
+                            Delete
+                          </ConfirmAction>
+                        </span>
+                      ),
+                    },
+                  ]}
+                />
+              )}
+            </Card>
           </div>
         )}
       </PageState>

@@ -2,6 +2,17 @@
 
 from app.db.models.types import CITEXT, TSVECTOR
 
+from .agent import (
+    AgentAction,
+    AgentCode,
+    AgentRef,
+    AgentSettings,
+    AgentStoreConnection,
+    AgentTurn,
+    AgentVerification,
+    AgentVerificationAttempt,
+)
+from .api_tokens import ApiToken, ApiTokenTenant, McpAction, OAuthClient, OAuthCode
 from .billing import BillingAccount, BillingEvent
 from .channels import ChannelConnection, ChannelEvent
 from .chat import (
@@ -52,9 +63,23 @@ from .knowledge import (
 from .linking import CustomerLink, ErasureCase, ManyChannelClaim
 from .meta import ChannelCredential, MetaChannelAccount, OAuthState, ScheduledTask
 from .operations import ChangeRequest, OrganizationDeletion
+from .tickets import RefundRequest, Ticket, TicketNote
 from .widget import RateLimitCounter, VisitorSession
 
 __all__ = [
+    "AgentAction",
+    "AgentCode",
+    "AgentVerification",
+    "AgentVerificationAttempt",
+    "AgentRef",
+    "AgentSettings",
+    "AgentStoreConnection",
+    "AgentTurn",
+    "ApiToken",
+    "ApiTokenTenant",
+    "McpAction",
+    "OAuthClient",
+    "OAuthCode",
     "BillingAccount",
     "BillingEvent",
     "CustomerLink",
@@ -101,10 +126,13 @@ __all__ = [
     "Message",
     "ProvisioningRequest",
     "RateLimitCounter",
+    "RefundRequest",
     "Session",
     "Source",
     "SourcePage",
     "Tenant",
+    "Ticket",
+    "TicketNote",
     "TSVECTOR",
     "UsageEvent",
     "User",

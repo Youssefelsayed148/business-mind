@@ -76,9 +76,11 @@ def main() -> None:
 
     print(f"worker: {worker_id} started", flush=True)
     last_purge = 0.0  # monotonic seconds; first purge runs after the interval
-    last_health_poll = 0.0  # monotonic seconds; first poll schedule runs after the interval
+    last_delivery_sweep = 0.0  # monotonic seconds; first sweep runs after the interval
     last_schedule_check = -settings.scheduler_poll_seconds  # first check runs at once
-    if settings.meta_native_enabled:
+    # A dedicated worker (WORKER_JOB_TYPES) only runs its jobs: the other one does the rest.
+    maintenance = not settings.worker_job_types.strip()
+    if maintenance and settings.meta_native_enabled:
         from app.meta.registry import load_meta_engine
         from app.meta.scheduling import ensure_schedules
 
@@ -92,7 +94,11 @@ def main() -> None:
     try:
         while not stop:
             _heartbeat_file_touch()
-            if time.monotonic() - started - last_purge >= settings.retention_purge_interval_seconds:
+            if (
+                maintenance
+                and time.monotonic() - started - last_purge
+                >= settings.retention_purge_interval_seconds
+            ):
                 session = session_factory(engine)()
                 try:
                     from app.tenants.deletion import purge_deleted_organizations
@@ -109,30 +115,27 @@ def main() -> None:
                     session.close()
                 last_purge = time.monotonic() - started
             if (
-                time.monotonic() - started - last_health_poll
+                maintenance
+                and time.monotonic() - started - last_delivery_sweep
                 >= settings.channel_health_poll_interval_seconds
             ):
+                # D8: Many health polls are retired; only the unconfirmed-delivery sweep stays.
                 session = session_factory(engine)()
                 try:
-                    from app.channels.health import schedule_health_polls
                     from app.channels.outbound import sweep_unconfirmed
 
-                    scheduled = schedule_health_polls(session, settings)
                     swept = sweep_unconfirmed(session)
                     session.commit()
-                    print(
-                        f"jobs: scheduled {scheduled} channel health poll(s), "
-                        f"{swept} delivery(ies) marked unconfirmed",
-                        flush=True,
-                    )
+                    print(f"jobs: {swept} delivery(ies) marked unconfirmed", flush=True)
                 except Exception:
                     session.rollback()
-                    logging.exception("Channel health poll scheduling failed; will retry.")
+                    logging.exception("Delivery sweep failed; will retry.")
                 finally:
                     session.close()
-                last_health_poll = time.monotonic() - started
+                last_delivery_sweep = time.monotonic() - started
             if (
-                settings.meta_native_enabled
+                maintenance
+                and settings.meta_native_enabled
                 and time.monotonic() - started - last_schedule_check
                 >= settings.scheduler_poll_seconds
             ):

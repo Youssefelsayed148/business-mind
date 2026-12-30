@@ -1,9 +1,8 @@
 #!/usr/bin/env bash
-# backup_all.sh - back up BOTH databases of the unified platform (Phase 6C).
-#   Many  : Postgres 15, compose service pg15 (user/db many by default)
-#   SaaS  : Postgres 17 + pgvector, compose service pg17 (user/db saas by default)
-# Writes TARGET/backup_<UTC timestamp>/ with: many_<ts>.dump, saas_<ts>.dump (pg_dump -Fc),
-# counts_many.tsv, counts_saas.tsv, alembic_*.txt, MANIFEST.txt and SHA256SUMS.
+# backup_all.sh - back up the database (Phase 6C).
+#   Postgres 17 + pgvector, compose service pg17 (user/db saas by default)
+# Writes TARGET/backup_<UTC timestamp>/ with: saas_<ts>.dump (pg_dump -Fc),
+# counts_saas.tsv, alembic_*.txt, MANIFEST.txt and SHA256SUMS.
 # Never prints secrets: it connects through the container's local socket and uses no password.
 #
 # Usage:  scripts/ops/backup_all.sh --target /opt/business-mind/backups
@@ -11,7 +10,6 @@
 #   ENV_FILE        compose --env-file (host-only secrets file); never read or printed by this script
 #   COMPOSE_FILE    compose file(s), docker compose syntax (default: -f docker-compose.unified.yml)
 #   COMPOSE_PROJECT_NAME  compose project of the RUNNING stack
-#   MANY_SERVICE=pg15 MANY_DB_USER=many MANY_DB_NAME=many
 #   SAAS_SERVICE=pg17 SAAS_DB_USER=saas SAAS_DB_NAME=saas
 # Exit: 0 ok, 1 backup failed, 2 usage error.
 # Status: written and syntax-checked. NOT RUN against real databases (no Docker in the build container).
@@ -37,7 +35,6 @@ HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 SQL="$HERE/compare_counts.sql"
 [ -f "$SQL" ] || { echo "Missing $SQL" >&2; exit 2; }
 
-MANY_SERVICE="${MANY_SERVICE:-pg15}"; MANY_DB_USER="${MANY_DB_USER:-many}"; MANY_DB_NAME="${MANY_DB_NAME:-many}"
 SAAS_SERVICE="${SAAS_SERVICE:-pg17}"; SAAS_DB_USER="${SAAS_DB_USER:-saas}"; SAAS_DB_NAME="${SAAS_DB_NAME:-saas}"
 
 COMPOSE=(docker compose)
@@ -71,12 +68,10 @@ backup_one() { # label service user db
   echo "[$label] ok: $(wc -c < "$dump") bytes, $(wc -l < "$OUT/counts_${label}.tsv") tables, alembic $(tr -d '\n' < "$OUT/alembic_${label}.txt")"
 }
 
-backup_one many "$MANY_SERVICE" "$MANY_DB_USER" "$MANY_DB_NAME"
 backup_one saas "$SAAS_SERVICE" "$SAAS_DB_USER" "$SAAS_DB_NAME"
 
 {
   echo "backup_utc=$TS"
-  echo "many_service=$MANY_SERVICE db=$MANY_DB_NAME alembic=$(tr -d '\n' < "$OUT/alembic_many.txt")"
   echo "saas_service=$SAAS_SERVICE db=$SAAS_DB_NAME alembic=$(tr -d '\n' < "$OUT/alembic_saas.txt")"
   echo "git_commit=$(git -C "$HERE" rev-parse --short HEAD 2>/dev/null || echo unknown)"
   echo "note=counts are taken right after the dump; writes in between can differ on busy tables. Back up in a quiet window for an exact drill."
