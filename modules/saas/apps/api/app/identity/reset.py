@@ -21,7 +21,7 @@ from app.db.models import User
 from app.db.models.identity import PasswordResetToken
 from app.identity.login import ip_digest
 from app.identity.mailer import MailMessage, get_mailer, link
-from app.identity.sessions import revoke_user_sessions
+from app.identity.sessions import revoke_user_api_tokens, revoke_user_sessions
 
 REQUEST_MESSAGE = "If an account exists for this address, an email was sent."
 RESET_PATH = "/reset-password"
@@ -109,6 +109,7 @@ def confirm_reset(
     db.add(user)
     row.used_at = now
     revoke_user_sessions(db, user.id)
+    revoke_user_api_tokens(db, user.id)
     record_audit(
         db,
         action="auth.password_reset_completed",

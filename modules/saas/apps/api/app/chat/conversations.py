@@ -42,6 +42,7 @@ from app.db.models import (
     Message,
     UsageEvent,
 )
+from app.db.models.chat import begin_if_automation_only
 from app.inbox.events import add_inbox_event
 from app.inbox.handoff import (
     HandoffDecision,
@@ -221,6 +222,7 @@ def append_message(
     can_answer: bool | None = None,
     needs_human: bool = False,
     response_ms: int | None = None,
+    options: list[dict[str, Any]] | None = None,
 ) -> Message:
     now = datetime.now(UTC)
     last = conversation.last_message_at
@@ -237,6 +239,7 @@ def append_message(
         sender_user_id=sender_user_id,
         text=text,
         citations=citations,
+        options=options,
         can_answer=can_answer,
         needs_human=needs_human,
         response_ms=response_ms,
@@ -252,11 +255,21 @@ def append_message(
             message_id=message.id,
             event_type="message.created",
         )
+    begin_if_automation_only(conversation, now)
     conversation.last_message_at = now
     conversation.updated_at = now
     db.add(conversation)
     db.flush()
     return message
+
+
+def option_buttons(message: Message) -> list[dict[str, str]]:
+    """The buttons the widget shows under a message: id and label only."""
+    if not message.options:
+        return []
+    from app.agent.options import tappable
+
+    return [{"id": option_id, "label": label} for option_id, label in tappable(message)]
 
 
 def record_usage_event(
@@ -404,6 +417,7 @@ def run_ai_turn(
     trace_extra: dict[str, object] | None = None,
     channel_style: str = "",
     campaign_context: str = "",
+    option_id: str | None = None,
 ) -> AiTurn | None:
     """The ONE reply brain: history, quota reservation, metered ``chat_answer``,
     the AI message, handoff decision, usage event, settlement and handoff effects.
@@ -442,21 +456,63 @@ def run_ai_turn(
         else:
             metered = MeteredChatModel(model, db, tenant_id, bot.id, settings, conversation.channel)
             started = datetime.now(UTC)
+            agent_live = False
+            if settings.agent_enabled:
+                from app.agent.hook import live_mode
+
+                agent_live = live_mode(db, settings, tenant_id, conversation)
             try:
-                reply = chat_answer(
-                    db,
-                    tenant_id=tenant_id,
-                    bot=bot,
-                    question=question,
-                    history=history.messages,
-                    history_skipped=history.skipped,
-                    language_hint=language_hint,
-                    model=metered,
-                    settings=settings,
-                    preview_revision_id=preview_revision_id,
-                    channel_style=channel_style,
-                    campaign_context=campaign_context,
-                )
+                if agent_live:
+                    # v2 agent live: the agent answers; the Q&A brain is its knowledge tool.
+                    from app.agent.hook import live_reply
+
+                    metered_model = metered
+
+                    def knowledge(query: str) -> ChatReply | None:
+                        return chat_answer(
+                            db,
+                            tenant_id=tenant_id,
+                            bot=bot,
+                            question=query,
+                            history=[],
+                            history_skipped=0,
+                            language_hint=language_hint,
+                            model=metered_model,
+                            settings=settings,
+                            channel_style=channel_style,
+                        )
+
+                    reply = live_reply(
+                        db,
+                        settings=settings,
+                        tenant_id=tenant_id,
+                        bot=bot,
+                        conversation=conversation,
+                        visitor_message=visitor_message,
+                        question=question,
+                        history=[
+                            {"role": m["role"], "content": m["content"]} for m in history.messages
+                        ],
+                        language=language_hint or detect_language(question) or "en",
+                        model=metered,
+                        knowledge=knowledge,
+                        option_id=option_id,
+                    )
+                else:
+                    reply = chat_answer(
+                        db,
+                        tenant_id=tenant_id,
+                        bot=bot,
+                        question=question,
+                        history=history.messages,
+                        history_skipped=history.skipped,
+                        language_hint=language_hint,
+                        model=metered,
+                        settings=settings,
+                        preview_revision_id=preview_revision_id,
+                        channel_style=channel_style,
+                        campaign_context=campaign_context,
+                    )
             except BaseException as exc:
                 recoverable = degrade is not None and (
                     isinstance(exc, ProviderError)
@@ -491,6 +547,7 @@ def run_ai_turn(
         can_answer=reply.can_answer,
         needs_human=reply.needs_human,
         response_ms=response_ms,
+        options=reply.options,
     )
     decision = decide_handoff(
         db,
@@ -521,10 +578,25 @@ def run_ai_turn(
         settle(db, tenant_id, bot.id, reservation, settings, tokens=0, cost_usd=None, commit=False)
     if decision is not None:
         start_handoff(db, bot=bot, conversation=conversation, decision=decision)
-        ai_message.text = visitor_handoff_reply(bot, reply.language)
+        if not reply.trace.get("agent_keep_answer"):
+            ai_message.text = visitor_handoff_reply(bot, reply.language)
         ai_message.citations = None
+        ai_message.options = None
         ai_message.can_answer = False
         ai_message.needs_human = True
+    if settings.agent_enabled and metered is not None:
+        # v2 agent, shadow mode only: a background job drafts for staff after this reply.
+        from app.agent.hook import queue_shadow
+
+        queue_shadow(
+            db,
+            settings=settings,
+            tenant_id=tenant_id,
+            bot=bot,
+            conversation=conversation,
+            visitor_message=visitor_message,
+            reply_message=ai_message,
+        )
     return AiTurn(ai_message=ai_message, reply=reply, handed_off=decision is not None)
 
 
@@ -539,6 +611,7 @@ def visitor_chat_turn(
     model: ChatModel | None = None,
     settings: Settings | None = None,
     preview_revision_id: UUID | None = None,
+    option_id: str | None = None,
 ) -> dict[str, Any]:
     """Persist a visitor turn and run the pipeline only in AI mode.
 
@@ -621,6 +694,7 @@ def visitor_chat_turn(
         settings=settings,
         preview_revision_id=preview_revision_id,
         event_source=event_source,
+        option_id=option_id,
     )
     assert turn is not None  # only a degrading (channel) turn may return None
     ai_message, reply = turn.ai_message, turn.reply
@@ -640,6 +714,7 @@ def visitor_chat_turn(
             "needs_human": ai_message.needs_human,
             "response_ms": ai_message.response_ms,
             "created_at": ai_message.created_at.isoformat(),
+            "options": option_buttons(ai_message),
         },
         "kind": reply.kind,
         "language": reply.language,
@@ -704,6 +779,7 @@ def channel_chat_turn(
     supported: bool,
     settings: Settings | None = None,
     model: ChatModel | None = None,
+    option_id: str | None = None,
 ) -> Message | None:
     """A channel turn plus the organization's away message (outside working hours).
 
@@ -826,6 +902,11 @@ def _channel_reply(
     allow_links = bool(
         bot.config.get("channel_allow_source_links") if isinstance(bot.config, dict) else False
     )
+    if settings.agent_enabled and not allow_links:
+        # v2 agent replies keep links: the reply filter already allowed only store hosts.
+        from app.agent.hook import live_mode
+
+        allow_links = live_mode(db, settings, tenant_id, conversation)
 
     def degrade() -> ChatReply | None:
         # At most one busy/quota reply per conversation per window (A8).
@@ -850,6 +931,7 @@ def _channel_reply(
         trace_extra={"connection_id": str(connection.id)},
         channel_style=_channel_style(bot),
         campaign_context=_campaign_context(conversation),
+        option_id=option_id,
     )
     if turn is None:
         return None

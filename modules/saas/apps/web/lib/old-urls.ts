@@ -12,7 +12,7 @@ export interface OldUrl {
 }
 
 export const OLD_URL_REDIRECTS: readonly OldUrl[] = [
-  { source: "/overview", destination: "/platform/many" },
+  { source: "/overview", destination: "/platform/channels-overview" },
   // `/accounts` is a real page now: it sends each person to the right place by session.
   {
     source: "/campaigns/new",

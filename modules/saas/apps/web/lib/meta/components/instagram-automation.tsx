@@ -9,6 +9,7 @@ import {
   type AutomationInput,
 } from "../automations";
 import { META_COPY } from "../copy";
+import { FollowCardFields, readFollowCard } from "./follow-card-fields";
 import { InstagramMediaList } from "./instagram";
 
 import "@/app/meta-instagram.css";
@@ -140,9 +141,7 @@ export function InstagramAutomationSettings({
       input.target_post_url = post.url;
     }
     if (mode === "follow_prompt") {
-      input.follow_prompt_title = read("follow_prompt_title") || null;
-      input.follow_prompt_description = read("follow_prompt_description") || null;
-      input.follow_prompt_profile_url = read("follow_prompt_profile_url") || null;
+      Object.assign(input, readFollowCard(form));
     }
     setSaving(true);
     setNote(null);
@@ -227,42 +226,7 @@ export function InstagramAutomationSettings({
         {mode === "follow_prompt" && (
           <>
             <p className="muted">{COPY.followRequired}</p>
-            <Field label={COPY.followTitle}>
-              {(control) => (
-                <input
-                  {...control}
-                  name="follow_prompt_title"
-                  maxLength={255}
-                  dir="auto"
-                  data-testid="automation-follow-title"
-                  defaultValue={text(automation.follow_prompt_title)}
-                />
-              )}
-            </Field>
-            <Field label={COPY.followDescription}>
-              {(control) => (
-                <textarea
-                  {...control}
-                  name="follow_prompt_description"
-                  maxLength={1000}
-                  dir="auto"
-                  data-testid="automation-follow-description"
-                  defaultValue={text(automation.follow_prompt_description)}
-                />
-              )}
-            </Field>
-            <Field label={COPY.followProfileUrl} hint={COPY.followProfileHint}>
-              {(control) => (
-                <input
-                  {...control}
-                  name="follow_prompt_profile_url"
-                  type="url"
-                  maxLength={2000}
-                  data-testid="automation-follow-url"
-                  defaultValue={text(automation.follow_prompt_profile_url)}
-                />
-              )}
-            </Field>
+            <FollowCardFields values={automation} />
           </>
         )}
         <Switch

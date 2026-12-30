@@ -62,7 +62,7 @@ def overview(db: Session, tenant_id: UUID, days: int) -> dict[str, Any]:
             "SELECT count(*), "
             "count(*) FILTER (WHERE mode = 'human' OR status = 'waiting_human') "
             "FROM conversations WHERE tenant_id = CAST(:t AS uuid) AND source <> 'playground' "
-            "AND created_at >= :start AND created_at <= :end"
+            "AND NOT automation_only AND created_at >= :start AND created_at <= :end"
         ),
         params,
     ).one()
@@ -86,6 +86,16 @@ def overview(db: Session, tenant_id: UUID, days: int) -> dict[str, Any]:
             "COALESCE(sum((payload->>'cost_usd')::numeric), 0) "
             "FROM usage_events WHERE tenant_id = CAST(:t AS uuid) AND kind = 'ai_usage' "
             "AND COALESCE(payload->>'source', '') <> 'playground' "
+            "AND COALESCE(payload->>'channel', '') <> 'assistant' "
+            "AND created_at >= :start AND created_at <= :end"
+        ),
+        params,
+    ).one()
+    assistant = db.execute(
+        text(
+            "SELECT count(*), COALESCE(sum((payload->>'accounted_tokens')::bigint), 0) "
+            "FROM usage_events WHERE tenant_id = CAST(:t AS uuid) AND kind = 'ai_usage' "
+            "AND payload->>'channel' = 'assistant' "
             "AND created_at >= :start AND created_at <= :end"
         ),
         params,
@@ -114,5 +124,6 @@ def overview(db: Session, tenant_id: UUID, days: int) -> dict[str, Any]:
             "calls_with_cost": usage[2],
             "cost_usd": float(usage[3]),
         },
+        "assistant_ai": {"calls": assistant[0], "tokens": int(assistant[1])},
         "not_available": NOT_AVAILABLE,
     }

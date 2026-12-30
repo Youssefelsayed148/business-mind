@@ -1,7 +1,7 @@
 """Reviewed authorization declarations. The tenant dependency enforces this metadata."""
 
 # Phase D2b native WhatsApp outreach: (method, path under .../meta/whatsapp, permission).
-# Like Many (and the Many proxy in app/identity/many_routes.py), reads need Admin too:
+# Like Many did (and its retired SaaS proxy allowlist, removed in D8), reads need Admin too:
 # contact lists carry phone numbers. Legacy minimum role is "admin" for every entry.
 _WA_OUTREACH = "/api/v1/tenants/{tenant_id}/meta/whatsapp"
 _WA_OUTREACH_ROUTES: tuple[tuple[str, str, str], ...] = (
@@ -28,6 +28,13 @@ _WA_OUTREACH_ROUTES: tuple[tuple[str, str, str], ...] = (
 
 TENANT_ROUTE_ROLES: dict[tuple[str, str], str] = {
     ("GET", "/api/v1/tenants/{tenant_id}/customer-overview"): "admin",
+    # MCP (404 while MCP_ENABLED is off). Legacy roles have no Owner: staff only there.
+    ("GET", "/api/v1/tenants/{tenant_id}/mcp-access"): "viewer",
+    ("GET", "/api/v1/tenants/{tenant_id}/mcp-actions"): "viewer",
+    ("GET", "/api/v1/tenants/{tenant_id}/mcp-activity"): "viewer",
+    ("POST", "/api/v1/tenants/{tenant_id}/mcp-actions/{action_id}/approve"): "viewer",
+    ("POST", "/api/v1/tenants/{tenant_id}/mcp-actions/{action_id}/reject"): "viewer",
+    ("PUT", "/api/v1/tenants/{tenant_id}/mcp-access"): "platform_staff_only",
     ("POST", "/api/v1/tenants/{tenant_id}/customer-links/{link_id}/erase"): "admin",
     ("GET", "/api/v1/tenants/{tenant_id}/erasure-cases"): "admin",
     ("POST", "/api/v1/tenants/{tenant_id}/erasure-cases/{case_id}/retry"): "admin",
@@ -322,6 +329,12 @@ TENANT_ROUTE_PERMISSIONS: dict[tuple[str, str], str] = {
     ("PATCH", _T + "/team/members/{user_id}"): "team.manage",
     ("DELETE", _T + "/team/members/{user_id}"): "team.manage",
     ("GET", _T + "/agency/grants"): "agency.view",
+    ("GET", _T + "/mcp-access"): "org.read",
+    ("GET", _T + "/mcp-actions"): "org.read",
+    ("GET", _T + "/mcp-activity"): "org.read",
+    ("POST", _T + "/mcp-actions/{action_id}/approve"): "org.read",
+    ("POST", _T + "/mcp-actions/{action_id}/reject"): "org.read",
+    ("PUT", _T + "/mcp-access"): "org.ai_access",
     ("POST", _T + "/team/members/{user_id}/mfa-reset"): "team.manage_admins",
     ("POST", _T + "/agency/grants"): "agency.manage",
     ("DELETE", _T + "/agency/grants/{grant_id}"): "agency.manage",

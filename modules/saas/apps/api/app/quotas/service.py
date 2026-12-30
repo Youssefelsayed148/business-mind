@@ -7,6 +7,7 @@ from uuid import UUID
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session as OrmSession
 
+from app.core.config import get_settings
 from app.core.errors import ApiError
 from app.db.models import (
     Bot,
@@ -20,7 +21,7 @@ from app.db.models import (
     UsageEvent,
 )
 from app.quotas.plans import PLACEHOLDER_PLAN_LIMITS, PLAN_LABELS, PlanLimits
-from app.quotas.rag import counts_toward_message_quota
+from app.quotas.rag import assistant_allowance, assistant_usage, counts_toward_message_quota
 
 COUNTERS = (
     "bots",
@@ -173,6 +174,15 @@ def usage_snapshot(db: OrmSession, tenant: Tenant, *, bot_id: UUID | None = None
         for name in COUNTERS
         if result["limits"][name] > 0 and result["usage"][name] >= result["limits"][name] * 0.8
     ]
+    settings = get_settings()
+    if bot_id is None and settings.assistant_enabled:
+        # Organization-wide only: the platform assistant belongs to no bot.
+        used = assistant_usage(db, tenant.id)
+        limit = assistant_allowance(tenant.plan_label, settings)
+        result["usage"]["assistant_tokens"] = used
+        result["limits"]["assistant_tokens"] = limit
+        if limit > 0 and used >= limit * 0.8:
+            result["warnings"].append("assistant_tokens")
     # Subset of `warnings` that has reached the limit (used >= limit); the rest are approaching.
     result["at_limit"] = [
         name

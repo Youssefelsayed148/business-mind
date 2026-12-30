@@ -63,10 +63,6 @@
   .meta-account {
     align-items: flex-start;
   }
-  .meta-account-actions {
-    inline-size: 100%;
-    margin-inline-start: 0;
-  }
   .meta-account-actions > * {
     flex: 1 1 auto;
   }
@@ -74,6 +70,127 @@
   .meta-connect > button {
     inline-size: 100%;
   }
+}
+
+/* Channel panels: one raised panel per channel, account cards inside it. */
+.meta-shell-section:is(
+  [data-testid="meta-instagram-accounts"],
+  [data-testid="meta-facebook-pages"],
+  [data-testid="meta-whatsapp-numbers"]
+) {
+  display: grid;
+  gap: var(--space-4);
+  padding: var(--space-5);
+  border: 1px solid var(--border);
+  border-radius: calc(var(--radius) + 4px);
+  background: var(--surface);
+}
+.meta-section-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-4);
+}
+.meta-section-title {
+  flex: 1 1 18rem;
+  min-inline-size: 0;
+}
+.meta-section-title h2,
+.meta-section-title p {
+  margin: 0;
+}
+.meta-section-title h2 {
+  font-size: var(--text-lg);
+}
+.meta-section-action {
+  max-inline-size: 22rem;
+  font-size: var(--text-sm);
+}
+.meta-section-action > div,
+.meta-section-action .meta-connect {
+  justify-items: end;
+  text-align: end;
+}
+
+.meta-account-icon {
+  align-items: center;
+  justify-content: center;
+  inline-size: 44px;
+  block-size: 44px;
+  border-radius: 12px;
+  background: var(--surface-raised);
+  border: 1px solid var(--border);
+}
+.meta-account-icon[data-platform="whatsapp"] {
+  background: var(--success-soft);
+  border-color: transparent;
+  color: var(--success);
+}
+.meta-account-icon[data-platform="facebook"] {
+  background: var(--accent-soft);
+  border-color: transparent;
+  color: var(--accent);
+}
+.meta-account-icon[data-platform="instagram"] {
+  background: var(--warning-soft);
+  border-color: transparent;
+  color: var(--warning);
+}
+
+.meta-account-list {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 30rem), 1fr));
+  align-items: start;
+}
+.meta-account-list > li {
+  display: grid;
+  gap: var(--space-2);
+}
+.meta-account {
+  align-content: start;
+  border-radius: calc(var(--radius) + 2px);
+  background: var(--surface-raised);
+  transition:
+    border-color var(--ease),
+    box-shadow var(--ease);
+}
+.meta-account:hover {
+  border-color: var(--border-strong);
+  box-shadow: var(--shadow);
+}
+.meta-account-name h3 {
+  font-size: var(--text-md);
+}
+.meta-account-name p {
+  font-size: var(--text-sm);
+}
+.meta-account-actions {
+  inline-size: 100%;
+  align-items: center;
+  justify-content: flex-end;
+  margin-inline-start: 0;
+  padding-block-start: var(--space-3);
+  border-block-start: 1px solid var(--border);
+}
+.meta-account-actions .ui-switch {
+  order: -1;
+  flex: 1 1 100%;
+  padding: var(--space-3);
+  border-radius: var(--radius);
+  background: var(--surface);
+  margin-block-end: var(--space-2);
+}
+.meta-account-actions > .muted {
+  margin-inline-end: auto;
+  font-size: var(--text-sm);
+}
+/* Destructive actions stay quiet until pointed at; the dialog keeps the strong style. */
+.meta-account-actions > .danger-button {
+  background: transparent;
+  border-color: transparent;
+}
+.meta-account-actions > .danger-button:hover:not(:disabled) {
+  background: var(--danger-soft);
+  border-color: var(--danger);
 }
 
 /* The D-web shell page (app/app/[tenant]/channels/native). */
@@ -84,4 +201,10 @@
 }
 .meta-shell-section h2 {
   margin: 0;
+}
+
+@media (max-width: 640px) {
+  .meta-section-action { inline-size: 100%; max-inline-size: none; }
+  .meta-section-action > div,
+  .meta-section-action .meta-connect { justify-items: stretch; text-align: start; }
 }

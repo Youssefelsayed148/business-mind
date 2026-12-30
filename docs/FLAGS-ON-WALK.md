@@ -1,3 +1,5 @@
+> Written before ManyOsirisChat was removed. Steps and names that refer to it no longer apply.
+
 # Flags-on walk: how to repeat it (local, no secrets, no Meta)
 
 Purpose: check the single-app frontend with the identity flags on. Flags are OFF by default.

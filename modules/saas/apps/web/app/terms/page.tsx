@@ -5,7 +5,7 @@ export default function TermsPage() {
   return (
     <main style={{ maxWidth: 800, margin: "0 auto", padding: "48px 24px" }}>
       <h1>Terms of use</h1>
-      <p>Updated 11 December 2026</p>
+      <p>Updated 19 December 2026</p>
       <h2>Service and responsibilities</h2>
       <p>
         {LEGAL_ENTITY} provides a business chatbot, knowledge tools and team
@@ -31,6 +31,20 @@ export default function TermsPage() {
         guarantee prices, availability, outcomes or professional advice. Ask the
         business for human support when an answer needs confirmation. Staff must
         review sensitive matters and use appropriate human handoff.
+      </p>
+      <h2>Connecting your own AI assistant</h2>
+      <p>
+        You may connect an AI assistant to your account by signing in from the
+        assistant or with an access token. It acts in your name: you are
+        responsible for what it does with the access you give, and for what you
+        approve for it. Read each request before approving it. Keep tokens
+        private: anyone who holds one can use the access it grants. You are
+        responsible for your choice of assistant and provider, for having the
+        business&apos;s permission to share its information and its
+        customers&apos; information with them, and for checking what the
+        assistant tells you. Revoke a connection if it may have been exposed. We
+        may limit or withdraw this access to protect the service or its
+        customers.
       </p>
       <h2>Account security and acceptable use</h2>
       <p>

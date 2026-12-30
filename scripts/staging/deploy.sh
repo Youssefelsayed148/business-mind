@@ -19,7 +19,9 @@ if [ "$first_run" -eq 0 ]; then
     scripts/ops/backup_all.sh --target "$backup_dir"
 fi
 "${COMPOSE[@]}" build
-"${COMPOSE[@]}" up -d
+# --remove-orphans stops containers of services that are no longer in the compose files.
+# Their volumes are kept.
+"${COMPOSE[@]}" up -d --remove-orphans
 # nginx resolves its upstream names once, at start. After any container is recreated it would keep the old
 # address (502, or another service's address), so restart it after every `up -d` (docs/RUNBOOK-DEV.md, F1).
 "${COMPOSE[@]}" restart nginx
@@ -31,5 +33,5 @@ done
 [ "$state" = "healthy" ] || { "${COMPOSE[@]}" ps; die "nginx not healthy: run rollback (scripts/staging/rollback.sh) or read the logs"; }
 "${COMPOSE[@]}" ps
 set -a; . "$ENV_FILE"; set +a
-python3 scripts/staging/check_outside.py --many "$MANY_HOST" --saas-web "$SAAS_WEB_HOST" --saas-api "$SAAS_API_HOST"
+python3 scripts/staging/check_outside.py --web "$WEB_HOST" --api "$API_HOST"
 echo "DEPLOY DONE. Next: Alembic heads (docs/staging/6B-staging-stack.md), then the 6E cases."

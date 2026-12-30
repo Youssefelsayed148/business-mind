@@ -11,7 +11,9 @@
     "check:public-asset": "node scripts/check-public-asset.mjs",
     "test": "playwright test",
     "check:logical-css": "node scripts/check-logical-css.mjs",
-    "test:unit": "node --test tests/*.unit.mjs"
+    "test:unit": "node --test tests/*.unit.mjs",
+    "test:mobile": "playwright test -c playwright.mobile.config.ts",
+    "test:mobile:strict": "MOBILE_STRICT=1 playwright test -c playwright.mobile.config.ts"
   },
   "dependencies": {
     "class-variance-authority": "^0.7.1",

@@ -1,15 +1,15 @@
 #!/usr/bin/env bash
-# One command for the whole platform (every service: both databases, Redis, both APIs and
-# workers, both web apps, nginx). Uses the production overlay and the host-only env file.
+# One command for the whole platform (every service: the database, the API, the workers,
+# the web app and nginx). Uses the production overlay and the host-only env file.
 #
 #   scripts/platform.sh up [--build]        preflight, then start everything and wait for nginx
 #   scripts/platform.sh down                stop everything; the data volumes are KEPT
 #   scripts/platform.sh status              health of every container
 #   scripts/platform.sh logs [service ...]  last 200 lines, then follow (Ctrl+C to leave)
-#   scripts/platform.sh backup --target DIR back up both databases (scripts/ops/backup_all.sh)
+#   scripts/platform.sh backup --target DIR back up the database (scripts/ops/backup_all.sh)
 #
 # `down` takes no options on purpose: `down -v` would delete the databases. ENV_FILE overrides
-# the env file name (default .env.unified). Never prints a value from the env file.
+# the env file name (default .env.stack). Never prints a value from the env file.
 source "$(dirname "$0")/staging/common.sh"
 
 cmd="${1:-}"
@@ -22,7 +22,7 @@ case "$cmd" in
       *) die "up: unknown argument $1";; esac; done
     scripts/staging/preflight.sh
     [ "$build" -eq 1 ] && "${COMPOSE[@]}" build
-    "${COMPOSE[@]}" up -d
+    "${COMPOSE[@]}" up -d --remove-orphans
 # nginx resolves its upstream names once, at start. After any container is recreated it would keep the old
 # address (502, or another service's address), so restart it after every `up -d` (docs/RUNBOOK-DEV.md, F1).
     "${COMPOSE[@]}" restart nginx

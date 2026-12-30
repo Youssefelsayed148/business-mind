@@ -1,7 +1,7 @@
 # SHARED-VM OVERLAY: WRITTEN ONLY, NEVER DEPLOYED. Third file, after base and prod:
 #   docker compose -f docker-compose.unified.yml -f docker-compose.unified.prod.yml \
-#       -f docker-compose.unified.proxied.yml --env-file .env.unified config
-# scripts/platform.sh adds it by itself when .env.unified says EDGE_MODE=proxied.
+#       -f docker-compose.unified.proxied.yml --env-file .env.stack config
+# scripts/platform.sh adds it by itself when .env.stack says EDGE_MODE=proxied.
 #
 # For a host that already runs other services and already has a proxy on ports 80 and 443 (the company
 # VM runs Caddy). This stack adapts to the host and changes nothing else on it:

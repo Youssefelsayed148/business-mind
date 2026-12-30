@@ -7,6 +7,7 @@ function Table({ className, ...props }: React.ComponentProps<"table">) {
   return (
     <div
       data-slot="table-container"
+      data-stack=""
       className="relative w-full overflow-x-auto"
     >
       <table
@@ -77,7 +78,11 @@ function TableHead({ className, ...props }: React.ComponentProps<"th">) {
   )
 }
 
-function TableCell({ className, ...props }: React.ComponentProps<"td">) {
+function TableCell({
+  className,
+  children,
+  ...props
+}: React.ComponentProps<"td">) {
   return (
     <td
       data-slot="table-cell"
@@ -86,7 +91,10 @@ function TableCell({ className, ...props }: React.ComponentProps<"td">) {
         className
       )}
       {...props}
-    />
+    >
+      {/* Lays out beside the data-label on a phone (mobile.css); contents on wide screens. */}
+      <span className="cell-value">{children}</span>
+    </td>
   )
 }
 

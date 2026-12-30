@@ -13,6 +13,7 @@ from app.db.models import Job, MetaChannelAccount
 from app.meta import events
 from app.meta.events import MetaEvent
 from app.meta.jobs import enqueue_meta_job, run_meta_job
+from app.meta.registry import load_meta_engine
 from app.meta.webhooks.models import MetaWebhookDelivery
 from app.meta.webhooks.processing import JOB_TYPE
 from app.meta.webhooks.storage import store_delivery
@@ -104,7 +105,12 @@ def test_account_moved_to_another_tenant_is_unrouted(db: OrmSession, seen: Seen)
     assert row.status == "unrouted" and row.tenant_id == old.tenant_id
 
 
-def test_change_without_processor_is_ignored(db: OrmSession) -> None:
+def test_change_without_processor_is_ignored(
+    db: OrmSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Every message kind has a processor now, so take this one away for the test.
+    load_meta_engine()
+    monkeypatch.delitem(events._PROCESSORS, ("whatsapp", "message"))
     make_account(db)
     _store(db, wa_message())
     _run_jobs(db)

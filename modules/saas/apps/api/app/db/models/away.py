@@ -1,4 +1,4 @@
-"""Away message settings, one row per organization (migration 0050_away_message)."""
+"""Away message settings, one row per organization (migration 0063_away_message)."""
 
 from datetime import datetime
 from uuid import UUID

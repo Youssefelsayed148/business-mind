@@ -346,6 +346,7 @@ def widget_message_turn(
     ip: str,
     settings: Settings,
     language_hint: str | None = None,
+    option_id: str | None = None,
 ) -> dict[str, Any]:
     """One visitor turn on the public channel. The SAME chat pipeline as the
     dashboard playground produces grounded answers with citations and
@@ -379,6 +380,7 @@ def widget_message_turn(
         language_hint=language_hint,
         model=model,
         settings=settings,
+        option_id=option_id,
     )
 
 

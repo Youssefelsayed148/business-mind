@@ -19,7 +19,7 @@ Safety:
   * An authenticated preflight request must return 2xx, or the run aborts (no flood of 401s).
 
 Example:
-  LOAD_SESSION_COOKIE=... python3 scripts/ops/load_saas_api.py --base-url https://saas-api.staging.example.invalid \\
+  LOAD_SESSION_COOKIE=... python3 scripts/ops/load_saas_api.py --base-url https://api.staging.example.invalid \\
       --concurrency 10 --duration 60 --tenant-id TENANT_UUID
 """
 from __future__ import annotations
@@ -213,7 +213,7 @@ def run_load(base_url: str, mix: list[tuple[str, str]], concurrency: int, durati
 def main(argv: Optional[list[str]] = None, env: Optional[dict] = None, out=sys.stdout, err=sys.stderr) -> int:
     env = os.environ if env is None else env
     ap = argparse.ArgumentParser(description="Read-only GET load check for the SaaS API (staging only).")
-    ap.add_argument("--base-url", required=True, help="for example https://saas-api.staging.example.invalid")
+    ap.add_argument("--base-url", required=True, help="for example https://api.staging.example.invalid")
     ap.add_argument("--concurrency", type=int, default=5)
     ap.add_argument("--duration", type=float, default=30.0, help="seconds")
     ap.add_argument("--timeout", type=float, default=10.0, help="per request, seconds")

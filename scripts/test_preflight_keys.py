@@ -15,13 +15,7 @@ def _names(name):
 
 
 def test_saas_example_sets_embedding_provider():
-    assert "EMBEDDING_PROVIDER" in _names(".env.saas.staging.example")
-
-
-def test_many_example_names_both_meta_apps():
-    assert {"META_APP_ID", "META_APP_SECRET", "FACEBOOK_APP_ID", "FACEBOOK_APP_SECRET"} <= _names(
-        ".env.many.staging.example"
-    )
+    assert "EMBEDDING_PROVIDER" in _names(".env.business-mind.staging.example")
 
 
 def _fernet_ok(value):
@@ -38,5 +32,7 @@ def test_preflight_uses_same_regex_and_accepts_only_fernet_shape():
     assert not _fernet_ok("+" * 43 + "=")  # standard base64 characters are not URL-safe
 
 
-def test_facebook_secret_stays_with_many():
-    assert "FACEBOOK_APP_SECRET" in re.search(r"MANY_ONLY_NAMES=\((.*?)\)", _text("scripts/staging/common.sh")).group(1)
+def test_preflight_checks_only_the_two_data_flags():
+    text = _text("scripts/staging/preflight.sh")
+    flags = re.search(r"^for flag in (.*); do$", text, re.M).group(1).split()
+    assert flags == ["IDENTITY_V2_ENABLED", "DATA_UNIFICATION_ENABLED"]

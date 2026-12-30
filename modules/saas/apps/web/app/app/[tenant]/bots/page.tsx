@@ -1,6 +1,7 @@
 "use client";
 
 import { useParams, useRouter } from "next/navigation";
+import { ScreenChecklist } from "@/lib/onboarding-checklist";
 import { useCallback, useEffect, useState } from "react";
 
 import { BotCard } from "@/components/app/bot-card";
@@ -120,6 +121,7 @@ export default function BotsListPage() {
           )
         }
       />
+      <ScreenChecklist tenant={tenantId} groups={["bot"]} />
       {sessionLoading && <Loading label="Loading session…" />}
       {!sessionLoading && sessionError && (
         <Notice message={sessionError} tone="error" />

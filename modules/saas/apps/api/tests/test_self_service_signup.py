@@ -111,7 +111,10 @@ def test_signup_disabled_blocks_org_and_provisioning_without_creating_data(
     client, user = logged_in(app, "signup-disabled@example.com")
     app.dependency_overrides[get_settings] = lambda: build_test_settings(self_serve_signup=False)
     try:
-        assert client.get("/api/v1/auth/config").json() == {"self_serve_signup": False}
+        assert client.get("/api/v1/auth/config").json() == {
+            "self_serve_signup": False,
+            "meta_native": False,
+        }
         org = client.post(
             "/api/v1/tenants", json={"name": "Forbidden"}, headers=csrf_headers(client)
         )
@@ -233,7 +236,7 @@ def test_default_config_keeps_registration_closed(app: Any, db: Any, monkeypatch
     try:
         config = guest.get("/api/v1/auth/config")
         assert config.status_code == 200
-        assert config.json() == {"self_serve_signup": False}
+        assert config.json() == {"self_serve_signup": False, "meta_native": False}
         response = guest.post(
             "/api/v1/auth/register",
             json={"email": "default-closed@example.com", "password": PASSWORD},
@@ -251,12 +254,16 @@ def test_auth_config_names_identity_v2_only_when_it_is_on(app: Any) -> None:
         app.dependency_overrides[get_settings] = lambda: build_test_settings(
             identity_v2_enabled=False
         )
-        assert client.get("/api/v1/auth/config").json() == {"self_serve_signup": True}
+        assert client.get("/api/v1/auth/config").json() == {
+            "self_serve_signup": True,
+            "meta_native": False,
+        }
         app.dependency_overrides[get_settings] = lambda: build_test_settings(
             identity_v2_enabled=True
         )
         assert client.get("/api/v1/auth/config").json() == {
             "self_serve_signup": True,
+            "meta_native": False,
             "identity_v2": True,
         }
     finally:
@@ -269,12 +276,16 @@ def test_auth_config_names_data_unification_only_when_it_is_on(app: Any) -> None
         app.dependency_overrides[get_settings] = lambda: build_test_settings(
             data_unification_enabled=False
         )
-        assert client.get("/api/v1/auth/config").json() == {"self_serve_signup": True}
+        assert client.get("/api/v1/auth/config").json() == {
+            "self_serve_signup": True,
+            "meta_native": False,
+        }
         app.dependency_overrides[get_settings] = lambda: build_test_settings(
             data_unification_enabled=True
         )
         assert client.get("/api/v1/auth/config").json() == {
             "self_serve_signup": True,
+            "meta_native": False,
             "data_unification": True,
         }
     finally:

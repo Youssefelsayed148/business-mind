@@ -7,12 +7,14 @@ deliver it twice. Only a definite Meta rate limit is retried.
 """
 
 import logging
+from collections.abc import Sequence
 from datetime import UTC, datetime, timedelta
 from uuid import UUID
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session as OrmSession
 
+from app.agent.options import tappable
 from app.core.config import Settings
 from app.db.models import ChannelConnection, Job, MetaChannelAccount
 from app.meta.credentials import CredentialMissing, read_credential
@@ -56,6 +58,7 @@ def send_text(
     account: MetaChannelAccount,
     recipient_wa_id: str,
     text: str,
+    options: Sequence[tuple[str, str]] = (),
 ) -> GraphSendResult | None:
     """One Cloud API text send with the account's stored token. None: no usable token."""
     try:
@@ -70,9 +73,12 @@ def send_text(
         return None
     config = graph_client.graph_config(settings)
     with graph_client.graph_transport(config) as transport:
-        return WhatsappCloudClient(transport, config).send_text_message(
-            token, account.external_id, recipient_wa_id, text
-        )
+        client = WhatsappCloudClient(transport, config)
+        if options:
+            return client.send_options_message(
+                token, account.external_id, recipient_wa_id, text, options
+            )
+        return client.send_text_message(token, account.external_id, recipient_wa_id, text)
 
 
 def _mark_auth_expired(account: MetaChannelAccount, connection: ChannelConnection) -> None:
@@ -96,7 +102,9 @@ def send_reply(db: OrmSession, settings: Settings, request: OutboundRequest) -> 
     if not window_open(consent):
         return SendOutcome("failed", error_code="window_closed")
     try:
-        result = send_text(db, settings, account, request.recipient, request.text)
+        result = send_text(
+            db, settings, account, request.recipient, request.text, tappable(request.message)
+        )
     except ValueError:
         # Invalid Graph configuration (version, timeout): not fixable by retrying.
         return SendOutcome("failed", error_code=UNKNOWN)

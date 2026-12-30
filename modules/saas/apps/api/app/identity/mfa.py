@@ -13,6 +13,7 @@ import hmac
 import secrets
 import struct
 import time
+from datetime import datetime, timedelta
 from urllib.parse import quote
 from uuid import UUID
 
@@ -33,6 +34,28 @@ DIGITS = 6
 DRIFT_STEPS = 1
 RECOVERY_CODE_COUNT = 10
 ISSUER = "Business Mind"
+# Owner and Admin are the roles MFA enforcement applies to (design 6.4, D9).
+MFA_ENFORCED_ROLES = frozenset({"owner", "admin"})
+MFA_ADMIN_GRACE = timedelta(days=14)
+
+
+def mfa_required(
+    settings: Settings,
+    user: User,
+    *,
+    role: str | None,
+    membership: Membership | None,
+    now: datetime | None = None,
+) -> bool:
+    """Whether this person must have MFA enrolled (moved here from the retired SSO issuer, D8)."""
+    if user.is_platform_staff:
+        return settings.mfa_enforce_staff
+    if not settings.mfa_enforce_admins or role not in MFA_ENFORCED_ROLES:
+        return False
+    if membership is None:  # agency access never carries Owner/Admin of the client
+        return False
+    # Client Owners and Admins get a grace period counted from when they joined.
+    return (now or utcnow()) >= membership.created_at + MFA_ADMIN_GRACE
 
 
 def new_secret() -> str:
@@ -229,8 +252,6 @@ def status(db: OrmSession, settings: Settings, user: User) -> dict[str, object]:
             )
         )
     )
-    from app.identity.sso import mfa_required
-
     memberships = list(
         db.scalars(
             select(Membership).where(Membership.user_id == user.id, Membership.status == "active")
@@ -253,7 +274,7 @@ def status(db: OrmSession, settings: Settings, user: User) -> dict[str, object]:
 
 def reset(db: OrmSession, *, actor: User, tenant_id: UUID, target: User, was_role: str) -> None:
     """Remove a person's MFA (the caller has checked authority). Audited, sessions revoked."""
-    from app.identity.sessions import revoke_user_sessions
+    from app.identity.sessions import revoke_user_api_tokens, revoke_user_sessions
 
     row = db.get(UserMfa, target.id)
     if row is not None:
@@ -272,3 +293,4 @@ def reset(db: OrmSession, *, actor: User, tenant_id: UUID, target: User, was_rol
         metadata={"target_role": was_role},
     )
     revoke_user_sessions(db, target.id)
+    revoke_user_api_tokens(db, target.id)

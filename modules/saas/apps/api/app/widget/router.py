@@ -22,6 +22,7 @@ from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.chat import streaming
+from app.chat.conversations import option_buttons
 from app.core.config import Settings, get_settings
 from app.core.errors import ApiError
 from app.core.ratelimit import client_ip
@@ -47,6 +48,8 @@ class WidgetMessageRequest(BaseModel):
     text: str = Field(min_length=1, max_length=1000)
     # Optional widget language hint (docs/14 §2: with no letters uses hint).
     language: str | None = Field(default=None, pattern="^(en|ar)$")
+    # The button the visitor tapped under an agent message; ``text`` is its label.
+    option_id: str | None = Field(default=None, max_length=100)
 
 
 class CitationOut(BaseModel):
@@ -84,6 +87,7 @@ class SessionMessageOut(BaseModel):
     citations: list[dict[str, Any]] | None = None
     can_answer: bool | None = None
     needs_human: bool = False
+    options: list[dict[str, str]] = []
     created_at: datetime
 
 
@@ -203,6 +207,7 @@ def send_message(
         ip=client_ip(request),
         settings=settings,
         language_hint=body.language,
+        option_id=body.option_id,
     )
     return MessageTurnResponse(
         conversation_id=payload["conversation_id"],
@@ -237,6 +242,7 @@ def send_message_stream(
         ip=client_ip(request),
         settings=settings,
         language_hint=body.language,
+        option_id=body.option_id,
     )
     return StreamingResponse(
         streaming.stream_events(turn, _turn_payload),
@@ -282,6 +288,7 @@ def session_messages(
             citations=[],
             can_answer=row.can_answer,
             needs_human=row.needs_human,
+            options=option_buttons(row),
             created_at=row.created_at,
         )
         for row in rows

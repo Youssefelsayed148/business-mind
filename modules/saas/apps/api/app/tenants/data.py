@@ -205,6 +205,7 @@ def export_tenant_data(
                 "sender_type",
                 "sender_user_id",
                 "text",
+                "automation",
                 "citations",
                 "can_answer",
                 "needs_human",

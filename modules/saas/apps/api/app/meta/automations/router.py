@@ -44,6 +44,7 @@ from app.meta.automations.models import (
     CommentCampaign,
     CommentCampaignKeyword,
 )
+from app.meta.instagram.messaging import BUTTON_LABEL_LIMIT, CARD_TEXT_LIMIT, is_web_url
 
 
 def require_meta_native(settings: Annotated[Settings, Depends(get_settings)]) -> None:
@@ -105,6 +106,8 @@ class AutomationOut(BaseModel):
     follow_prompt_title: str | None
     follow_prompt_description: str | None
     follow_prompt_profile_url: str | None
+    follow_prompt_button_label: str | None
+    follow_prompt_profile_label: str | None
     keywords: list[KeywordOut]
     stats: StatsOut
     created_at: datetime
@@ -134,9 +137,12 @@ class _Editable(BaseModel):
     delivery_mode: DeliveryMode | None = None
     comment_reply_enabled: bool | None = None
     comment_reply_text: str | None = Field(default=None, max_length=1000)
-    follow_prompt_title: str | None = Field(default=None, max_length=255)
-    follow_prompt_description: str | None = Field(default=None, max_length=1000)
+    # Meta's limits for a card (title and text) and for a button title.
+    follow_prompt_title: str | None = Field(default=None, max_length=CARD_TEXT_LIMIT)
+    follow_prompt_description: str | None = Field(default=None, max_length=CARD_TEXT_LIMIT)
     follow_prompt_profile_url: str | None = Field(default=None, max_length=2000)
+    follow_prompt_button_label: str | None = Field(default=None, max_length=BUTTON_LABEL_LIMIT)
+    follow_prompt_profile_label: str | None = Field(default=None, max_length=BUTTON_LABEL_LIMIT)
 
 
 class AutomationCreate(_Editable):
@@ -299,6 +305,8 @@ def _out(
         follow_prompt_title=campaign.follow_prompt_title,
         follow_prompt_description=campaign.follow_prompt_description,
         follow_prompt_profile_url=campaign.follow_prompt_profile_url,
+        follow_prompt_button_label=campaign.follow_prompt_button_label,
+        follow_prompt_profile_label=campaign.follow_prompt_profile_label,
         keywords=[KeywordOut(id=k.id, keyword=k.normalized_keyword) for k in keywords],
         stats=StatsOut(
             triggers=campaign.total_triggers,
@@ -360,6 +368,9 @@ def _apply(campaign: CommentCampaign, changes: dict[str, Any]) -> None:
     specific-post automation needs a post; Facebook has no follow gate (instant only)."""
     if changes.get("message_template") is not None:
         _check_template(changes["message_template"])
+    profile_url = (changes.get("follow_prompt_profile_url") or "").strip()
+    if profile_url and not is_web_url(profile_url):
+        raise ApiError(422, "INVALID_PROFILE_URL", "The profile link must start with https://.")
     if changes.get("target_scope") == "any_post":
         changes.update(target_post_id=None, target_post_label=None, target_post_url=None)
     for field, value in changes.items():

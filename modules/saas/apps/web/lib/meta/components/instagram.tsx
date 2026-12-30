@@ -38,7 +38,7 @@ import type {
   InstagramMedia,
   MetaFailure,
 } from "../types";
-import { MetaAccountCard } from "./account-card";
+import { MetaAccountCard, MetaSectionHead } from "./account-card";
 import { MetaConnectButton } from "./connect-button";
 import { MetaFailureView, MetaLoading, MetaStateView } from "./states";
 
@@ -237,6 +237,11 @@ export function InstagramAccountsPanel({
     />
   );
 
+  const headAction =
+    state.kind === "ready" && state.data.length > 0 && canConnect
+      ? connect
+      : null;
+
   return (
     <section
       className="meta-shell-section"
@@ -245,17 +250,20 @@ export function InstagramAccountsPanel({
       data-testid="meta-instagram-accounts"
     >
       {heading && (
-        <>
-          <h2 id="meta-instagram-title">{COPY.title}</h2>
-          <p className="muted">{purpose}</p>
-        </>
+        <MetaSectionHead
+          platform="instagram"
+          titleId="meta-instagram-title"
+          title={COPY.title}
+          purpose={purpose}
+          action={headAction}
+        />
       )}
       {note && (
         <div data-testid="meta-instagram-note">
           <Notice message={note.text} tone={note.tone} scope="item" />
         </div>
       )}
-      {state.kind === "ready" && state.data.length > 0 && canConnect && connect}
+      {!heading && headAction}
       <MetaStateView
         state={state}
         onRetry={reload}

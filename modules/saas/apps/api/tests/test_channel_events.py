@@ -1,7 +1,9 @@
-"""P6-02 authenticated Many event transport and idempotent storage handlers."""
+"""Channel contract events: idempotent storage and the inbound handler.
+
+D8: the signed Many event route is gone. `_post` now stores an event the way the
+native engine does, so the inbound pipeline tests keep their old shape."""
 
 import json
-import time
 from datetime import UTC, datetime, timedelta
 from typing import Any
 from uuid import UUID, uuid4
@@ -12,11 +14,10 @@ from pydantic import SecretStr
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-import app.channels.events as event_module
 import app.chat.conversations as chat_conversations
+from app.channels.events import _remove_jsonb_nul, _validate_payload
 from app.channels.inbound import run_channel_inbound
 from app.channels.secrets import encrypt_secret
-from app.channels.signing import sign
 from app.chat.providers import ChatModel, ProviderError
 from app.chat.service import ChatReply
 from app.core.config import get_settings
@@ -31,11 +32,15 @@ from app.db.models import (
     Message,
     UsageEvent,
 )
+from app.db.session import get_engine, session_factory
+from app.jobs.queue import enqueue_job
 from tests.conftest import build_test_settings
 from tests.helpers import make_bot, seeded_tenant
 
 
-def _connection(app: Any, db: Session, *, status: str = "active") -> tuple[UUID, str]:
+def _connection(
+    app: Any, db: Session, *, status: str = "active", mode: str = "delegated"
+) -> tuple[UUID, str]:
     key = getattr(app.state, "channel_test_key", None) or Fernet.generate_key().decode("ascii")
     app.state.channel_test_key = key
     secret = f"phase6-event-secret-{uuid4().hex}"
@@ -51,6 +56,7 @@ def _connection(app: Any, db: Session, *, status: str = "active") -> tuple[UUID,
         bot_id=UUID(bot["id"]),
         channel="whatsapp",
         display_name="Events",
+        mode=mode,
         many_base_url="https://many.example.test",
         status=status,
         ai_enabled=True,
@@ -86,27 +92,70 @@ def _payload(
     return payload
 
 
+class _Stored:
+    """A small response-like result, so callers read the same as with the old route."""
+
+    def __init__(self, status_code: int, body: dict[str, Any]) -> None:
+        self.status_code = status_code
+        self._body = body
+        self.text = json.dumps(body)
+
+    def json(self) -> dict[str, Any]:
+        return self._body
+
+
 def _post(
     client: Any,
     connection_id: UUID,
     secret: str,
     raw: bytes,
-    *,
-    timestamp: int | None = None,
-    connection_header: str | None = None,
-    signature: str | None = None,
-) -> Any:
-    current = int(time.time()) if timestamp is None else timestamp
-    return client.post(
-        "/api/channels/manyosiris/events",
-        content=raw,
-        headers={
-            "Content-Type": "application/json",
-            "X-Osiris-Connection": connection_header or str(connection_id),
-            "X-Osiris-Timestamp": str(current),
-            "X-Osiris-Signature": signature or sign(secret, current, raw),
-        },
-    )
+    **_ignored: object,
+) -> _Stored:
+    """Validate, dedupe, store and enqueue one contract event (no HTTP, no signature)."""
+    del secret
+    override = client.app.dependency_overrides.get(get_settings, get_settings)
+    settings = override()
+    with session_factory(get_engine())() as session:
+        connection = session.get(ChannelConnection, connection_id)
+        assert connection is not None
+        try:
+            decoded = json.loads(raw.decode("utf-8"))
+            payload = _remove_jsonb_nul(
+                _validate_payload(decoded, connection.id, connection.channel)
+            )
+        except (UnicodeDecodeError, json.JSONDecodeError, ValueError, TypeError):
+            return _Stored(422, {"error": {"code": "VALIDATION_ERROR"}})
+        existing = session.scalar(
+            select(ChannelEvent.id).where(
+                ChannelEvent.tenant_id == connection.tenant_id,
+                ChannelEvent.connection_id == connection.id,
+                ChannelEvent.event_id == payload["event_id"],
+            )
+        )
+        if existing is not None:
+            return _Stored(202, {"status": "duplicate"})
+        event = ChannelEvent(
+            tenant_id=connection.tenant_id,
+            connection_id=connection.id,
+            event_id=payload["event_id"],
+            event_type=payload["event_type"],
+            payload=payload,
+            status="received",
+        )
+        session.add(event)
+        session.flush()
+        enqueue_job(
+            session,
+            tenant_id=connection.tenant_id,
+            bot_id=connection.bot_id,
+            job_type="channel_inbound",
+            payload={"channel_event_id": str(event.id)},
+            created_by=None,
+            settings=settings,
+        )
+        connection.last_event_at = datetime.now(UTC)
+        session.commit()
+    return _Stored(202, {"status": "accepted"})
 
 
 def _run_event(db: Session, event_id: str, *, settings: Any | None = None) -> ChannelEvent:
@@ -131,42 +180,6 @@ def _run_event(db: Session, event_id: str, *, settings: Any | None = None) -> Ch
     return event
 
 
-def test_event_hmac_auth_matrix_and_signed_malformed_body(
-    client: Any, app: Any, db: Session
-) -> None:
-    connection_id, secret = _connection(app, db)
-    raw = json.dumps(_payload(connection_id)).encode()
-    valid_time = int(time.time())
-    bad_signature = _post(client, connection_id, secret, raw, signature="sha256=bad")
-    stale = _post(client, connection_id, secret, raw, timestamp=valid_time - 600)
-    future = _post(client, connection_id, secret, raw, timestamp=valid_time + 600)
-    wrong_connection = _post(client, connection_id, secret, raw, connection_header=str(uuid4()))
-    missing = _post(client, uuid4(), secret, raw)
-    assert all(
-        response.status_code == 401
-        for response in (bad_signature, stale, future, wrong_connection, missing)
-    )
-    assert {
-        (r.json()["error"]["code"], r.json()["error"]["message"])
-        for r in (bad_signature, stale, future, wrong_connection, missing)
-    } == {("UNAUTHORIZED", "Invalid channel request.")}
-    malformed = _post(client, connection_id, secret, b"{not-json")
-    assert malformed.status_code == 422
-
-
-def test_revoked_and_wrong_valid_connection_have_same_generic_401(
-    client: Any, app: Any, db: Session
-) -> None:
-    first_id, first_secret = _connection(app, db)
-    second_id, _second_secret = _connection(app, db)
-    raw = json.dumps(_payload(first_id)).encode()
-    wrong_connection = _post(client, first_id, first_secret, raw, connection_header=str(second_id))
-    revoked_id, revoked_secret = _connection(app, db, status="revoked")
-    revoked = _post(client, revoked_id, revoked_secret, json.dumps(_payload(revoked_id)).encode())
-    assert wrong_connection.status_code == revoked.status_code == 401
-    assert wrong_connection.json()["error"]["message"] == revoked.json()["error"]["message"]
-
-
 def test_event_duplicate_replay_paused_acceptance_and_atomic_enqueue(
     client: Any, app: Any, db: Session
 ) -> None:
@@ -174,9 +187,7 @@ def test_event_duplicate_replay_paused_acceptance_and_atomic_enqueue(
     payload = _payload(connection_id, event_id="evt-duplicate")
     raw = json.dumps(payload).encode()
     accepted = _post(client, connection_id, secret, raw)
-    duplicate = _post(
-        client, connection_id, secret, raw, timestamp=int(time.time()) + 1
-    )  # fresh timestamp/signature, same event id
+    duplicate = _post(client, connection_id, secret, raw)  # same event id
     assert accepted.status_code == duplicate.status_code == 202
     assert accepted.json() == {"status": "accepted"}
     assert duplicate.json() == {"status": "duplicate"}
@@ -192,31 +203,13 @@ def test_event_duplicate_replay_paused_acceptance_and_atomic_enqueue(
     assert db.scalar(select(func_count(Message.id)).where(Message.sender_type == "ai")) == 0
 
 
-def test_unknown_type_is_stored_ignored_and_oversized_is_generic_401(
-    client: Any, app: Any, db: Session
-) -> None:
+def test_unknown_type_is_stored_and_ignored(client: Any, app: Any, db: Session) -> None:
     connection_id, secret = _connection(app, db)
     unknown = _payload(connection_id, event_id="evt-unknown", event_type="future.event")
     response = _post(client, connection_id, secret, json.dumps(unknown).encode())
     assert response.status_code == 202
     event = _run_event(db, "evt-unknown")
     assert event.status == "ignored"
-    oversized = _post(client, connection_id, secret, b"x" * (64 * 1024 + 1))
-    assert oversized.status_code == 401
-    assert oversized.json()["error"]["message"] == "Invalid channel request."
-
-
-def test_connection_rate_limit_returns_retry_after(
-    client: Any, app: Any, db: Session, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    connection_id, secret = _connection(app, db)
-    monkeypatch.setattr(event_module, "EVENTS_PER_MINUTE", 1)
-    first = _payload(connection_id, event_id="evt-rate-1")
-    second = _payload(connection_id, event_id="evt-rate-2")
-    assert _post(client, connection_id, secret, json.dumps(first).encode()).status_code == 202
-    limited = _post(client, connection_id, secret, json.dumps(second).encode())
-    assert limited.status_code == 429
-    assert 1 <= int(limited.headers["Retry-After"]) <= 60
 
 
 def test_tenant_scoping_and_processed_job_rerun_are_idempotent(

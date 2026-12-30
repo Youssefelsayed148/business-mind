@@ -73,8 +73,14 @@ export function ConversationsShell({ children }: { children: ReactNode }) {
     { id: "inbox", label: "Inbox", testId: "conversations-tab-inbox" },
     { id: "history", label: "History", testId: "conversations-tab-history" },
   ];
+  // An open thread (/inbox/<id>) takes the whole phone screen: no page title or tabs.
+  const inThread = new RegExp(`^/app/${tenant}/inbox/[^/]+`).test(pathname);
   return (
-    <main className="conv-module" data-tab={tab}>
+    <main
+      className="conv-module"
+      data-tab={tab}
+      data-thread={inThread ? "true" : undefined}
+    >
       <PageHeader
         title="Conversations"
         purpose={

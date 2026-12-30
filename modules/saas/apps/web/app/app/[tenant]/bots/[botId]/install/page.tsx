@@ -9,6 +9,7 @@
 import { useCapabilities } from "@/lib/capabilities";
 import { useSession } from "@/lib/session";
 import Link from "next/link";
+import { ScreenChecklist } from "@/lib/onboarding-checklist";
 import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
 
@@ -108,6 +109,7 @@ export default function InstallPage() {
         }
         purpose="Copy your widget snippet and verify it on the sample website."
       />
+      <ScreenChecklist tenant={tenantId} groups={["website"]} />
       <p
         data-status={bot.status}
         data-testid="install-status"

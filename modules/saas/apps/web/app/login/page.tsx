@@ -28,16 +28,26 @@ function LoginForm() {
   const [mfaCode, setMfaCode] = useState("");
   const [codeError, setCodeError] = useState<string | null>(null);
   const [identityV2, setIdentityV2] = useState(false);
+  const [signupOpen, setSignupOpen] = useState(false);
   const next = searchParams.get("next") ?? "";
 
   // The session-expired redirect lands here with the original path preserved.
-  const destination =
-    next.startsWith("/") && !next.startsWith("//") ? next : "/app";
+  const safeNext =
+    next.startsWith("/") && !next.startsWith("//") && !next.includes("\\")
+      ? next
+      : null;
+  const destination = safeNext ?? "/app";
+  const registerHref = safeNext
+    ? `/register?next=${encodeURIComponent(safeNext)}`
+    : "/register";
 
   useEffect(() => {
     void api
       .authConfig()
-      .then((config) => setIdentityV2(config.identity_v2 === true))
+      .then((config) => {
+        setIdentityV2(config.identity_v2 === true);
+        setSignupOpen(config.self_serve_signup === true);
+      })
       .catch(() => undefined);
   }, []);
 
@@ -175,6 +185,11 @@ function LoginForm() {
           ) : (
             <p className="login-help">
               Forgot your password? Contact your administrator.
+            </p>
+          )}
+          {signupOpen && (
+            <p className="login-help">
+              New here? <Link href={registerHref}>Create an account</Link>
             </p>
           )}
           <p className="login-legal">

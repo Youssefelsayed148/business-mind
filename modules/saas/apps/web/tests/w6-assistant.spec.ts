@@ -78,11 +78,35 @@ test("quota reached and generic error show their own messages", async ({ page })
   await page.goto(`/app/${T}/assistant`);
   await page.getByLabel("Your question").fill("hi");
   await page.getByRole("button", { name: "Ask", exact: true }).click();
-  await expect(page.getByText("usage limit has been reached")).toBeVisible();
+  await expect(page.getByText("assistant allowance is used up")).toBeVisible();
 });
 
 test("not available when the feature is off", async ({ page }) => {
   await mock(page, { status: 404 });
   await page.goto(`/app/${T}/assistant`);
   await expect(page.getByText("not available for your account")).toBeVisible();
+});
+
+test("floating assistant opens on other screens and keeps the chat on the tab", async ({ page }) => {
+  await mock(page, {
+    ask: () => json({ answer: "Go to **Channels** and:\n- press Connect", proposal: null }),
+  });
+  await page.goto(`/app/${T}/channels`);
+  await page.getByTestId("assistant-fab").click();
+  const panel = page.getByTestId("assistant-panel");
+  await expect(panel.getByText("Why would a channel need reconnecting?")).toBeVisible();
+  await panel.getByLabel("Your question").fill("How do I connect?");
+  await panel.getByLabel("Your question").press("Enter");
+  await expect(panel.getByRole("listitem").filter({ hasText: "press Connect" }).first()).toBeVisible();
+  await panel.getByRole("link", { name: "Open full page" }).click();
+  await expect(page).toHaveURL(/\/assistant$/);
+  await expect(page.getByText("How do I connect?")).toBeVisible();
+  await expect(page.getByTestId("assistant-fab")).toHaveCount(0);
+});
+
+test("no floating button when the assistant is off", async ({ page }) => {
+  await mock(page, { status: 404 });
+  await page.goto(`/app/${T}/channels`);
+  await expect(page.getByRole("heading", { name: "Channels" }).first()).toBeVisible();
+  await expect(page.getByTestId("assistant-fab")).toHaveCount(0);
 });

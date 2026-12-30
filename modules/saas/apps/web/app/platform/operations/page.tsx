@@ -102,6 +102,7 @@ export default function PlatformOperationsPage() {
             </p>
             <DataTable
               caption="Quota limits by plan"
+              stack={false}
               rows={Object.keys(quotas.plans.free)}
               rowKey={(limit) => limit}
               columns={[
@@ -203,6 +204,7 @@ export default function PlatformOperationsPage() {
             ) : (
               <div
                 className="table-scroll"
+                data-stack=""
                 role="region"
                 aria-label="Jobs"
                 tabIndex={0}
@@ -223,17 +225,17 @@ export default function PlatformOperationsPage() {
                   <tbody>
                     {health.jobs.map((job) => (
                       <tr key={job.id}>
-                        <td>{job.type}</td>
-                        <td data-status={job.status}>
+                        <td data-label="Type"><span className="cell-value">{job.type}</span></td>
+                        <td data-label="Status" data-status={job.status}><span className="cell-value">
                           <StatusBadge value={job.status}>
                             {humanLabel(job.status)}
                           </StatusBadge>
-                        </td>
-                        <td className="num">{job.attempts}</td>
-                        <td className="ops-error">
+                        </span></td>
+                        <td className="num" data-label="Attempts"><span className="cell-value">{job.attempts}</span></td>
+                        <td className="ops-error" data-label="Error"><span className="cell-value">
                           {job.error ? <bdi>{job.error}</bdi> : "—"}
-                        </td>
-                        <td>
+                        </span></td>
+                        <td data-label=""><span className="cell-value">
                           <div className="row-actions">
                             {job.status === "failed" && (
                               <Button
@@ -254,7 +256,7 @@ export default function PlatformOperationsPage() {
                               </Button>
                             )}
                           </div>
-                        </td>
+                        </span></td>
                       </tr>
                     ))}
                   </tbody>

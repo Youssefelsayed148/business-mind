@@ -16,6 +16,7 @@ import { orgRoleSatisfies } from "@/lib/org-role";
 import { roleSatisfies, useSession } from "@/lib/session";
 import { useOrgRole } from "@/lib/use-org-role";
 import { Button, Empty, Loading, Notice, StatusBadge } from "@/lib/ui";
+import { AutomationName } from "@/lib/automation-label";
 import { ChannelIcon } from "./channel-icon";
 import { Icon } from "./icons";
 import { InboxRowAvatar, formatRowTime } from "./inbox-row";
@@ -467,6 +468,15 @@ export function InboxList({
                               {humanLabel(row.connection_status)}
                             </StatusBadge>
                           )}
+                        {row.automation && (
+                          <small
+                            className="muted"
+                            dir="auto"
+                            data-testid="inbox-row-automation"
+                          >
+                            <AutomationName label={row.automation} />
+                          </small>
+                        )}
                         {row.campaign_name && (
                           <small
                             className="muted"
