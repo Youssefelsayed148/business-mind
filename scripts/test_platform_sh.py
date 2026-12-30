@@ -58,8 +58,8 @@ class Tree:
         )
         _stub(self.bin / "git", "echo abc123\n")
         _stub(self.bin / "sleep", "exit 0\n")
-        (self.root / ".env.unified").write_text(
-            "SAAS_WEB_HOST=w.test\nSAAS_API_HOST=a.test\n",
+        (self.root / ".env.stack").write_text(
+            "WEB_HOST=w.test\nAPI_HOST=a.test\n",
             encoding="utf-8",
         )
 
@@ -90,7 +90,7 @@ class PlatformScript(unittest.TestCase):
             self.assertIn(
                 "-f docker-compose.unified.yml -f docker-compose.unified.prod.yml", call
             )
-            self.assertIn("--env-file .env.unified", call)
+            self.assertIn("--env-file .env.stack", call)
             self.assertTrue(call.endswith("down --remove-orphans"))
             self.assertNotIn(" -v", call)
             self.assertNotIn("--volumes", call)
@@ -98,7 +98,7 @@ class PlatformScript(unittest.TestCase):
     def test_proxied_mode_adds_the_shared_vm_overlay_for_start_and_backup(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             t = Tree(tmp)
-            with (t.root / ".env.unified").open("a", encoding="utf-8") as env:
+            with (t.root / ".env.stack").open("a", encoding="utf-8") as env:
                 env.write("EDGE_MODE=proxied\n")
             t.run("scripts/platform.sh", "down")
             call = next(c for c in t.calls() if c.startswith("docker"))
@@ -196,7 +196,7 @@ class PlatformScript(unittest.TestCase):
                 "COMPOSE_FILE=docker-compose.unified.yml:docker-compose.unified.prod.yml",
                 line,
             )
-            self.assertIn("ENV_FILE=.env.unified", line)
+            self.assertIn("ENV_FILE=.env.stack", line)
 
     def test_unknown_command_prints_help_and_fails(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

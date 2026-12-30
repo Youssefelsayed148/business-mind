@@ -1,33 +1,33 @@
 # Business Mind stack. DEV defaults; the prod and proxied overlays are used on the server.
 #
-#   cp .env.unified.example .env.unified   # placeholders only; edit locally, never commit
-#   docker compose -f docker-compose.unified.yml --env-file .env.unified up -d --build
+#   cp .env.stack.example .env.stack   # placeholders only; edit locally, never commit
+#   docker compose -f docker-compose.unified.yml --env-file .env.stack up -d --build
 #
 # - Postgres 17 with pgvector, one migration chain.
 # - nginx is the only published service, bound to 127.0.0.1 (dev). Hosts:
-#     SAAS_WEB_HOST (saas.localhost) and SAAS_API_HOST (saas-api.localhost).
-# - Secrets: only placeholders in .env.unified.example. App secrets are read from the
-#   optional .env.unified; database passwords are required (compose fails without them).
-name: unified
+#     WEB_HOST (saas.localhost) and API_HOST (api.localhost).
+# - Secrets: only placeholders in .env.stack.example. App secrets are read from the
+#   optional .env.stack; database passwords are required (compose fails without them).
+name: business-mind
 
-x-saas-image: &saas-image
-  image: unified-saas:local
+x-app-image: &app-image
+  image: business-mind-api:local
   build:
     context: ./modules/saas
     dockerfile: apps/api/Dockerfile
     target: runtime
 
 x-env-file: &env-file
-  - path: .env.unified
+  - path: .env.stack
     required: false
 
-x-saas-env: &saas-env
+x-app-env: &app-env
   ENVIRONMENT: ${SAAS_ENVIRONMENT:-development}
   DATABASE_URL: postgresql://saas:${SAAS_DB_PASSWORD:?set SAAS_DB_PASSWORD}@pg17:5432/saas
   STORAGE_ROOT: /data/storage
   COOKIE_SECURE: ${COOKIE_SECURE:-false}
   # Phase 3 identity (off by default). Keys (SSO_SIGNING_KEY_PEM, MFA_SECRET_ENCRYPTION_KEYS)
-  # come from .env.unified only, never from a default here.
+  # come from .env.stack only, never from a default here.
   IDENTITY_V2_ENABLED: ${IDENTITY_V2_ENABLED:-false}
   MFA_ENFORCE_STAFF: ${MFA_ENFORCE_STAFF:-false}
   MFA_ENFORCE_ADMINS: ${MFA_ENFORCE_ADMINS:-false}
@@ -57,24 +57,24 @@ services:
       timeout: 3s
       retries: 20
 
-  saas-migrate:
-    <<: *saas-image
+  migrate:
+    <<: *app-image
     networks: [internal]
     env_file: *env-file
-    environment: *saas-env
+    environment: *app-env
     command: ["alembic", "upgrade", "head"]
     restart: "no"
     depends_on:
       pg17: {condition: service_healthy}
 
-  saas-api:
-    <<: *saas-image
+  api:
+    <<: *app-image
     networks: [internal]
     env_file: *env-file
-    environment: *saas-env
+    environment: *app-env
     volumes: [saas_data:/data]
     depends_on:
-      saas-migrate: {condition: service_completed_successfully}
+      migrate: {condition: service_completed_successfully}
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/ready', timeout=5)"]
       interval: 10s
@@ -82,47 +82,47 @@ services:
       retries: 10
       start_period: 30s
 
-  saas-worker:
-    <<: *saas-image
+  worker:
+    <<: *app-image
     networks: [internal]
     env_file: *env-file
     environment:
-      <<: *saas-env
+      <<: *app-env
       WORKER_HEARTBEAT_FILE: /tmp/worker-heartbeat
       WORKER_EXCLUDE_JOB_TYPES: agent_shadow_turn
     command: ["python", "-m", "app.worker"]
     volumes: [saas_data:/data]
     depends_on:
-      saas-migrate: {condition: service_completed_successfully}
+      migrate: {condition: service_completed_successfully}
 
   # v2 agent drafts (shadow mode) run here so they never hold up channel messages.
-  saas-agent-worker:
-    <<: *saas-image
+  agent-worker:
+    <<: *app-image
     networks: [internal]
     env_file: *env-file
     environment:
-      <<: *saas-env
+      <<: *app-env
       WORKER_HEARTBEAT_FILE: /tmp/worker-heartbeat
       WORKER_JOB_TYPES: agent_shadow_turn
     command: ["python", "-m", "app.worker"]
     volumes: [saas_data:/data]
     depends_on:
-      saas-migrate: {condition: service_completed_successfully}
+      migrate: {condition: service_completed_successfully}
 
-  saas-web:
-    image: unified-saas-web:local
+  web:
+    image: business-mind-web:local
     build:
       context: ./modules/saas
       dockerfile: apps/web/Dockerfile
       args:
-        # Baked into the Next build (rewrites manifest): /api/* -> saas-api. No SaaS code change.
-        API_PROXY_TARGET: http://saas-api:8000
+        # Baked into the Next build (rewrites manifest): /api/* -> api. No SaaS code change.
+        API_PROXY_TARGET: http://api:8000
     networks: [internal]
     environment:
-      API_PROXY_TARGET: http://saas-api:8000
-      PLATFORM_GUARD_ORIGIN: http://saas-api:8000
+      API_PROXY_TARGET: http://api:8000
+      PLATFORM_GUARD_ORIGIN: http://api:8000
     depends_on:
-      saas-api: {condition: service_healthy}
+      api: {condition: service_healthy}
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000').then(r => process.exit(r.status < 500 ? 0 : 1)).catch(() => process.exit(1))"]
       interval: 10s
@@ -134,8 +134,8 @@ services:
     image: nginx:1.27-alpine
     networks: [edge, internal]
     environment:
-      SAAS_WEB_HOST: ${SAAS_WEB_HOST:-saas.localhost}
-      SAAS_API_HOST: ${SAAS_API_HOST:-saas-api.localhost}
+      WEB_HOST: ${WEB_HOST:-saas.localhost}
+      API_HOST: ${API_HOST:-api.localhost}
       UPSTREAM_SCHEME: http
     volumes:
       - ./nginx/unified.conf:/etc/nginx/templates/default.conf.template:ro
@@ -146,8 +146,8 @@ services:
       # Dev: loopback only. The prod overlay replaces this list.
       - "127.0.0.1:${UNIFIED_HTTP_PORT:-8080}:80"
     depends_on:
-      saas-api: {condition: service_healthy}
-      saas-web: {condition: service_healthy}
+      api: {condition: service_healthy}
+      web: {condition: service_healthy}
     healthcheck:
       test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1/health"]
       interval: 5s

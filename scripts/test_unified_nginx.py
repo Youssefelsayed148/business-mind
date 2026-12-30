@@ -21,21 +21,21 @@ def _server(name_variable: str) -> str:
 def test_saas_hosts_replace_the_client_supplied_forwarded_for_header() -> None:
     # The SaaS API scopes its rate limits by the first X-Forwarded-For value, so the edge must
     # overwrite that header instead of appending to whatever the client sent.
-    for host in ("SAAS_WEB_HOST", "SAAS_API_HOST"):
+    for host in ("WEB_HOST", "API_HOST"):
         values = re.findall(r"proxy_set_header X-Forwarded-For (\S+);", _server(host))
         assert values == ["$remote_addr"], (host, values)
 
 
 def test_the_exchange_has_no_public_proxy_location_or_limit_zone_left() -> None:
     assert "sso_exchange" not in CONF
-    for host in ("SAAS_WEB_HOST", "SAAS_API_HOST"):
+    for host in ("WEB_HOST", "API_HOST"):
         assert "sso/exchange" not in _server(host)
 
 
 def test_the_edge_never_frames_or_csp_blocks_the_saas_hosts_so_the_widget_keeps_working() -> None:
     # G-09: the SaaS web app sets its own frame rules per route (dashboard: none; widget frame page:
     # the per-bot list). An X-Frame-Options or CSP added here would override that and break the widget.
-    for host in ("SAAS_WEB_HOST", "SAAS_API_HOST"):
+    for host in ("WEB_HOST", "API_HOST"):
         block = _server(host)
         assert "X-Frame-Options" not in block, host
         assert "Content-Security-Policy" not in block, host
@@ -61,7 +61,7 @@ def test_every_host_logs_with_the_scrubbed_format_so_no_token_reaches_the_access
     # F2: invitation tokens are in the query string, opt-in tokens in the path, and the Referer
     # of the page's own calls holds the page address. A server without its own access_log would
     # inherit the image's default line, which has all three.
-    for host in ("SAAS_WEB_HOST", "SAAS_API_HOST"):
+    for host in ("WEB_HOST", "API_HOST"):
         lines = re.findall(r"access_log (\S+) (\S+);", _server(host))
         assert lines == [("/var/log/nginx/access.log", "scrubbed")], (host, lines)
     top = CONF.split("\nserver {", 1)[0]

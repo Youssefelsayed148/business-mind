@@ -16,10 +16,10 @@ with knowledge-based answers, automations, campaigns and an optional customer-se
 
 ## Run it locally
 
-Needs Docker. Fill the placeholders in your own `.env.unified` (never commit it).
+Needs Docker. Fill the placeholders in your own `.env.stack` (never commit it).
 
 ```bash
-cp .env.unified.example .env.unified
+cp .env.stack.example .env.stack
 ```
 
 ```bash

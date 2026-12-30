@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Checks of the edge from OUTSIDE the host (Phase 6B). Standard library only; sends nothing secret.
 
-  python scripts/staging/check_outside.py --saas-web saas.example.com \
-      --saas-api api.example.com [--resolve saas.example.com=127.0.0.1:8443 ...] [--min-days 14]
+  python scripts/staging/check_outside.py --web saas.example.com \
+      --api api.example.com [--resolve saas.example.com=127.0.0.1:8443 ...] [--min-days 14]
 
 Checks: port 80 redirects each host to HTTPS; the certificate chain verifies for each host with the
 system roots and has at least --min-days left; HSTS is sent; the SaaS signed events route is an EDGE
@@ -71,7 +71,7 @@ def run(
     def check(ok: bool, text: str) -> None:
         out.append((ok, text))
 
-    web, api = targets["saas_web"], targets["saas_api"]
+    web, api = targets["web"], targets["api"]
     for name, t in targets.items():
         try:
             status, headers, _ = _request(t, "http", "GET", "/some/page?x=1")
@@ -120,8 +120,8 @@ def _parse_resolve(items: list[str]) -> dict[str, tuple[str, int]]:
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--saas-web", required=True)
-    ap.add_argument("--saas-api", required=True)
+    ap.add_argument("--web", required=True)
+    ap.add_argument("--api", required=True)
     ap.add_argument("--resolve", action="append", default=[])
     ap.add_argument("--http-port", type=int, default=80)
     ap.add_argument("--min-days", type=float, default=14)
@@ -133,8 +133,8 @@ def main(argv: list[str] | None = None) -> int:
         return Target(host, ip, port, args.http_port)
 
     targets = {
-        "saas_web": target(args.saas_web),
-        "saas_api": target(args.saas_api),
+        "web": target(args.web),
+        "api": target(args.api),
     }
     results = run(targets, args.min_days)
     for ok, text in results:

@@ -83,8 +83,8 @@ class Fake:
     def targets(self) -> dict[str, co.Target]:
         hp, pp = self.https.server_address[1], self.http.server_address[1]
         return {
-            "saas_web": co.Target(HOSTS[0], "127.0.0.1", hp, pp),
-            "saas_api": co.Target(HOSTS[1], "127.0.0.1", hp, pp),
+            "web": co.Target(HOSTS[0], "127.0.0.1", hp, pp),
+            "api": co.Target(HOSTS[1], "127.0.0.1", hp, pp),
         }
 
     def close(self) -> None:

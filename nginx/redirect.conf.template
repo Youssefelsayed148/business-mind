@@ -2,7 +2,7 @@
 # Port 80: certificate renewal challenge, then redirect the two known hosts to HTTPS; anything else is closed.
 server {
     listen 80 default_server;
-    server_name ${SAAS_WEB_HOST} ${SAAS_API_HOST};
+    server_name ${WEB_HOST} ${API_HOST};
     location ^~ /.well-known/acme-challenge/ { root /var/www/certbot; }
     location = /health { default_type text/plain; return 200 "ok\n"; }
     location / { return 301 https://$host$request_uri; }

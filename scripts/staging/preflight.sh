@@ -6,31 +6,31 @@ bad=0
 fail() { echo "FAIL $*"; bad=1; }
 ok() { echo "OK   $*"; }
 
-[ -f "$ENV_FILE" ] && ok "$ENV_FILE exists" || { fail "$ENV_FILE missing (copy .env.staging.example)"; exit 1; }
+[ -f "$ENV_FILE" ] && ok "$ENV_FILE exists" || { fail "$ENV_FILE missing (rename .env.unified to it, or copy .env.stack.staging.example)"; exit 1; }
 mode=$(stat -c %a "$ENV_FILE"); [ "$mode" = "600" ] && ok "$ENV_FILE mode 600" || fail "$ENV_FILE mode is $mode, run chmod 600"
 left=$(env_names_with_placeholder); [ -z "$left" ] && ok "no CHANGE_ME placeholder left" || fail "placeholders left in: $(echo $left | tr '\n' ' ')"
-# --- .env.unified is compose-only, never injected; app secrets live in .env.saas ---
-f=.env.saas
-if [ ! -f "$f" ]; then fail "$f missing (copy ${f}.staging.example)"
+# --- .env.stack is compose-only, never injected; app secrets live in .env.business-mind ---
+f=.env.business-mind
+if [ ! -f "$f" ]; then fail "$f missing (rename .env.saas to it, or copy ${f}.staging.example)"
 else
   m=$(stat -c %a "$f"); [ "$m" = "600" ] && ok "$f mode 600" || fail "$f mode is $m, run chmod 600 $f"
   l=$(env_names_with_placeholder "$f"); [ -z "$l" ] && ok "$f has no CHANGE_ME placeholder" || fail "placeholders left in $f: $(echo $l | tr '\n' ' ')"
 fi
-for n in "${SAAS_ONLY_NAMES[@]}"; do
-  env_defines "$ENV_FILE" "$n" && fail "$n is defined in $ENV_FILE, which is NOT injected into containers; move it to .env.saas"
+for n in "${APP_ONLY_NAMES[@]}"; do
+  env_defines "$ENV_FILE" "$n" && fail "$n is defined in $ENV_FILE, which is NOT injected into containers; move it to .env.business-mind"
 done
 # --- Fernet keys: right shape is 44 URL-safe base64 characters ending in "=" (G-F2); a bad one starts fine and fails on first save ---
 fernet_ok() { printf %s "$1" | grep -qE '^[A-Za-z0-9_-]{43}=$'; }
-if [ -f .env.saas ]; then
-  ks=$(grep -E '^CHANNEL_SECRET_ENCRYPTION_KEYS=' .env.saas | cut -d= -f2- || true); good=1
+if [ -f .env.business-mind ]; then
+  ks=$(grep -E '^CHANNEL_SECRET_ENCRYPTION_KEYS=' .env.business-mind | cut -d= -f2- || true); good=1
   [ -n "$ks" ] || good=0
   for k in $(printf %s "$ks" | tr ',' ' '); do fernet_ok "$k" || good=0; done
   [ $good -eq 1 ] && ok "CHANNEL_SECRET_ENCRYPTION_KEYS has the Fernet shape" || fail "CHANNEL_SECRET_ENCRYPTION_KEYS must be one or more Fernet keys, comma separated"
-  grep -qE '^EMBEDDING_PROVIDER=.+' .env.saas && ok "EMBEDDING_PROVIDER set in .env.saas" || fail "EMBEDDING_PROVIDER missing in .env.saas (production refuses to start without it)"
+  grep -qE '^EMBEDDING_PROVIDER=.+' .env.business-mind && ok "EMBEDDING_PROVIDER set in .env.business-mind" || fail "EMBEDDING_PROVIDER missing in .env.business-mind (production refuses to start without it)"
 fi
 git diff --quiet && git diff --cached --quiet && ok "working tree clean at $(git rev-parse --short HEAD)" || fail "uncommitted changes in the checkout"
 "${COMPOSE[@]}" config -q 2>/dev/null && ok "compose config valid" || fail "compose config failed (run it by hand to read the error)"
-for f in ca.pem ca-bundle.pem saas-api.pem saas-api.key; do
+for f in ca.pem ca-bundle.pem api.pem api.key; do
   [ -r "$(grep -E '^PKI_DIR=' "$ENV_FILE" | cut -d= -f2-)/$f" ] || fail "PKI file missing: $f"
 done
 scripts/tls/check_internal_pki.sh "$(grep -E '^PKI_DIR=' "$ENV_FILE" | cut -d= -f2-)" 30 || bad=1
@@ -46,7 +46,7 @@ else
   [ -r "$le/live/edge/fullchain.pem" ] && ok "edge certificate present" || fail "no $le/live/edge/fullchain.pem (certbot step in docs/staging/6A)"
 fi
 for flag in IDENTITY_V2_ENABLED DATA_UNIFICATION_ENABLED; do
-  src="$ENV_FILE"; [ "$flag" = "DATA_UNIFICATION_ENABLED" ] && src=.env.saas  # SaaS-only since Phase 7 (G-12)
+  src="$ENV_FILE"; [ "$flag" = "DATA_UNIFICATION_ENABLED" ] && src=.env.business-mind  # app setting since Phase 7 (G-12)
   v=$(grep -E "^$flag=" "$src" 2>/dev/null | cut -d= -f2- || true)
   [ "${v:-false}" = "false" ] && ok "$flag is false" || echo "NOTE $flag is $v (allowed only after 6G; say so in the report)"
 done

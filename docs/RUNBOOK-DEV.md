@@ -2,10 +2,10 @@
 
 | Task | Command |
 |---|---|
-| Start | `scripts/dev-up.sh up` (needs `.env.unified`; copy `.env.unified.example`) |
+| Start | `scripts/dev-up.sh up` (needs `.env.stack`; copy `.env.stack.example`) |
 | Stop | `scripts/dev-up.sh down` (add `--volumes` to drop the local data) |
 
-Web: `http://saas.localhost:8080`. API: `http://saas-api.localhost:8080`.
+Web: `http://saas.localhost:8080`. API: `http://api.localhost:8080`.
 
 ## F1: restart nginx after recreating containers
 

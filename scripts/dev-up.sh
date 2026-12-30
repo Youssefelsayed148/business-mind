@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # One-command wrapper for the local Business Mind stack (LOCAL ONLY; never deploys).
-#   scripts/dev-up.sh up              start the dev stack (needs .env.unified)
+#   scripts/dev-up.sh up              start the dev stack (needs .env.stack)
 #   scripts/dev-up.sh down [--volumes]  stop it (optionally drop its volumes)
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -28,19 +28,19 @@ wait_healthy() {  # wait_healthy <service> <compose args...>
 case "${1:-}" in
   up)
     need_docker
-    [ -f .env.unified ] || { echo "Missing .env.unified: copy .env.unified.example and fill it in (never commit it)." >&2; exit 2; }
-    docker compose "${BASE[@]}" --env-file .env.unified up -d "${BUILD[@]}"
+    [ -f .env.stack ] || { echo "Missing .env.stack: copy .env.stack.example and fill it in (never commit it)." >&2; exit 2; }
+    docker compose "${BASE[@]}" --env-file .env.stack up -d "${BUILD[@]}"
 # nginx resolves its upstream names once, at start. After any container is recreated it would keep the old
 # address (502, or another service's address), so restart it after every `up -d` (docs/RUNBOOK-DEV.md, F1).
-    docker compose "${BASE[@]}" --env-file .env.unified restart nginx
-    wait_healthy nginx "${BASE[@]}" --env-file .env.unified
-    echo "Up. Web: http://saas.localhost:${UNIFIED_HTTP_PORT:-8080}  API: http://saas-api.localhost:${UNIFIED_HTTP_PORT:-8080}"
+    docker compose "${BASE[@]}" --env-file .env.stack restart nginx
+    wait_healthy nginx "${BASE[@]}" --env-file .env.stack
+    echo "Up. Web: http://saas.localhost:${UNIFIED_HTTP_PORT:-8080}  API: http://api.localhost:${UNIFIED_HTTP_PORT:-8080}"
     ;;
   down)
     need_docker
     flag=()
     [ "${2:-}" = "--volumes" ] && flag=(-v)
-    docker compose "${BASE[@]}" --env-file .env.unified down "${flag[@]}" --remove-orphans
+    docker compose "${BASE[@]}" --env-file .env.stack down "${flag[@]}" --remove-orphans
     ;;
   *)
     echo "usage: $0 up | down [--volumes]" >&2

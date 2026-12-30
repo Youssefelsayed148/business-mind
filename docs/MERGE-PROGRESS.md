@@ -699,6 +699,24 @@ Owner's request: remove Many completely, including the frozen Instagram files an
 
 **Next**
 - Owner: merge, then follow the server steps.
-- Release 2: rename `saas-*` services to plain names, the compose project to `business-mind`, and
-  `.env.saas`/`.env.unified` to `.env.business-mind`/`.env.stack`; database volumes, names and users stay.
+- Release 2 (renames): see the next section.
 - Later: backups and off-server copy, Premium model for the test bot, agent in shadow mode.
+
+## Plain container and env file names, release 2 (2026-12-29)
+
+**Done** (built on release 1)
+- Services `api`, `web`, `worker`, `agent-worker`, `migrate`; compose project `business-mind`; images
+  `business-mind-api` and `business-mind-web`; `.env.business-mind` and `.env.stack`; `WEB_HOST` and
+  `API_HOST`. Database name, user, password variable and volumes unchanged.
+- The server already used the project name `business-mind` (proxied overlay), so its volumes keep their
+  names. A local development stack started before this gets new, empty volumes.
+- Server steps, including a new internal certificate: `docs/RENAME-STEPS.md`.
+
+**Next**
+- Owner: merge and deploy release 1, check it, then release 2.
+
+Checked 2026-12-29: release 1 is draft PR #133. Release 2 is on branch
+`claude/upbeat-hawking-3ewzhk-release-2` as a draft PR on top of release 1. Script tests passed for release 2; the renamed
+stack was built and started on throwaway settings with internal TLS (all containers up, `/ready`, `/login`
+and `/api/v1/auth/config` answered 200). API and web tests were not rerun for release 2: it changes no
+application code. Known: 142 browser tests fail on `main` too and need their own fix.
